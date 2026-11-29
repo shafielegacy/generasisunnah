@@ -1,0 +1,202 @@
+# Generasi Sunnah 2026: Status Terkini Sistem (29 November 2026, 20:00 MYT)
+
+Dokumen ini ialah **ringkasan tunggal keadaan semasa** semua yang telah dibina, dibaiki dan dideploy setakat malam 29 November 2026. Dokumen lain dalam `docs/` kekal sebagai rekod sejarah dan bukti terperinci; jika bercanggah, **dokumen ini yang terkini**.
+
+Repo awam: maklumat rahsia (kunci, token, kata laluan) tidak disimpan di sini. E-mel peribadi urusetia tidak dicatat; rujuk senarai **Urus akses** dalam dashboard Pentadbir.
+
+---
+
+## 1. Gambaran ringkas
+
+| Bahagian | URL | Status |
+| --- | --- | --- |
+| Portal utama (QR poster tetap) | https://shafielegacy.github.io/generasisunnah/ | **LIVE** |
+| Check-in kendiri peserta | homepage → **Check-in** | **LIVE** (QR poster tetap ke homepage) |
+| Kaunter urusetia (buka/tutup daftar, tanda hadir manual) | https://shafielegacy.github.io/generasisunnah/#/urusetia | **LIVE**, log masuk **Google sahaja** sejak 29 Nov |
+| Pengurus Batch V3 (Pentadbir) | https://shafielegacy.github.io/generasisunnah/v3/admin/ | **LIVE**, mod production, Urus akses |
+| Notis privasi V3 | `v3/privasi.html` | **Belum live** (PR #16 menunggu keputusan owner) |
+
+**Penting untuk urusetia:** kaunter check-in manual ada di **homepage → tab Urusetia**, bukan di halaman Pentadbir. Halaman Pentadbir hanya untuk urus batch dan akses.
+
+---
+
+## 2. Seni bina semasa
+
+```
+Peserta/penjaga ──► GitHub Pages (index.html + assets/gs-v2.js + gs-v2.css + gs-v3.css)
+                         │  fetch POST text/plain (direct CORS)
+                         ▼
+                  GS26 Apps Script "GenerasiSunnah" (standalone, Version 11)
+                         │  baca Daftar GS (read-only), tulis KEHADIRAN_GS sahaja
+                         │  UrlFetchApp ──► V3 /exec  action v3.session (sahkan sesi urusetia)
+                         ▼
+                  Google Sheets GS26 rasmi (Daftar GS, KEHADIRAN_GS, KEHADIRAN_PEMBETULAN)
+
+Pentadbir/urusetia ──► /v3/admin/ ──► V3 Apps Script (bound pada sheet V3 terasing, Version 2)
+                         Google Identity Services (ID token) + nonce pelayan sekali guna
+                         V3_ROLE_GRANTS = satu senarai akses untuk Pentadbir DAN kaunter GS26
+```
+
+- **GS26** (program 28–29 Nov dan 5–6 Dis) dan **V3** (batch 3, 4, 5 dan seterusnya) diasingkan: spreadsheet, projek Apps Script dan deployment berbeza. V3 tidak membaca atau menulis sheet GS26.
+- Satu-satunya hubungan: GS26 bertanya kepada V3 "adakah token sesi ini sah, dan apa peranannya?" (`v3.session`). V3 tidak memberi akses ke data GS26.
+
+---
+
+## 3. Deployment Google semasa
+
+| Projek | Pemilik / jalankan sebagai | Deployment | Versi aktif | Rollback |
+| --- | --- | --- | --- | --- |
+| GS26 `GenerasiSunnah` (standalone) | shafielegacykelasmengaji | `/exec` sedia ada (URL QR tidak berubah) | **Version 11** (PR #17, 29 Nov ~19:35 MYT) | Version 10 (PR #12). Nota: V10 menghidupkan semula log masuk kunci lama. |
+| V3 Pengurus Batch (bound pada sheet V3) | shafielegacykelasmengaji | `/exec` V3 | **Version 2** (PR #15) | Version 1 (perlu `GSV3_ENV=staging`) |
+
+Sejarah versi GS26: V7 (27 Nov 17:07, CORS + kunci tarikh) → V8 (QA sementara, tidak aktif) → V9 (PR #11, 29 Nov 09:29) → V10 (PR #12, penyelarasan kehadiran) → **V11** (PR #17, log masuk Google).
+
+**Kebenaran OAuth GS26:** skop `script.external_request` (UrlFetchApp) telah dibenarkan oleh owner pada 29 Nov 19:41 MYT. Tanpa kebenaran ini kaunter memaparkan "Pengesahan akses Google tidak dapat dibuat".
+
+**Kod di editor = kod di GitHub:** `gas/Code.gs` di editor GS26 sepadan dengan `main` (sha256 `f813a6b7e64e9c3119161301facce1dedde70705c3ae3c212a8abc6c9fc195aa`). Fungsi diagnostik sementara telah dibuang.
+
+Push ke GitHub **tidak** men-deploy Apps Script. Setiap perubahan `gas/` perlu ditampal dalam editor dan dideploy sebagai *New version* pada deployment yang sama.
+
+---
+
+## 4. Akses dan log masuk
+
+### 4.1 Satu senarai akses (Urus akses)
+
+- Pentadbir (ADMIN) membuka `/v3/admin/` → **Urus akses** → masukkan e-mel Google → pilih **Urusetia** atau **Admin** → **Beri akses**.
+- Senarai ini mengawal **kedua-dua** halaman Pentadbir dan kaunter urusetia homepage.
+- **Tarik balik** berkuat kuasa serta-merta (peranan disemak semula pada setiap permintaan; kaunter GS26 cache 60 saat).
+- Admin utama ditetapkan dalam Script Properties V3 dan tidak boleh ditarik balik dari UI. Admin tidak boleh tarik balik dirinya sendiri.
+
+| Peranan | Pentadbir `/v3/admin/` | Kaunter homepage `#/urusetia` |
+| --- | --- | --- |
+| ADMIN | cipta/sunting/buka/tutup batch, urus akses | buka/tutup check-in, tanda hadir manual |
+| URUSETIA | lihat batch sahaja | buka/tutup check-in, tanda hadir manual |
+
+### 4.2 App OAuth masih mod *Testing*
+
+- Cloud project `gs-v3-staging`, app **Generasi Sunnah Pentadbir**, status *Testing*.
+- **Setiap urusetia baharu perlu dua langkah:** (1) tambah e-mel sebagai *Test user* di Google Cloud Console → OAuth consent, **dan** (2) tambah dalam **Urus akses**.
+- Owner telah memilih **Terbitkan app (Publish)**. Google memerlukan URL notis privasi dahulu: PR #16 (`v3/privasi.html`) menunggu kelulusan owner. Selepas merge: masukkan URL privasi dalam Branding → Publish app → langkah (1) tidak lagi diperlukan.
+- Test user semasa: 3 akaun (2 admin utama + 1 urusetia).
+
+### 4.3 Log masuk kaunter urusetia (PR #17)
+
+- Borang kunci urusetia lama **dimatikan** atas arahan owner ("satu-satunya login page urusetia yg guna google sign in"). `gsStaffLogin` kini menolak dengan mesej "Sila log masuk dengan Google".
+- Aliran: butang Google → V3 `authBegin`/`authExchange` → token sesi 64 hex → setiap tindakan kaunter menghantar token → GS26 `gsStaff_` mengesahkan dengan V3 (`v3.session`), terima ADMIN/URUSETIA sahaja.
+- `Direkod_Oleh` dalam `KEHADIRAN_GS` kini mencatat e-mel Google urusetia: `URUS SETIA · <e-mel> · <nama meja>`.
+- **Tiada ciri kaunter dibuang:** suis buka/tutup daftar, senarai peserta, carian, butang **Tanda hadir** dan modal pengesahan kekal sama.
+- Token sesi disimpan dalam memori tab sahaja (bukan localStorage/URL). Halaman Pentadbir dan kaunter homepage menyimpan sesi berasingan, jadi urusetia perlu log masuk sekali di setiap halaman, dan sekali lagi selepas muat semula halaman.
+
+---
+
+## 5. Kronologi pembangunan (PR #1–#17)
+
+| PR | Tarikh (MYT) | Perkara | Status |
+| --- | --- | --- | --- |
+| #1, #2 | 27 Nov | Hotfix pautan kuota mudah alih; QR terus ke check-in | Merged |
+| #3 | 27 Nov | Direct CORS, kunci tarikh di pelayan, QR poster tetap | Merged, GAS V7 |
+| #4 | 27 Nov | Dropdown sesi urusetia di luar tarikh program | Merged |
+| #5, #8 | 27 Nov | Native eCERT Phase 2/3 (QA terasing) | **Draft, jangan merge** |
+| #6 | 27 Nov | Prototaip reka bentuk Premium UI V2 | **Draft, jangan merge** |
+| #7, #9 | 27 Nov | Premium UI V2 LIVE + rekod release | Merged |
+| #10 | 28 Nov | UI V3 Clay Lavender (CSS sahaja) | Merged |
+| #11 | 29 Nov | "Kehadiran sudah ada" selepas check-in urusetia; had cubaan hanya kira digit telefon salah | Merged, GAS V9 |
+| #12 | 29 Nov | Penyelarasan statistik kehadiran (kad = senarai), audit pembetulan owner | Merged, GAS V10 |
+| (commit `0ba75ea`) | 29 Nov | Penomboran kekal `GsNumbering.gs` (No_Resit/No_Sijil statik, counter) | LIVE PASS 13:43 |
+| #13 | 29 Nov | V3 Pengurus Batch, model berbilang batch, Google Sign-In | Merged |
+| #14 | 29 Nov | Butang Pentadbir di homepage | Merged |
+| #15 | 29 Nov | V3 mod production + **Urus akses** | Merged, V3 Version 2 |
+| #16 | 29 Nov | Notis privasi log masuk Pentadbir | **Terbuka, menunggu owner** |
+| #17 | 29 Nov | Kaunter GS26: log masuk urusetia Google sahaja | Merged, GAS V11 |
+
+---
+
+## 6. Pembaikan data dan operasi (29 November)
+
+Semua dengan kelulusan owner pada masa itu. Butiran: [sejarah projek §12](GS_PROJECT_HISTORY_AND_RELEASE_2026-11-27.md).
+
+1. **Nombor resit beranjak.** `No_Resit`/`No_Sijil` dahulunya ARRAYFORMULA berdasarkan nombor baris; satu baris pendua dipadam dan semua resit di bawahnya beranjak -1. Dibaiki dengan satu baris kosong di **baris 75** (jangan padam tanpa arahan owner), kemudian rekod kehadiran pendua dibetulkan dengan nota.
+2. **Pautan slip/resit tersalah baris.** AutoCrat menulis pautan peserta baris 151 ke baris 150 (kesan baris kosong). Pautan kedua-dua peserta dipulihkan secara manual; backup disimpan.
+3. **Penomboran kekal LIVE PASS (13:43).** 149 pasangan nombor statik, 0 formula di S/T, counter `GSN_LAST_ISSUED = 153`, nombor seterusnya ≥ `GS26_R0154`. Satu trigger `gsnOnFormSubmit`. Jangan ulang freeze atau reset counter.
+4. **AutoCrat.** Trigger form slip dan semua flag Form/Time job **OFF** dengan sengaja. Empat job (Slip, Resit, eCERT B1, eCERT B2). **Jangan Run tanpa GO owner**: job eCERT boleh menghantar e-mel kepada semua penjaga sebenar.
+5. **Penyelarasan kehadiran Batch 1 Hari 1** (PR #12): kad dan senarai guna satu sumber; pembetulan owner dalam tab append-only `KEHADIRAN_PEMBETULAN`, `KEHADIRAN_GS` tidak diedit.
+6. **Had cubaan check-in** (PR #11): hanya digit telefon salah dikira; peserta yang sudah direkod nampak "Kehadiran sudah ada".
+
+---
+
+## 7. Bukti live (29 November)
+
+| Ujian | Keputusan |
+| --- | --- |
+| Log masuk Google ADMIN sebenar (2 akaun admin utama) | PASS |
+| V3: cipta/buka/tutup batch, persistence sheet, rantaian audit 7 rekod sah | PASS |
+| V3: serentak sebenar 12 permintaan, kuota 5 → tepat 5 RESERVED | PASS |
+| V3 mod production (`env:production`, tiada reben staging, QA mode dibuang) | PASS |
+| Akaun Google **tanpa** grant → "Akaun ini tidak diluluskan…" | PASS (urusetia ketiga sebelum ditambah) |
+| Urus akses: tambah urusetia → log masuk di telefon → paparan baca sahaja, status "sudah log masuk" | PASS |
+| GS26 V11: token palsu → "Sesi tamat. Sila login semula." (bukti GS26 berjaya hubungi V3) | PASS |
+| GS26 V11: `gsPublicStatus` awam masih normal | PASS |
+| GS26 V11: log masuk kunci lama ditolak | PASS |
+| Urusetia sebenar tanda hadir melalui kaunter Google | **Belum diuji** (akan diuji pada Batch 2) |
+
+## 8. Ujian luar talian
+
+`node tests/v3/run-all.js` menjalankan semua suite (GS26 + V3): **15 suite, 275 ujian, semua PASS** pada 29 Nov 20:00 MYT. Ujian ini menggunakan mock (GAS, UrlFetchApp, GIS); ia bukan bukti integrasi, rujuk §7 untuk bukti live.
+
+| Suite | Ujian |
+| --- | --- |
+| checkin-date-gate | 29 |
+| checkin-frontend-outcomes | 9 |
+| checkin-google-auth | 10 |
+| checkin-rate-limit | 8 |
+| checkin-reconcile | 16 |
+| numbering | 18 |
+| v2-frontend-integration | 23 |
+| v2-release-static | 11 |
+| v3/access-manage | 11 |
+| v3/admin-ui | 22 |
+| v3/auth-access | 26 |
+| v3/batch-manager | 35 |
+| v3/gs26-compat | 24 |
+| v3/hardening | 17 |
+| v3/registration-quota | 16 |
+
+---
+
+## 9. Peraturan yang masih berkuat kuasa
+
+- Tiada perubahan production, deploy, tulis sheet, toggle sesi atau check-in ujian **tanpa kelulusan jelas owner**.
+- `Daftar GS` baca sahaja kecuali owner meluluskan penulisan tertentu. Baris 75 kekal.
+- QR poster kekal ke homepage. URL `/exec` GS26 tidak boleh berubah.
+- **eCERT Batch 1: KES DITUTUP.** Jangan buka semula, nombor semula atau hantar semula.
+- **Batch 2 (5–6 Dis 2026)** mesti beroperasi seperti biasa; tiada hotfix semasa kaunter sibuk kecuali kritikal dan rollback tersedia.
+- Jangan buang ciri sedia ada tanpa arahan owner.
+- V3 dan GS26 kekal terasing; akses diputuskan di pelayan; tiada rahsia dalam frontend atau Git.
+- Portal pendaftaran ibu bapa V3 masih **dikunci dalam kod**.
+
+## 10. Perkara belum selesai
+
+1. **PR #16 notis privasi → Publish app OAuth** (menunggu keputusan owner). Selepas itu urusetia baharu hanya perlu ditambah dalam Urus akses.
+2. Ujian tanda hadir sebenar oleh urusetia melalui kaunter Google (Batch 2, 5 Dis).
+3. Cadangan: butang "Kaunter kehadiran" di halaman Pentadbir supaya urusetia tidak tersalah halaman (menunggu persetujuan owner).
+4. Ciri sijil (eCERT) Batch 2: perincian daripada owner diperlukan. AutoCrat kekal OFF sehingga GO.
+5. Pembersihan cawangan lama (pilihan): cawangan feature yang telah merged masih wujud di remote.
+
+## 11. Rollback ringkas
+
+| Komponen | Cara |
+| --- | --- |
+| Frontend (homepage, V3 admin) | `git revert -m 1 <merge>` di `main` (Pages terbit semula ~1 minit). Cawangan rollback: `rollback/pre-v3-20261129`, `rollback/pre-homepage-pentadbir-20261129`, `rollback/pre-ui-v3-20261128`, `rollback/pre-ui-v2-20261127` |
+| GS26 Apps Script | Manage deployments → pensel → pilih versi lama pada deployment **yang sama** |
+| V3 Apps Script | Manage deployments → Version 1 (+ `GSV3_ENV=staging`) |
+| Akses seseorang | Urus akses → **Tarik balik** (serta-merta) |
+
+## 12. Dokumen berkaitan
+
+- [Sejarah projek, milestone dan handover](GS_PROJECT_HISTORY_AND_RELEASE_2026-11-27.md)
+- [Seni bina V3](GS_V3_ARCHITECTURE_2026-11-29.md)
+- [Pintu pelepasan & keselamatan V3](GS_V3_RELEASE_GATE_2026-11-29.md)
+- [Audit check-in 27 Nov](AUDIT_CHECKIN_2026-11-27.md)
+- [Release UI V2](GS_UI_V2_LIVE_RELEASE_2026-11-27.md)
+- [Native eCERT UAT](GS_NATIVE_ECERT_UAT_2026-11-27.md)

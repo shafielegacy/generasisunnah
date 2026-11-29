@@ -250,3 +250,15 @@ Lihat [rekod LIVE UI V2](GS_UI_V2_LIVE_RELEASE_2026-11-27.md) untuk bukti ujian 
 Automasi Slip sengaja **belum diaktifkan semula**. Isu AutoCrat baris 75/mapping dan QA eCERT berasingan bukan diselesaikan oleh checkpoint penomboran ini. Jika OWNER menyambung skop tersebut: baca checkpoint ini dan source commit, semak ringkas state DONE/counter semasa/satu trigger, kemudian siasat mapping/status AutoCrat dengan automasi Form kekal OFF. Jangan padam baris 75 atau Run merge sebelum bukti padanan dan pengasingan penerima selamat disahkan. Jangan ubah kehadiran, bayaran, nombor lama atau sijil Batch 1.
 
 Tiada tindakan akses OWNER diperlukan pada checkpoint ini.
+
+
+## 13. Checkpoint 29 November 2026, petang/malam: V3 LIVE dan log masuk urusetia Google
+
+Ringkasan penuh dan terkini: **[GS_STATUS_TERKINI_2026-11-29.md](GS_STATUS_TERKINI_2026-11-29.md)**.
+
+- **18:14–18:57 MYT:** PR #13 (V3 Pengurus Batch), #14 (butang Pentadbir) dan #15 (mod production + Urus akses) merged; V3 Apps Script Version 2. Log masuk ADMIN sebenar, persistence, audit hash-chain dan serentak sebenar PASS ([bukti](GS_V3_RELEASE_GATE_2026-11-29.md)).
+- **~19:35 MYT:** PR #17 merged; GS26 Apps Script **Version 11**: kaunter urusetia log masuk **Google sahaja**, akses dikawal oleh senarai Urus akses V3. Borang kunci lama dimatikan atas arahan owner. Suis buka/tutup dan Tanda hadir manual tidak berubah.
+- **19:41 MYT:** owner membenarkan skop `script.external_request` GS26. Ujian live: token palsu → "Sesi tamat" (V3 dicapai), status awam normal. Fungsi diagnostik sementara dibuang; editor = `main`.
+- Urusetia ketiga ditambah (OAuth test user + Urus akses) dan berjaya log masuk di telefon.
+- **Menunggu:** PR #16 notis privasi → Publish app OAuth; ujian tanda hadir sebenar melalui kaunter Google pada Batch 2.
+

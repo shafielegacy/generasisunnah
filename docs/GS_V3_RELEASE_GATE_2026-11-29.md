@@ -171,4 +171,18 @@ Rollback: revert commit merge, atau `rollback/pre-v3-20261129`.
 | Tanpa sesi → ditolak | **PASS** | batchList tanpa sesi ditolak pada web app sebenar |
 
 Batch `[QA] Probe serentak 29 Nov` (GS2026-B03) kekal DITUTUP dalam sheet V3 sebagai rekod ujian. Tiada data GS26 disentuh.
-Belum diuji: akaun Google tanpa grant (perlu test user ketiga, atau app diterbitkan).
+Belum diuji pada masa itu: akaun Google tanpa grant. **Dikemas kini §13: PASS.**
+
+## 13. Mod production, Urus akses dan kaunter GS26 (29 Nov 2026, 18:57–19:45 MYT)
+
+| Item | Keputusan | Bukti |
+| --- | --- | --- |
+| PR #15: mod production, tiada reben staging | **PASS** | V3 Version 2, doGet `env:production` |
+| Urus akses: ADMIN beri akses URUSETIA | **PASS** | urusetia ketiga muncul dalam senarai, "Diberi oleh … 19:40" |
+| Akaun Google tanpa grant ditolak | **PASS** | telefon urusetia: "Akaun ini tidak diluluskan…" sebelum grant |
+| Selepas grant: log masuk URUSETIA, paparan baca sahaja | **PASS** | screenshot telefon; senarai akses "sudah log masuk" |
+| PR #17: GS26 V11 sahkan sesi melalui V3 | **PASS** | token palsu → "Sesi tamat. Sila login semula." dari origin github.io |
+| Log masuk kunci urusetia lama | **Dimatikan** | `gsStaffLogin` menolak |
+
+App OAuth masih *Testing*; Publish menunggu notis privasi (PR #16). Ringkasan sistem: [GS_STATUS_TERKINI_2026-11-29.md](GS_STATUS_TERKINI_2026-11-29.md).
+
