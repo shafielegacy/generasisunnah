@@ -134,9 +134,12 @@
       // Nonce tamat -> sediakan semula secara automatik supaya butang sentiasa sah.
       S.refreshTimer = setTimeout(() => { if (!S.token) void prepareGoogle(); }, ttl - 45000);
       if (DEMO) { $('#gisWait').hidden = true; $$('[data-demo-id]').forEach(b => { b.disabled = false; }); return; }
+      // use_fedcm_for_button:false — butang FedCM gagal senyap dalam pelayar terbenam (Electron, ujian sebenar
+      // 29 Nov: "FedCM get() rejects with NetworkError"). Popup GIS berfungsi di semua pelayar; keselamatan
+      // tidak berubah kerana ID token + nonce sekali guna tetap disahkan di pelayan.
       window.google.accounts.id.initialize({
         client_id: r.data.clientId, nonce: r.data.nonce, callback: onCredential, auto_select: false,
-        cancel_on_tap_outside: true, context: 'signin', ux_mode: 'popup', itp_support: true, use_fedcm_for_button: true
+        cancel_on_tap_outside: true, context: 'signin', ux_mode: 'popup', itp_support: true, use_fedcm_for_button: false
       });
       const box = $('#gisBtn');
       box.querySelectorAll(':scope > div:not(#gisWait)').forEach(n => n.remove());

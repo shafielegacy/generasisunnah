@@ -311,7 +311,7 @@ const outcomeText = page => page.textContent('#outcome');
     let n = 0;
     const deps = { env, store, lock: g.gsv3MemoryLock_(), now: () => Date.now(), newId: p => p + '-UI' + (++n), sha256Hex: env.sha256Hex };
     const gis = `(function(){var cfg=null;function b(o){return btoa(JSON.stringify(o)).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'')}
-      window.google={accounts:{id:{initialize:function(c){cfg=c;window.__gisCfg={client_id:c.client_id,nonce:c.nonce,ux_mode:c.ux_mode,auto_select:c.auto_select,inits:(window.__gisCfg?window.__gisCfg.inits:0)+1}},
+      window.google={accounts:{id:{initialize:function(c){cfg=c;window.__gisCfg={client_id:c.client_id,nonce:c.nonce,ux_mode:c.ux_mode,auto_select:c.auto_select,fedcm_btn:c.use_fedcm_for_button,inits:(window.__gisCfg?window.__gisCfg.inits:0)+1}},
       renderButton:function(el,o){window.__gisBtn=o;var x=document.createElement('button');x.type='button';x.id='fakeGis';x.textContent='Sign in with Google (palsu)';
         x.onclick=function(){var t=Math.floor(Date.now()/1000);var jwt=b({alg:'RS256',kid:'ui-test'})+'.'+b({iss:'https://accounts.google.com',aud:cfg.client_id,azp:cfg.client_id,sub:'5050505050',email:'admin.live@contoh.test',email_verified:true,nonce:cfg.nonce,iat:t,exp:t+600})+'.c2ln';
           window.__lastJwt=jwt;setTimeout(function(){cfg.callback({credential:jwt,select_by:'btn'})},30)};el.appendChild(x)},
@@ -320,7 +320,7 @@ const outcomeText = page => page.textContent('#outcome');
     const L = await openPage({ query: '', live: { endpoint, gis, handle: body => g.gsv3HandleRpc_(body, deps) } });
     await L.page.waitForSelector('#fakeGis');
     const cfg = await L.page.evaluate(() => window.__gisCfg);
-    assert.equal(cfg.client_id, CLIENT); assert.equal(cfg.ux_mode, 'popup'); assert.equal(cfg.auto_select, false); assert.match(cfg.nonce, /^[a-f0-9]{64}$/);
+    assert.equal(cfg.client_id, CLIENT); assert.equal(cfg.ux_mode, 'popup'); assert.equal(cfg.auto_select, false); assert.equal(cfg.fedcm_btn, false, 'popup GIS, bukan butang FedCM'); assert.match(cfg.nonce, /^[a-f0-9]{64}$/);
     await L.page.click('#fakeGis'); await waitDash(L.page);
     assert.match(await L.page.textContent('#userEmail'), /admin\.live@contoh\.test/);
     const actions = L.posts.map(p => JSON.parse(p.body).action);
