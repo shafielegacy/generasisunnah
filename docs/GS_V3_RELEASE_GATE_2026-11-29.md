@@ -156,3 +156,33 @@ Bukti sebelum merge:
 - FedCM gagal dalam pelayar terbenam, maka GIS ditukar ke popup (`13463e4`).
 
 Rollback: revert commit merge, atau `rollback/pre-v3-20261129`.
+
+## 12. Bukti live sebenar (29 Nov 2026, selepas merge)
+
+| Item | Keputusan | Bukti |
+| --- | --- | --- |
+| Log masuk Google sebenar ADMIN (burn.kajang) | **PASS** | Edge Burn, `/v3/admin/` live, dashboard ADMIN |
+| Log masuk admin dalam pelayar terbina dalam | **PASS** | sesi ADMIN, cipta batch |
+| Pintu masuk dari homepage (PR #14) | **PASS** | menu Pentadbir, pautan bawah login urusetia, `#/pentadbir` → `/v3/admin/` |
+| Tulisan + persistence sheet V3 | **PASS** | GS2026-B03 dicipta (counter 2→3), dibuka, ditutup; dibaca semula dari V3_BATCHES |
+| Audit hash-chain sebenar | **PASS** | 7 baris seq 1..7; `v3.auditVerify`: "Rantaian audit sah · 7 rekod · kepala bf3c1dea78d7" |
+| Serentak GAS sebenar (probe QA) | **PASS** | 12 permintaan, 66 pasangan bertindih, 12 pelaksanaan serentak; tepat 5 RESERVED (kuota 5), 7 QUOTA_FULL, 0 lain; V3_QUOTA_RESERVATIONS = 5 baris |
+| Mod QA dimatikan | **PASS** | Script Property `GSV3_QA_MODE` dibuang; doGet `qaMode=false` |
+| Tanpa sesi → ditolak | **PASS** | batchList tanpa sesi ditolak pada web app sebenar |
+
+Batch `[QA] Probe serentak 29 Nov` (GS2026-B03) kekal DITUTUP dalam sheet V3 sebagai rekod ujian. Tiada data GS26 disentuh.
+Belum diuji pada masa itu: akaun Google tanpa grant. **Dikemas kini §13: PASS.**
+
+## 13. Mod production, Urus akses dan kaunter GS26 (29 Nov 2026, 18:57–19:45 MYT)
+
+| Item | Keputusan | Bukti |
+| --- | --- | --- |
+| PR #15: mod production, tiada reben staging | **PASS** | V3 Version 2, doGet `env:production` |
+| Urus akses: ADMIN beri akses URUSETIA | **PASS** | urusetia ketiga muncul dalam senarai, "Diberi oleh … 19:40" |
+| Akaun Google tanpa grant ditolak | **PASS** | telefon urusetia: "Akaun ini tidak diluluskan…" sebelum grant |
+| Selepas grant: log masuk URUSETIA, paparan baca sahaja | **PASS** | screenshot telefon; senarai akses "sudah log masuk" |
+| PR #17: GS26 V11 sahkan sesi melalui V3 | **PASS** | token palsu → "Sesi tamat. Sila login semula." dari origin github.io |
+| Log masuk kunci urusetia lama | **Dimatikan** | `gsStaffLogin` menolak |
+
+App OAuth masih *Testing*; Publish menunggu notis privasi (PR #16). Ringkasan sistem: [GS_STATUS_TERKINI_2026-11-29.md](GS_STATUS_TERKINI_2026-11-29.md).
+

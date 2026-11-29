@@ -5,10 +5,28 @@
 🌐 **[Portal rasmi](https://shafielegacy.github.io/generasisunnah/)**
 
 - **Peserta / penjaga:** imbas QR Monkey **tetap** pada poster, kekal di GitHub Pages, masukkan 5 aksara terakhir `No_Resit` (contoh format `R0049`; semak nombor sebenar pada resit) dan 4 digit terakhir telefon penjaga, kemudian **Sahkan kehadiran**.
-- **Urusetia:** login melalui tab **Urusetia**, pilih sesi, semak peserta dan buka/tutup check-in pada **tarikh sesi yang tepat**.
+- **Urusetia:** buka tab **Urusetia** ([pautan terus](https://shafielegacy.github.io/generasisunnah/#/urusetia)), log masuk dengan **Google** (akaun mesti ada dalam **Urus akses**), pilih sesi, semak peserta, buka/tutup check-in dan **Tanda hadir** manual pada **tarikh sesi yang tepat**.
+- **Pentadbir:** [Pengurus Batch V3](https://shafielegacy.github.io/generasisunnah/v3/admin/) untuk urus batch dan **Urus akses** (beri/tarik balik akses urusetia dan admin).
 - **Sesi rasmi:** Batch 1 pada **28–29 November 2026**; Batch 2 pada **5–6 Disember 2026** (waktu `Asia/Kuala_Lumpur`).
 
-## Latest verified milestone — UAT LIVE check-in PASS (28 November 2026, ~00:00–00:08 MYT)
+## Status terkini — 29 November 2026, 20:00 MYT
+
+📌 **[Status terkini sistem: seni bina, deployment, akses, PR #1–#17, pembaikan, bukti live dan perkara belum selesai](docs/GS_STATUS_TERKINI_2026-11-29.md)** (baca ini dahulu; seksyen di bawah ialah rekod sejarah).
+
+| Komponen | Status |
+| --- | --- |
+| Portal + check-in kendiri QR | **LIVE**, GS26 Apps Script **Version 11**, URL `/exec` dan QR poster tidak berubah |
+| Kaunter urusetia | **LIVE**, log masuk **Google sahaja** (PR #17); kunci urusetia lama dimatikan; suis buka/tutup dan Tanda hadir manual kekal |
+| Pengurus Batch V3 (Pentadbir) | **LIVE** mod production, **Urus akses** (PR #13–#15), V3 Apps Script Version 2, sheet V3 terasing |
+| Penomboran kekal No_Resit/No_Sijil | **LIVE PASS** (counter 153, seterusnya ≥ `GS26_R0154`) |
+| AutoCrat | Semua trigger **OFF** dengan sengaja; jangan Run tanpa GO owner |
+| eCERT Batch 1 | **Kes ditutup**; jangan hantar semula |
+| Notis privasi + Publish app OAuth | **Menunggu owner** (PR #16). Sehingga itu, urusetia baharu perlu ditambah sebagai *Test user* OAuth **dan** dalam Urus akses |
+| Ujian luar talian | `node tests/v3/run-all.js`: **15 suite, 275 ujian PASS** (mock, bukan bukti integrasi) |
+
+**Batch 2: 5–6 Disember 2026.** Urusetia guna homepage → **Urusetia**, bukan halaman Pentadbir, untuk kaunter kehadiran.
+
+## Milestone sejarah — UAT LIVE check-in PASS (28 November 2026, ~00:00–00:08 MYT)
 
 **OWNER mengesahkan UAT sebenar Batch 1 · Hari 1 (`b1d1`) lulus bagi aliran utama.** Ini bukti sistem production menggunakan **Premium UI V2 + GAS Version 7 + Google Sheets rasmi**, bukan mock/offline. Deployment ID, QR asal dan URL `/exec` kekal.
 
