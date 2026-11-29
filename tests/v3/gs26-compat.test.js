@@ -119,7 +119,7 @@ function mainCtx(props, ss) {
   const writes = [];
   const c = loadV3({
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null) }) },
-    SpreadsheetApp: { openById: id => { if (id !== ss.getId()) throw new Error('ID tidak dijangka'); return ss; } },
+    SpreadsheetApp: { getActiveSpreadsheet: () => ss, openById: () => { throw new Error('openById DILARANG (skop currentonly)'); } },
     ContentService: { createTextOutput: t => ({ t, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
     CacheService: { getScriptCache: () => ({ get: () => null, put: () => {}, remove: () => {} }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },

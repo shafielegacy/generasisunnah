@@ -2,12 +2,17 @@
  * Generasi Sunnah V3 — Titik masuk web app STAGING.
  *
  * AMARAN: fail ini untuk projek Apps Script V3 STAGING yang BAHARU dan berasingan sahaja.
+ *
+ * PENGASINGAN PERINGKAT OAUTH: projek ini mesti TERIKAT (container-bound) pada spreadsheet V3 staging
+ * dan hanya memohon skop `spreadsheets.currentonly`. Kod tidak memanggil SpreadsheetApp.openById, jadi
+ * Google sendiri menghalang skrip ini daripada membuka mana-mana spreadsheet lain (termasuk GS26),
+ * walaupun ia dideploy sebagai pemilik akaun yang mempunyai akses kepada GS26.
  * JANGAN tampal ke projek GAS GS26 "GenerasiSunnah" (deployment "GS26 V7 PRODUCTION"),
  * kerana doGet/doPost di sini akan bertembung dengan gas/Code.gs production.
  *
  * Script Properties yang diperlukan (tiada nilai dikodkan keras):
  *   GSV3_ENV                 'staging' (wajib; nilai lain ditolak dalam fasa ini)
- *   GSV3_SPREADSHEET_ID      ID spreadsheet V3 staging (BUKAN spreadsheet GS26)
+ *   GSV3_SPREADSHEET_ID      ID spreadsheet V3 staging tempat skrip ini terikat (disemak sama dengan fail aktif)
  *   GSV3_OAUTH_CLIENT_ID     OAuth Web client ID khusus V3 (bukan klien UPKK). Nilai AWAM; tiada client secret
  *                            diperlukan kerana aliran ID token GIS disahkan melalui tokeninfo Google.
  *   GSV3_BOOTSTRAP_ADMINS    e-mel ADMIN awal, dipisah koma (pilihan; selebihnya melalui V3_ROLE_GRANTS)
@@ -27,6 +32,16 @@ function gsv3Config_() {
     qaMode: String(p.getProperty('GSV3_QA_MODE') || '') === '1',
     bootstrapAdmins: String(p.getProperty('GSV3_BOOTSTRAP_ADMINS') || '').split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean)
   };
+}
+
+/** Spreadsheet terikat SAHAJA. ID mesti sepadan dengan Script Property (mengesan tampalan ke projek salah). */
+function gsv3OpenBoundSpreadsheet_(config) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) throw GsV3Error('NOT_CONFIGURED', 'Projek V3 mesti terikat pada spreadsheet V3 staging (Extensions > Apps Script).');
+  const id = ss.getId();
+  if (GSV3_PRODUCTION_DENYLIST.indexOf(id) >= 0) throw GsV3Error('PRODUCTION_LOCK', 'Skrip V3 terikat pada spreadsheet GS26 production. Ditolak.');
+  if (id !== config.spreadsheetId) throw GsV3Error('PRODUCTION_LOCK', 'Spreadsheet terikat tidak sepadan dengan GSV3_SPREADSHEET_ID. Ditolak.');
+  return ss;
 }
 
 function gsv3HexOf_(bytes) { return bytes.map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join(''); }
@@ -79,7 +94,7 @@ function gsv3GasDeps_() {
   const config = gsv3Config_();
   return {
     env: gsv3GasEnv_(config),
-    store: gsv3SheetStore_(SpreadsheetApp.openById(config.spreadsheetId)),
+    store: gsv3SheetStore_(gsv3OpenBoundSpreadsheet_(config)),
     lock: gsv3GasLock_(),
     now: function () { return Date.now(); },
     sha256Hex: function (s) { return gsv3HexOf_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8)); },
@@ -117,7 +132,7 @@ function doGet() {
  */
 function gsv3SetupStaging() {
   const config = gsv3Config_();
-  const ss = SpreadsheetApp.openById(config.spreadsheetId);
+  const ss = gsv3OpenBoundSpreadsheet_(config);
   gsv3AssertNotProductionSheet_(ss);
   const created = [];
   Object.keys(GSV3_TABLES).forEach(function (t) {

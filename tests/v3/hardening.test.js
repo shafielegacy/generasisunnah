@@ -211,7 +211,7 @@ test('doPost hujung-ke-hujung: authBegin -> tokeninfo -> authExchange -> batchCr
   const issued = new Map();
   const c = gasMain({
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null) }) },
-    SpreadsheetApp: { openById: id => { if (id !== STAGING) throw new Error('ID tidak dijangka: ' + id); return ss; } },
+    SpreadsheetApp: { getActiveSpreadsheet: () => ss, openById: () => { throw new Error('openById DILARANG (skop currentonly)'); } },
     UrlFetchApp: { fetch: url => {
       const tok = decodeURIComponent(url.split('id_token=')[1]);
       return issued.has(tok) ? { getResponseCode: () => 200, getContentText: () => JSON.stringify(issued.get(tok)) } : { getResponseCode: () => 400, getContentText: () => '{}' };
@@ -251,11 +251,40 @@ test('doPost hujung-ke-hujung: authBegin -> tokeninfo -> authExchange -> batchCr
 test('doPost: GSV3_SPREADSHEET_ID production atau GSV3_ENV salah -> ditolak sebelum spreadsheet dibuka', () => {
   let opened = 0;
   for (const props of [{ GSV3_ENV: 'staging', GSV3_SPREADSHEET_ID: '1YOlKCIfBd6FNJji6p4SjQtuBQOqr3zVFbtC2Nj1mwvc' }, { GSV3_ENV: 'production', GSV3_SPREADSHEET_ID: '1StagingOnlyMockSpreadsheetIdForV3Tests000' }]) {
-    const c = gasMain({ PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null) }) }, SpreadsheetApp: { openById: () => { opened++; throw new Error('tidak sepatutnya dibuka'); } } });
+    const c = gasMain({ PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null) }) }, SpreadsheetApp: { getActiveSpreadsheet: () => { opened++; throw new Error('tidak sepatutnya dibuka'); }, openById: () => { opened++; throw new Error('tidak sepatutnya dibuka'); } } });
     const r = JSON.parse(c.doPost({ postData: { contents: JSON.stringify({ action: 'v3.batchList', args: ['f'.repeat(64)] }) } }).t);
     assert.ok(['PRODUCTION_LOCK', 'NOT_CONFIGURED'].includes(r.code), JSON.stringify(r));
   }
   assert.equal(opened, 0);
+});
+
+/* ---------- Pengasingan OAuth: projek terikat + skop currentonly ---------- */
+test('manifest: skop HANYA spreadsheets.currentonly + script.external_request; tiada openById dalam kod V3', () => {
+  const m = JSON.parse(read('v3/gas/appsscript.json'));
+  assert.deepEqual([...m.oauthScopes].sort(), ['https://www.googleapis.com/auth/script.external_request', 'https://www.googleapis.com/auth/spreadsheets.currentonly']);
+  for (const f of fs.readdirSync(path.join(ROOT, 'v3/gas')).filter(f => f.endsWith('.js') && f !== 'build-bundle.js')) {
+    const code = read('v3/gas/' + f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+    assert(!/openById|openByUrl|DriveApp|MailApp|GmailApp|FormApp|ScriptApp\.newTrigger/.test(code), f + ' tidak memanggil API di luar skop');
+  }
+});
+test('projek terikat pada spreadsheet salah (GS26 / ID lain) -> PRODUCTION_LOCK sebelum sebarang bacaan', () => {
+  const props = { GSV3_ENV: 'staging', GSV3_SPREADSHEET_ID: '1StagingOnlyMockSpreadsheetIdForV3Tests000', GSV3_OAUTH_CLIENT_ID: '1-x.apps.googleusercontent.com' };
+  for (const boundId of ['1YOlKCIfBd6FNJji6p4SjQtuBQOqr3zVFbtC2Nj1mwvc', '1SomeOtherSpreadsheetThatIsNotStaging0000']) {
+    let read_ = 0;
+    const ss = { getId: () => boundId, getSheetByName: () => { read_++; return null; } };
+    const c = gasMain({ PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null) }) }, SpreadsheetApp: { getActiveSpreadsheet: () => ss } });
+    throwsCode(() => c.gsv3SetupStaging(), 'PRODUCTION_LOCK');
+    const r = JSON.parse(c.doPost({ postData: { contents: JSON.stringify({ action: 'v3.batchList', args: ['f'.repeat(64)] }) } }).t);
+    assert.equal(r.code, 'PRODUCTION_LOCK'); assert.equal(read_, 0);
+  }
+});
+test('himpunan dist/GsV3Bundle.gs terkini dan boleh dimuat sebagai satu projek GAS', () => {
+  const { build } = require(path.join(ROOT, 'v3/gas/build-bundle.js'));
+  assert.equal(read('v3/gas/dist/GsV3Bundle.gs'), build(), 'jalankan: node v3/gas/build-bundle.js');
+  const c = { console, Date, JSON, Math }; vm.createContext(c);
+  vm.runInContext(read('v3/gas/dist/GsV3Bundle.gs'), c);
+  for (const fn of ['doPost', 'doGet', 'gsv3SetupStaging', 'gsv3HandleRpc_']) assert.equal(typeof c[fn], 'function', fn);
+  assert(!/gsv3MemoryStore_|GSV3_DEMO/.test(read('v3/gas/dist/GsV3Bundle.gs')), 'stor memori/demo tidak dihimpun ke pelayan');
 });
 
 done('hardening tests passed; MOCK GAS SERVICES ONLY, NO GOOGLE CALLS.');
