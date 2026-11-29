@@ -21,6 +21,10 @@ const GS_CFG_ = Object.freeze({
   ]
 });
 
+const GS_CORRECTION_SHEET_='KEHADIRAN_PEMBETULAN';
+const GS_CORRECTION_HEADERS_=['Pembetulan_ID','Tindakan','Sesi','Checkin_ID_Asal','No_Resit_Betul','Sebab_Bukti','Disahkan_Oleh','Waktu'];
+const GS_CORRECTION_ACTIONS_=['PADAN_SEMULA','BATAL','PENGESAHAN'];
+
 function doGet(e) {
   // An opaque 128-bit request ID is the ONLY value placed in a public GET URL.
   // Staff passphrases, session tokens, participant data and check-in details are POST only.
@@ -256,10 +260,51 @@ function gsAttendance_(ss){
   return tab;
 }
 function gsRecords_(tab,session){
-  if(tab.getLastRow()<2)return new Set();
-  // A:G / Checkin_ID,Sesi,No_Resit,...
-  const values=tab.getRange(2,1,tab.getLastRow()-1,3).getDisplayValues();
-  return new Set(values.filter(r=>r[1]===session).map(r=>String(r[2]||'').trim().toUpperCase()));
+  return gsEffectiveAttendance_(tab,session,gsCorrections_(tab)).present;
+}
+/**
+ * RECONCILIATION (append-only audit trail). KEHADIRAN_GS is never edited.
+ * Optional tab KEHADIRAN_PEMBETULAN, one row per OWNER-approved correction:
+ *   PADAN_SEMULA  Checkin_ID asal -> No_Resit_Betul (rekod asal kekal, cuma dikira untuk peserta betul)
+ *   BATAL         Checkin_ID asal tidak dikira (contoh: ujian / PESERTA DUMMY)
+ *   PENGESAHAN    Sesi + No_Resit_Betul dikira hadir tanpa rekod check-in (bukti wajib dalam Sebab_Bukti)
+ * Missing tab = no corrections. Changed header = fail closed (same rule as KEHADIRAN_GS).
+ */
+function gsCorrections_(tab){
+  const ss=tab&&typeof tab.getParent==='function'?tab.getParent():null;
+  const sheet=ss&&ss.getSheetByName(GS_CORRECTION_SHEET_);
+  if(!sheet)return [];
+  const width=GS_CORRECTION_HEADERS_.length;
+  const header=sheet.getRange(1,1,1,width).getDisplayValues()[0];
+  if(header.some((v,i)=>v!==GS_CORRECTION_HEADERS_[i])) throw new Error('Header '+GS_CORRECTION_SHEET_+' telah berubah. Kiraan dihentikan untuk keselamatan.');
+  if(sheet.getLastRow()<2)return [];
+  return sheet.getRange(2,1,sheet.getLastRow()-1,width).getDisplayValues().map(r=>({
+    id:String(r[0]||'').trim(),action:String(r[1]||'').trim().toUpperCase(),session:String(r[2]||'').trim(),
+    checkinId:String(r[3]||'').trim(),receipt:String(r[4]||'').trim().toUpperCase()
+  })).filter(c=>c.action&&GS_CORRECTION_ACTIONS_.includes(c.action));
+}
+/** Pure: raw KEHADIRAN_GS rows + corrections -> effective present set and audit counters. */
+function gsEffectiveAttendance_(tab,session,corrections){
+  const rows=tab.getLastRow()<2?[]:tab.getRange(2,1,tab.getLastRow()-1,3).getDisplayValues();
+  const fix={};const drop={};const extra=[];
+  for(const c of corrections||[]){
+    if(c.action==='PADAN_SEMULA'&&c.checkinId&&c.receipt)fix[c.checkinId]=c.receipt;
+    else if(c.action==='BATAL'&&c.checkinId)drop[c.checkinId]=true;
+    else if(c.action==='PENGESAHAN'&&c.session===session&&c.receipt)extra.push(c.receipt);
+  }
+  const present=new Set(),seen={};let raw=0,dup=0,dropped=0,remapped=0;
+  for(const r of rows){
+    if(r[1]!==session)continue;
+    raw++;
+    const id=String(r[0]||'').trim();
+    if(drop[id]){dropped++;continue;}
+    let receipt=String(r[2]||'').trim().toUpperCase();
+    if(fix[id]){receipt=fix[id];remapped++;}
+    if(seen[receipt])dup++;
+    seen[receipt]=true;present.add(receipt);
+  }
+  for(const r of extra)present.add(r);
+  return {present,raw,duplicates:dup,dropped,remapped,attested:extra.length};
 }
 function gsWriteCheckin_(session,receipt,method,actor){
   const lock=LockService.getScriptLock();
@@ -374,9 +419,17 @@ function gsStaffSnapshot(token,session,query){
   const s=gsSession_(session),q=String(query||'').trim().toLowerCase().slice(0,100);
   const roster=gsRoster_().filter(x=>x.batch===s.batch);
   const tab=gsAttendance_(SpreadsheetApp.openById(GS_CFG_.spreadsheetId));
-  const present=gsRecords_(tab,s.key);
+  // ONE source + ONE matching rule for the card AND the list: effective attendance set,
+  // intersected with the CURRENT roster of this batch. Records that no longer match a
+  // registered participant are reported as orphans, never counted as present.
+  const eff=gsEffectiveAttendance_(tab,s.key,gsCorrections_(tab));
+  const rosterIds=new Set(roster.map(p=>p.receipt));
+  const presentCount=roster.filter(p=>eff.present.has(p.receipt)).length;
+  const orphans=Array.from(eff.present).filter(r=>!rosterIds.has(r)).sort();
   const matches=roster.filter(p=>(p.name+' '+p.receipt).toLowerCase().includes(q)).slice(0,GS_CFG_.maxSearchResults);
-  return {session:gsPublicSession_(s),total:roster.length,present:present.size,people:matches.map(p=>({name:p.name,receipt:p.receipt,present:present.has(p.receipt)})),venueCode:'',manualControl:true,simpleCheckin:true,webAppUrl:ScriptApp.getService().getUrl()||''};
+  return {session:gsPublicSession_(s),total:roster.length,present:presentCount,
+    audit:{rawRecords:eff.raw,uniqueReceipts:eff.present.size,duplicates:eff.duplicates,orphans,dropped:eff.dropped,remapped:eff.remapped,attested:eff.attested},
+    people:matches.map(p=>({name:p.name,receipt:p.receipt,present:eff.present.has(p.receipt)})),venueCode:'',manualControl:true,simpleCheckin:true,webAppUrl:ScriptApp.getService().getUrl()||''};
 }
 function gsStaffSetOpen(token,session,open,ackOutsideDate){
   gsStaff_(token);
