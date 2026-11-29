@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="./assets/gs-v2.css?v=20261127-v2live-1">
   <link rel="stylesheet" href="./assets/gs-v3.css?v=20261128-v3clay-1">
+  <script>/* Pintasan pentadbir: #/pentadbir atau #/admin -> Pengurus Batch V3 (laman berasingan; tiada kod V3 dimuat di sini). */(function(){function go(){var h=location.hash;if(h==='#/pentadbir'||h==='#/admin')location.replace('./v3/admin/');}go();window.addEventListener('hashchange',go);})();</script>
   <script defer src="./assets/gs-v2.js?v=20261129-attendance-r1"></script>
 </head>
 <body>
@@ -29,6 +30,7 @@
         <a href="#/checkin" data-nav="checkin">Check-in</a>
         <a href="#/urusetia" data-nav="urusetia">Urusetia</a>
         <a href="#/keadaan" data-nav="keadaan">Keadaan</a>
+        <a href="./v3/admin/" class="nav-admin">Pentadbir</a>
       </nav>
       <button type="button" class="icon-btn theme-btn" id="themeBtn" aria-label="Tukar tema"></button>
       <span class="clock-chip" id="clockChip" title="Waktu Malaysia (MYT)">
@@ -228,6 +230,7 @@
             <p class="help">Kunci diberikan oleh penyelaras program. Ia tidak disimpan dalam pelayar ini.</p>
           </div>
           <button class="btn btn-primary btn-xl btn-block" id="loginBtn"><span class="btn-label">Log masuk</span></button>
+          <p class="help center"><a class="link-arrow" href="./v3/admin/">Pentadbir? Log masuk dengan Google <span aria-hidden="true">→</span></a></p>
         </form>
       </div>
 

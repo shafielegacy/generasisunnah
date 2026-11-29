@@ -13,7 +13,8 @@ const BASELINE = {
   'gas/Code.gs': 'f189903bcf5eeab42b49acc5247de11274edaf4aabd9b7b9d8201fa6dc841b2d',
   'gas/GsNumbering.gs': 'a346711bf87692c98681b6d92f489db07525db16d545478ebaeb92d46b543349',
   'gas/Checkin.html': '206c4cba4e5bd3008c177a2af9997984915df9e8f1c146801694f66906798408',
-  'index.html': 'f7131ea732ca723ab5091b683c7afd39bf9b0aace5a4b6e0db10e4026b68b6c2',
+  // index.html: dikemas kini 29 Nov 18:25 MYT atas pilihan pemilik (pautan Pentadbir + pintasan #/pentadbir; tiada kod V3 dimuat).
+  'index.html': '2afec37914f079c4684dda92e5f2c9355fbaba25ea6b4adc9645dacf8c9511df',
   'assets/gs-v2.js': 'd07858769c9d84bb199fabb7b5b1ea40173ae00621fdaf1be5461b19a179f82a',
   'assets/gs-v2.css': 'a34866d9d5efca04e62c1d98e960d40fbafb80a771f060f5fce9545927b62dd7',
   'assets/gs-v3.css': 'e620dafdd37a4cf172daea5ec63a695adf1930a48a4acf501ef2eb8a95bc18c4',
@@ -23,7 +24,13 @@ const BASELINE = {
 for (const [f, h] of Object.entries(BASELINE)) test('production tidak berubah: ' + f, () => assert.equal(sha(f), h));
 test('tiada fail V3 di dalam gas/ (projek GAS production) dan index.html tidak memuat V3', () => {
   assert.deepEqual(fs.readdirSync(path.join(ROOT, 'gas')).sort(), ['Checkin.html', 'Code.gs', 'GsNumbering.gs']);
-  assert(!/v3\/admin|gsv3/i.test(read('index.html')));
+  const html = read('index.html');
+  assert(!/gsv3/i.test(html), 'tiada kod/nama V3 dalam homepage');
+  assert(!/<(script|link|iframe)[^>]+(src|href)="[^"]*v3\//i.test(html), 'homepage TIDAK memuat skrip/gaya/iframe V3');
+  const links = html.match(/v3\/admin[^"']*/g) || [];
+  assert(links.length >= 2 && links.every(l => l === 'v3/admin/'), 'hanya pautan ke ./v3/admin/: ' + links.join(','));
+  assert(html.includes('class="nav-admin">Pentadbir</a>'), 'butang Pentadbir dalam menu');
+  assert(/h==='#\/pentadbir'\|\|h==='#\/admin'\)location\.replace\('\.\/v3\/admin\/'\)/.test(html), 'pintasan #/pentadbir');
 });
 
 /* ---------- 2. Tiada pertembungan nama global dengan GAS production ---------- */
