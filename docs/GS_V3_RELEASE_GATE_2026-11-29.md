@@ -76,7 +76,7 @@ Kekal (tidak berubah, disahkan semula): token sesi 256-bit + CSRF (hash sahaja d
 | Spreadsheet V3 staging | `1GNtTqNj6oDgEZb6j_UCGBi3Ewz5BZXFS0KMw9Wu9zm4` · [buka](https://docs.google.com/spreadsheets/d/1GNtTqNj6oDgEZb6j_UCGBi3Ewz5BZXFS0KMw9Wu9zm4/edit) | shafielegacykelasmengaji@gmail.com | **DICIPTA** 29 Nov 17:51 MYT atas permintaan Burn (sheet pertama dalam akaun burn.kajang dipindah ke Trash). Peribadi. 15 tab `V3_*` dicipta oleh `gsv3SetupStaging()` (dijalankan 17:58 MYT, berjaya). |
 | Projek Apps Script V3 (terikat) | `1GvkfelTQ4ngBXa2P3wgFX2DTByEOtpKHJXErhevEMJx7DbIesKEGsaM8` "GenerasiSunnah V3 STAGING" | shafielegacykelasmengaji@gmail.com | **DICIPTA**: bundle sha256 `7189a114…` disahkan dalam editor; manifest = repo (`1ef869a6…`); Script Properties ENV/SPREADSHEET_ID/BOOTSTRAP_ADMINS/QA_MODE |
 | Deployment web app V3 | Version 1 · `https://script.google.com/macros/s/AKfycbxrgXXgaVRBNVpDUW_48cHySD923iaXudSTL6TIHXA1r8pgHmUL-dKfiUxiw7_9J0wE_A/exec` | Execute as shafielegacykelasmengaji, Anyone | **HIDUP (staging)**: doGet `service=gsv3-staging, schema r2, googleConfigured=false, parentPortal=false, qaMode=true`; authBegin → NOT_CONFIGURED; batchList tanpa sesi → ditolak |
-| Projek Google Cloud + OAuth Web client V3 | projek `gs-v3-staging` | shafielegacykelasmengaji@gmail.com | **SEDANG**: projek dicipta; skrin persetujuan (External/Testing) menunggu pemilik setuju polisi data |
+| Projek Google Cloud + OAuth Web client V3 | projek `gs-v3-staging`, client `754338451375-tlrke1je…apps.googleusercontent.com` | shafielegacykelasmengaji@gmail.com | **DICIPTA**: External/Testing, test users shafielegacy + burn.kajang; origins github.io, localhost:8080, localhost; Client ID dalam Script Property sahaja (secret tidak digunakan/disimpan) |
 | Cawangan rollback | `rollback/pre-v3-20261129` → `aa1c4a6` | GitHub | **DICIPTA** |
 
 Kemas kini 17:51 MYT: atas arahan Burn, sheet V3 dicipta semula dalam akaun `shafielegacykelasmengaji@gmail.com` (melalui pelayar terbina dalam, dengan Burn memerhati). Sheet pertama (`1l1a8x…`, milik burn.kajang) dipindah ke Trash. Persetujuan skop OAuth, syarat Google Cloud dan log masuk Google sebenar tetap dibuat oleh pemilik akaun.
@@ -138,3 +138,21 @@ Kemas kini 17:51 MYT: atas arahan Burn, sheet V3 dicipta semula dalam akaun `sha
 - Integrasi Google sebenar, serentak GAS sebenar dan log masuk sebenar: menunggu §6.
 - Portal penjaga, bayaran, kehadiran V3, penginapan, sijil V3, UI pengurusan geran: **direka sahaja**, dimatikan.
 - Selepas pintu lulus: OAuth client production berasingan daripada staging; pertimbangkan akaun Google khusus V3.
+
+
+## 11. Keputusan pemilik 29 Nov 18:14 MYT: merge sebelum login sebenar lulus
+
+Burn memilih **"Merge sekarang, uji di live"** (kad keputusan dalam thread). Gate §7 dilonggarkan oleh pemilik untuk item *log masuk sebenar*, *persistence sebenar* dan *serentak sebenar*: ia akan diuji terus di `https://shafielegacy.github.io/generasisunnah/v3/admin/` selepas merge.
+
+Kawalan yang kekal:
+- Semua akses dikuatkuasa di pelayan.
+- Tanpa sesi sah: batchList ditolak (disahkan pada web app sebenar).
+- Portal ibu bapa dikunci dalam kod.
+- Hanya fail `v3/`, `tests/v3/` dan `docs/GS_V3_*` berubah; homepage, check-in, GS26 GAS/sheet dan AutoCrat tidak disentuh.
+
+Bukti sebelum merge:
+- Web app V3 sebenar hidup (`googleConfigured=true`).
+- Butang Google sebenar dilukis dengan nonce pelayan sebenar dari origin github.io.
+- FedCM gagal dalam pelayar terbenam, maka GIS ditukar ke popup (`13463e4`).
+
+Rollback: revert commit merge, atau `rollback/pre-v3-20261129`.

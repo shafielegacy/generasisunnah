@@ -287,4 +287,17 @@ test('himpunan dist/GsV3Bundle.gs terkini dan boleh dimuat sebagai satu projek G
   assert(!/gsv3MemoryStore_|GSV3_DEMO/.test(read('v3/gas/dist/GsV3Bundle.gs')), 'stor memori/demo tidak dihimpun ke pelayan');
 });
 
+test('gsv3-config.js: endpoint kosong ATAU web app V3 sahaja; bukan URL GS26 production; tiada rahsia/client ID', () => {
+  const cfg = read('v3/admin/gsv3-config.js');
+  const ep = (cfg.match(/endpoint:\s*'([^']*)'/) || [])[1];
+  assert.notEqual(ep, undefined, 'medan endpoint wujud');
+  const gs26 = read('assets/gs-v2.js').match(/https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec/)[0];
+  if (ep) {
+    assert.match(ep, /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{40,}\/exec$/);
+    assert.notEqual(ep, gs26, 'BUKAN backend GS26 production');
+  }
+  assert(!cfg.includes(gs26.split('/s/')[1].split('/')[0]), 'ID deployment GS26 tiada dalam konfigurasi V3');
+  assert(!/GOCSPX|client_secret|apps\.googleusercontent\.com|AIza/.test(cfg), 'tiada rahsia atau client ID dalam frontend');
+});
+
 done('hardening tests passed; MOCK GAS SERVICES ONLY, NO GOOGLE CALLS.');

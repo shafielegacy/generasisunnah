@@ -4,5 +4,6 @@
 // OAuth client ID TIDAK disimpan di sini; pelayan memulangkannya bersama `state` sekali guna.
 window.GSV3_CONFIG = Object.freeze({
   env: 'staging',
-  endpoint: '' // contoh: 'https://script.google.com/macros/s/<ID_DEPLOYMENT_V3_STAGING>/exec'
+  // Web app V3 (projek Apps Script TERIKAT pada sheet V3 sahaja; BUKAN GS26). URL ini bukan rahsia.
+  endpoint: 'https://script.google.com/macros/s/AKfycbxrgXXgaVRBNVpDUW_48cHySD923iaXudSTL6TIHXA1r8pgHmUL-dKfiUxiw7_9J0wE_A/exec'
 });

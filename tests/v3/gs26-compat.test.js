@@ -180,7 +180,13 @@ test('tiada rahsia, URL /exec GS26/UPKK, client ID atau token UPKK dalam fail V3
   const walk = d => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).forEach(e => e.isDirectory() ? walk(d + '/' + e.name) : files.push(d + '/' + e.name));
   walk('v3');
   const all = files.map(f => read(f)).join('\n');
-  assert(!/script\.google\.com\/macros\/s\/AKfyc/.test(all), 'tiada URL deployment /exec dikodkan keras');
+  // Satu-satunya URL /exec yang dibenarkan: web app V3 (projek terikat sheet V3) dalam v3/admin/gsv3-config.js.
+  const V3_EXEC = 'https://script.google.com/macros/s/AKfycbxrgXXgaVRBNVpDUW_48cHySD923iaXudSTL6TIHXA1r8pgHmUL-dKfiUxiw7_9J0wE_A/exec';
+  for (const f of files) {
+    const hits = read(f).match(/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+/g) || [];
+    for (const h of hits) assert(f === 'v3/admin/gsv3-config.js' && 'https://' + h + '/exec' === V3_EXEC, 'URL deployment /exec tidak dibenarkan dalam ' + f + ': ' + h);
+  }
+  assert(!all.includes('AKfycby5gwUQ3r-MTpGE3SHJCD4EkcnYc6AFLK'), 'ID deployment GS26 production tiada dalam V3');
   assert(!/GOCSPX-|client_secret\s*[:=]\s*['"][^'"]{8,}/.test(all), 'tiada client secret');
   assert(!/\d{6,}-[a-z0-9]{20,}\.apps\.googleusercontent\.com/.test(all), 'tiada OAuth client ID sebenar');
   assert(!/upkk-admin-v23|UPKK_ADMIN_2027|beginAdminGooglePopupV24/.test(all), 'tiada token/protokol sesi UPKK digunakan semula');

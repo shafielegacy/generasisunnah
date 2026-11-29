@@ -32,7 +32,8 @@ async function openPage({ mobile, query = '?demo=1', live } = {}) {
   await page.route('**/*', async route => {
     const req = route.request(), u = req.url();
     if (u.startsWith(base)) {
-      if (live && u.includes('/v3/admin/gsv3-config.js')) return route.fulfill({ status: 200, headers: { 'content-type': 'text/javascript' }, body: `window.GSV3_CONFIG=Object.freeze({env:'staging',endpoint:${JSON.stringify(live.endpoint)}});` });
+      // Ujian UI tidak pernah memanggil backend sebenar: konfigurasi sentiasa dipintas (kosong, atau endpoint ujian).
+      if (u.includes('/v3/admin/gsv3-config.js')) return route.fulfill({ status: 200, headers: { 'content-type': 'text/javascript' }, body: `window.GSV3_CONFIG=Object.freeze({env:'staging',endpoint:${JSON.stringify(live ? live.endpoint : '')}});` });
       return route.continue();
     }
     if (/fonts\.(googleapis|gstatic)\.com/.test(u)) return route.abort();
@@ -256,6 +257,7 @@ const outcomeText = page => page.textContent('#outcome');
     await ctx.route('**/*', async route => {
       const u = route.request().url();
       const m = u.match(/^https:\/\/shafielegacy\.github\.io\/generasisunnah(\/[^?]*)/);
+      if (m && m[1].endsWith('/v3/admin/gsv3-config.js')) { loaded.push(m[1]); return route.fulfill({ status: 200, headers: { 'content-type': 'text/javascript' }, body: "window.GSV3_CONFIG=Object.freeze({env:'staging',endpoint:''});" }); }
       if (m) { loaded.push(m[1]); const r = await route.fetch({ url: base + m[1].replace(/\/$/, '/index.html') }); return route.fulfill({ response: r }); }
       return route.abort();
     });
