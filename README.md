@@ -26,6 +26,8 @@
 
 **Batch 2: 5–6 Disember 2026.** Urusetia guna homepage → **Urusetia**, bukan halaman Pentadbir, untuk kaunter kehadiran.
 
+🗺️ **Seterusnya:** [pelan pendaftaran ibu bapa V3](docs/GS_V3_PENDAFTARAN_IBU_BAPA_PELAN_2026-11-29.md) (login Google, borang bernombor, upload slip, No. Daftar/Resit/Sijil per batch). Pelan diterima owner, belum dibina.
+
 ## Milestone sejarah — UAT LIVE check-in PASS (28 November 2026, ~00:00–00:08 MYT)
 
 **OWNER mengesahkan UAT sebenar Batch 1 · Hari 1 (`b1d1`) lulus bagi aliran utama.** Ini bukti sistem production menggunakan **Premium UI V2 + GAS Version 7 + Google Sheets rasmi**, bukan mock/offline. Deployment ID, QR asal dan URL `/exec` kekal.

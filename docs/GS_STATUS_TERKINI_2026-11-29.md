@@ -90,7 +90,7 @@ Push ke GitHub **tidak** men-deploy Apps Script. Setiap perubahan `gas/` perlu d
 
 ---
 
-## 5. Kronologi pembangunan (PR #1–#17)
+## 5. Kronologi pembangunan (PR #1–#19)
 
 | PR | Tarikh (MYT) | Perkara | Status |
 | --- | --- | --- | --- |
@@ -109,6 +109,8 @@ Push ke GitHub **tidak** men-deploy Apps Script. Setiap perubahan `gas/` perlu d
 | #15 | 29 Nov | V3 mod production + **Urus akses** | Merged, V3 Version 2 |
 | #16 | 29 Nov | Notis privasi log masuk Pentadbir | **Terbuka, menunggu owner** |
 | #17 | 29 Nov | Kaunter GS26: log masuk urusetia Google sahaja | Merged, GAS V11 |
+| #18 | 29 Nov | Dokumentasi status terkini | Merged |
+| #19 | 29 Nov | Nombor langkah pada borang Cipta batch dan Urus akses (peraturan owner) | Merged |
 
 ---
 
@@ -172,6 +174,7 @@ Semua dengan kelulusan owner pada masa itu. Butiran: [sejarah projek §12](GS_PR
 - **eCERT Batch 1: KES DITUTUP.** Jangan buka semula, nombor semula atau hantar semula.
 - **Batch 2 (5–6 Dis 2026)** mesti beroperasi seperti biasa; tiada hotfix semasa kaunter sibuk kecuali kritikal dan rollback tersedia.
 - Jangan buang ciri sedia ada tanpa arahan owner.
+- Setiap borang untuk ibu bapa dan admin mesti ada nombor langkah (1, 2, 3 …), termasuk langkah akhir.
 - V3 dan GS26 kekal terasing; akses diputuskan di pelayan; tiada rahsia dalam frontend atau Git.
 - Portal pendaftaran ibu bapa V3 masih **dikunci dalam kod**.
 
@@ -182,6 +185,7 @@ Semua dengan kelulusan owner pada masa itu. Butiran: [sejarah projek §12](GS_PR
 3. Cadangan: butang "Kaunter kehadiran" di halaman Pentadbir supaya urusetia tidak tersalah halaman (menunggu persetujuan owner).
 4. Ciri sijil (eCERT) Batch 2: perincian daripada owner diperlukan. AutoCrat kekal OFF sehingga GO.
 5. Pembersihan cawangan lama (pilihan): cawangan feature yang telah merged masih wujud di remote.
+6. **Pendaftaran ibu bapa V3 (Batch 3+):** pelan diterima owner, belum dibina. Lihat [pelan pendaftaran ibu bapa](GS_V3_PENDAFTARAN_IBU_BAPA_PELAN_2026-11-29.md). Fasa A bergantung pada item 1.
 
 ## 11. Rollback ringkas
 
