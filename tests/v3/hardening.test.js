@@ -250,7 +250,7 @@ test('doPost hujung-ke-hujung: authBegin -> tokeninfo -> authExchange -> batchCr
 });
 test('doPost: GSV3_SPREADSHEET_ID production atau GSV3_ENV salah -> ditolak sebelum spreadsheet dibuka', () => {
   let opened = 0;
-  for (const props of [{ GSV3_ENV: 'staging', GSV3_SPREADSHEET_ID: '1YOlKCIfBd6FNJji6p4SjQtuBQOqr3zVFbtC2Nj1mwvc' }, { GSV3_ENV: 'production', GSV3_SPREADSHEET_ID: '1StagingOnlyMockSpreadsheetIdForV3Tests000' }]) {
+  for (const props of [{ GSV3_ENV: 'staging', GSV3_SPREADSHEET_ID: '1YOlKCIfBd6FNJji6p4SjQtuBQOqr3zVFbtC2Nj1mwvc' }, { GSV3_ENV: 'production', GSV3_SPREADSHEET_ID: '1YOlKCIfBd6FNJji6p4SjQtuBQOqr3zVFbtC2Nj1mwvc' }, { GSV3_ENV: 'prod', GSV3_SPREADSHEET_ID: '1StagingOnlyMockSpreadsheetIdForV3Tests000' }]) {
     const c = gasMain({ PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null) }) }, SpreadsheetApp: { getActiveSpreadsheet: () => { opened++; throw new Error('tidak sepatutnya dibuka'); }, openById: () => { opened++; throw new Error('tidak sepatutnya dibuka'); } } });
     const r = JSON.parse(c.doPost({ postData: { contents: JSON.stringify({ action: 'v3.batchList', args: ['f'.repeat(64)] }) } }).t);
     assert.ok(['PRODUCTION_LOCK', 'NOT_CONFIGURED'].includes(r.code), JSON.stringify(r));

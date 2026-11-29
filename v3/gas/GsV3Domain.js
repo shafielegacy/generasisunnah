@@ -34,6 +34,7 @@ const GSV3_PERMISSIONS = Object.freeze({
   'batch.delete': ['ADMIN'],
   'audit.read': ['ADMIN'],
   'qa.probe': ['ADMIN'],
+  'access.manage': ['ADMIN'],
   'registration.listBatch': ['ADMIN', 'URUSETIA'],
   'registration.submit': ['PARENT'],
   'registration.mine': ['PARENT']

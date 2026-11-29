@@ -1,6 +1,6 @@
 /* Generasi Sunnah V3 STAGING — himpunan pelayan (dijana, JANGAN sunting terus; sunting v3/gas/*.js).
  * Tampal ke: spreadsheet "GS V3 STAGING" > Extensions > Apps Script (projek TERIKAT). BUKAN projek GS26.
- * Kandungan sha256/16: 7811b91c58455dd2
+ * Kandungan sha256/16: eff38bf6f3a3c9df
  */
 // ===== GsV3Schema.js =====
 /**
@@ -186,6 +186,7 @@ const GSV3_PERMISSIONS = Object.freeze({
   'batch.delete': ['ADMIN'],
   'audit.read': ['ADMIN'],
   'qa.probe': ['ADMIN'],
+  'access.manage': ['ADMIN'],
   'registration.listBatch': ['ADMIN', 'URUSETIA'],
   'registration.submit': ['PARENT'],
   'registration.mine': ['PARENT']
@@ -922,6 +923,67 @@ function gsv3SvcQaReserve_(ctx, batchId, key, qaEnabled) {
   return { reservationId: r.reservation.reservationId, reused: r.reused, timing: timing() };
 }
 
+
+/* ---------------- Urus akses (V3_ROLE_GRANTS) — ADMIN sahaja ---------------- */
+const GSV3_GRANT_ROLES = Object.freeze(['ADMIN', 'URUSETIA']);
+function gsv3CleanEmail_(email) {
+  const e = String(email === undefined || email === null ? '' : email).trim().toLowerCase();
+  if (!e || e.length > 254 || !/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(e)) throw GsV3Error('VALIDATION', 'E-mel tidak sah.', { email: 'Masukkan e-mel Google yang sah.' });
+  return e;
+}
+function gsv3GrantView_(g) {
+  return { grantId: String(g.grantId), email: String(g.email || '').trim().toLowerCase(), role: String(g.role), status: String(g.status),
+    pinned: !!g.googleSub, grantedBy: String(g.grantedBy || ''), grantedAt: String(g.grantedAt || ''), revokedBy: String(g.revokedBy || ''), revokedAt: String(g.revokedAt || '') };
+}
+/** Senarai geran + e-mel bootstrap (Script Property, baca sahaja). Tiada googleSub didedahkan. */
+function gsv3SvcGrantList_(ctx, bootstrap) {
+  gsv3Require_(ctx.actor, 'access.manage');
+  const rows = ctx.store.list('ROLE_GRANTS').map(gsv3GrantView_).sort(function (a, b) {
+    return (a.status === 'ACTIVE' ? 0 : 1) - (b.status === 'ACTIVE' ? 0 : 1) || a.email.localeCompare(b.email);
+  });
+  return { grants: rows, bootstrap: (bootstrap || []).map(function (e) { return String(e).trim().toLowerCase(); }).filter(Boolean) };
+}
+function gsv3SvcGrantAdd_(ctx, email, role, bootstrap) {
+  gsv3Require_(ctx.actor, 'access.manage');
+  const e = gsv3CleanEmail_(email);
+  if (GSV3_GRANT_ROLES.indexOf(role) < 0) throw GsV3Error('VALIDATION', 'Peranan tidak sah.', { role: 'Pilih Admin atau Urusetia.' });
+  return ctx.lock.withLock(function () {
+    const idem = gsv3IdemKey_(ctx, 'GRANT_ADD', e);
+    if (gsv3IdemPrior_(ctx, idem, e)) {
+      const prior = ctx.store.list('ROLE_GRANTS').filter(function (g) { return g.status === 'ACTIVE' && String(g.email).trim().toLowerCase() === e; })[0];
+      return Object.assign(prior ? gsv3GrantView_(prior) : { email: e, role: role, status: 'ACTIVE' }, { duplicate: true });
+    }
+    const active = ctx.store.list('ROLE_GRANTS').filter(function (g) { return g.status === 'ACTIVE' && String(g.email).trim().toLowerCase() === e; });
+    if (active.length) throw GsV3Error('CONFLICT', active[0].role === role ? e + ' sudah mempunyai akses ' + role + '.' : e + ' sudah mempunyai akses ' + active[0].role + '. Tarik balik dahulu sebelum menukar peranan.');
+    if ((bootstrap || []).map(function (x) { return String(x).trim().toLowerCase(); }).indexOf(e) >= 0)
+      throw GsV3Error('CONFLICT', e + ' ialah admin utama (Script Property). Tiada geran tambahan diperlukan.');
+    const g = { grantId: ctx.newId('GRT'), email: e, googleSub: '', role: role, status: 'ACTIVE', grantedBy: ctx.actor.email, grantedAt: gsv3Now_(ctx), revokedBy: '', revokedAt: '' };
+    gsv3Commit_(ctx, 'GRANT_ADD', 'ROLE_GRANT', g.grantId, null, { email: e, role: role }, function () { ctx.store.insert('ROLE_GRANTS', g); });
+    gsv3IdemMark_(ctx, idem, e);
+    return gsv3GrantView_(g);
+  });
+}
+/** Tarik balik akses. Pengesahan: taip e-mel penuh. Admin tidak boleh menarik akses sendiri (elak terkunci). Berkuat kuasa serta-merta pada sesi aktif. */
+function gsv3SvcGrantRevoke_(ctx, grantId, confirm) {
+  gsv3Require_(ctx.actor, 'access.manage');
+  if (typeof grantId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{1,63}$/.test(grantId)) throw GsV3Error('VALIDATION', 'ID geran tidak sah.');
+  return ctx.lock.withLock(function () {
+    const idem = gsv3IdemKey_(ctx, 'GRANT_REVOKE', grantId);
+    if (gsv3IdemPrior_(ctx, idem, grantId)) return Object.assign(gsv3GrantView_(ctx.store.get('ROLE_GRANTS', grantId)), { duplicate: true });
+    const g = ctx.store.get('ROLE_GRANTS', grantId);
+    if (!g) throw GsV3Error('NOT_FOUND', 'Geran tidak dijumpai.');
+    if (g.status !== 'ACTIVE') throw GsV3Error('CONFLICT', 'Geran ini sudah tidak aktif.');
+    const e = String(g.email).trim().toLowerCase();
+    if (e === ctx.actor.email) throw GsV3Error('FORBIDDEN', 'Anda tidak boleh menarik balik akses anda sendiri.');
+    if (String(confirm === undefined || confirm === null ? '' : confirm).trim().toLowerCase() !== e) throw GsV3Error('CONFIRM_REQUIRED', 'Taip e-mel penuh untuk mengesahkan.');
+    const next = Object.assign({}, g, { status: 'REVOKED', revokedBy: ctx.actor.email, revokedAt: gsv3Now_(ctx) });
+    gsv3Commit_(ctx, 'GRANT_REVOKE', 'ROLE_GRANT', grantId, { email: e, role: g.role, status: 'ACTIVE' }, { status: 'REVOKED' },
+      function () { ctx.store.update('ROLE_GRANTS', grantId, next); });
+    gsv3IdemMark_(ctx, idem, grantId);
+    return gsv3GrantView_(next);
+  });
+}
+
 // ===== GsV3Auth.js =====
 /**
  * Generasi Sunnah V3 — Google Sign-In (pengerasan 29 Nov 2026, menggantikan aliran code + "PKCE" r1).
@@ -1115,6 +1177,9 @@ const GSV3_ACTIONS = Object.freeze({
   'v3.audit': [2, 'session'],
   'v3.auditVerify': [1, 'session'],
   'v3.qaReserve': [4, 'mutate'],
+  'v3.grantList': [1, 'session'],
+  'v3.grantAdd': [4, 'mutate'],
+  'v3.grantRevoke': [4, 'mutate'],
   'v3.batchCreate': [4, 'mutate'],
   'v3.batchUpdate': [6, 'mutate'],
   'v3.batchStatus': [6, 'mutate'],
@@ -1155,6 +1220,9 @@ function gsv3HandleRpc_(input, deps) {
       case 'v3.batchGet': data = gsv3SvcGetBatch_(ctx, args[1]); break;
       case 'v3.audit': data = gsv3SvcAudit_(ctx, args[1], 30); break;
       case 'v3.auditVerify': data = gsv3SvcAuditVerify_(ctx); break;
+      case 'v3.grantList': data = gsv3SvcGrantList_(ctx, deps.env && deps.env.config && deps.env.config.bootstrapAdmins); break;
+      case 'v3.grantAdd': data = gsv3SvcGrantAdd_(ctx, args[2], args[3], deps.env && deps.env.config && deps.env.config.bootstrapAdmins); break;
+      case 'v3.grantRevoke': data = gsv3SvcGrantRevoke_(ctx, args[2], args[3]); break;
       case 'v3.qaReserve': data = gsv3SvcQaReserve_(ctx, args[2], args[3], !!deps.qaMode); break;
       case 'v3.batchCreate': data = gsv3SvcCreateBatch_(ctx, args[2], args[3]); break;
       case 'v3.batchUpdate': data = gsv3SvcUpdateBatch_(ctx, args[2], args[3], args[4], args[5]); break;
@@ -1292,7 +1360,7 @@ function gsv3AssertNotProductionSheet_(spreadsheet) {
 function gsv3Config_() {
   const p = PropertiesService.getScriptProperties();
   const env = String(p.getProperty('GSV3_ENV') || '');
-  if (env !== 'staging') throw GsV3Error('NOT_CONFIGURED', 'GSV3_ENV mesti "staging" dalam fasa pembangunan ini.');
+  if (env !== 'production' && env !== 'staging') throw GsV3Error('NOT_CONFIGURED', 'GSV3_ENV mesti "production" atau "staging".');
   const sheetId = String(p.getProperty('GSV3_SPREADSHEET_ID') || '');
   if (!/^[A-Za-z0-9_-]{25,}$/.test(sheetId)) throw GsV3Error('NOT_CONFIGURED', 'GSV3_SPREADSHEET_ID belum ditetapkan.');
   if (GSV3_PRODUCTION_DENYLIST.indexOf(sheetId) >= 0) throw GsV3Error('PRODUCTION_LOCK', 'GSV3_SPREADSHEET_ID menunjuk ke spreadsheet GS26 production. Ditolak.');
@@ -1391,8 +1459,8 @@ function doPost(e) {
 
 function doGet() {
   let status;
-  try { const c = gsv3Config_(); status = { ok: true, service: 'gsv3-staging', env: c.env, schema: GSV3_SCHEMA_VERSION, googleConfigured: /\.apps\.googleusercontent\.com$/.test(c.clientId), parentPortal: GSV3_FEATURES.parentPortal, qaMode: c.qaMode }; }
-  catch (e) { status = { ok: false, service: 'gsv3-staging', error: e.message }; }
+  try { const c = gsv3Config_(); status = { ok: true, service: 'gsv3', env: c.env, schema: GSV3_SCHEMA_VERSION, googleConfigured: /\.apps\.googleusercontent\.com$/.test(c.clientId), parentPortal: GSV3_FEATURES.parentPortal, qaMode: c.qaMode }; }
+  catch (e) { status = { ok: false, service: 'gsv3', error: e.message }; }
   return ContentService.createTextOutput(JSON.stringify(status)).setMimeType(ContentService.MimeType.JSON);
 }
 

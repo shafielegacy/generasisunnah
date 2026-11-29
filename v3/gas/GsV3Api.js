@@ -15,6 +15,9 @@ const GSV3_ACTIONS = Object.freeze({
   'v3.audit': [2, 'session'],
   'v3.auditVerify': [1, 'session'],
   'v3.qaReserve': [4, 'mutate'],
+  'v3.grantList': [1, 'session'],
+  'v3.grantAdd': [4, 'mutate'],
+  'v3.grantRevoke': [4, 'mutate'],
   'v3.batchCreate': [4, 'mutate'],
   'v3.batchUpdate': [6, 'mutate'],
   'v3.batchStatus': [6, 'mutate'],
@@ -55,6 +58,9 @@ function gsv3HandleRpc_(input, deps) {
       case 'v3.batchGet': data = gsv3SvcGetBatch_(ctx, args[1]); break;
       case 'v3.audit': data = gsv3SvcAudit_(ctx, args[1], 30); break;
       case 'v3.auditVerify': data = gsv3SvcAuditVerify_(ctx); break;
+      case 'v3.grantList': data = gsv3SvcGrantList_(ctx, deps.env && deps.env.config && deps.env.config.bootstrapAdmins); break;
+      case 'v3.grantAdd': data = gsv3SvcGrantAdd_(ctx, args[2], args[3], deps.env && deps.env.config && deps.env.config.bootstrapAdmins); break;
+      case 'v3.grantRevoke': data = gsv3SvcGrantRevoke_(ctx, args[2], args[3]); break;
       case 'v3.qaReserve': data = gsv3SvcQaReserve_(ctx, args[2], args[3], !!deps.qaMode); break;
       case 'v3.batchCreate': data = gsv3SvcCreateBatch_(ctx, args[2], args[3]); break;
       case 'v3.batchUpdate': data = gsv3SvcUpdateBatch_(ctx, args[2], args[3], args[4], args[5]); break;

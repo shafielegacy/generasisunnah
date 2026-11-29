@@ -22,7 +22,7 @@ async function test(name, fn) {
 }
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: false }); };
 
-async function openPage({ mobile, query = '?demo=1', live } = {}) {
+async function openPage({ mobile, query = '?demo=1', live, env = 'staging' } = {}) {
   const ctx = await browser.newContext(mobile ? { ...devices['iPhone 13'] } : { viewport: { width: 1280, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 });
   const page = await ctx.newPage();
   page.setDefaultTimeout(8000);
@@ -33,7 +33,7 @@ async function openPage({ mobile, query = '?demo=1', live } = {}) {
     const req = route.request(), u = req.url();
     if (u.startsWith(base)) {
       // Ujian UI tidak pernah memanggil backend sebenar: konfigurasi sentiasa dipintas (kosong, atau endpoint ujian).
-      if (u.includes('/v3/admin/gsv3-config.js')) return route.fulfill({ status: 200, headers: { 'content-type': 'text/javascript' }, body: `window.GSV3_CONFIG=Object.freeze({env:'staging',endpoint:${JSON.stringify(live ? live.endpoint : '')}});` });
+      if (u.includes('/v3/admin/gsv3-config.js')) return route.fulfill({ status: 200, headers: { 'content-type': 'text/javascript' }, body: `window.GSV3_CONFIG=Object.freeze({env:${JSON.stringify(env)},endpoint:${JSON.stringify(live ? live.endpoint : '')}});` });
       return route.continue();
     }
     if (/fonts\.(googleapis|gstatic)\.com/.test(u)) return route.abort();
@@ -97,6 +97,36 @@ const outcomeText = page => page.textContent('#outcome');
     assert.equal(await page.isVisible('#newBtn'), false);
     assert.equal(await page.locator('.bm-actions').count(), 0);
     assert.match(await page.textContent('#userRole'), /URUSETIA/);
+    await ctx.close();
+  });
+
+  await test('urus akses: URUSETIA tiada butang; ADMIN beri akses, ralat pendua dipaparkan, tarik balik dengan taip e-mel', async () => {
+    const u = await openPage();
+    await loginAs(u.page, 'urusetia'); await waitDash(u.page);
+    assert.equal(await u.page.isVisible('#accessBtn'), false, 'urusetia tiada butang Urus akses');
+    await u.ctx.close();
+    const { page, errors, external, ctx } = await openPage();
+    await loginAs(page, 'admin'); await waitDash(page);
+    await page.click('#accessBtn');
+    await page.waitForSelector('#accessDlg[open] [data-grant="GRT-DEMO2"]');
+    assert.equal(await page.locator('[data-grant="GRT-DEMO1"] [data-act="revoke"]').count(), 0, 'tiada butang tarik balik untuk diri sendiri');
+    await page.fill('#accEmail', 'bukan-emel'); await page.click('#accAdd');
+    assert.match(await page.textContent('#accessForm [data-err="email"]'), /e-mel Google yang sah/);
+    await page.fill('#accEmail', 'urusetia.demo@contoh.test'); await page.click('#accAdd');
+    await page.waitForFunction(() => /sudah mempunyai akses URUSETIA/.test(document.querySelector('#accessForm [data-err="email"]').textContent));
+    await page.fill('#accEmail', 'Orang.Awam@Contoh.test'); await page.click('#accAdd');
+    await page.waitForSelector('#accessList [data-email="orang.awam@contoh.test"]');
+    const row = page.locator('#accessList [data-email="orang.awam@contoh.test"]');
+    assert.match(await row.textContent(), /Urusetia/); assert.match(await row.textContent(), /belum log masuk/);
+    await row.locator('[data-act="revoke"]').click();
+    await page.waitForSelector('#confirmDlg[open]');
+    assert.equal(await page.isDisabled('#cOk'), true);
+    await page.fill('#cInput', 'salah@contoh.test'); assert.equal(await page.isDisabled('#cOk'), true);
+    await page.fill('#cInput', 'ORANG.AWAM@contoh.test'); assert.equal(await page.isDisabled('#cOk'), false);
+    await page.click('#cOk');
+    await page.waitForFunction(() => /Ditarik balik/.test((document.querySelector('#accessList [data-email="orang.awam@contoh.test"]') || {}).textContent || ''));
+    assert.equal(await page.isVisible('#accessDlg'), true, 'dialog Urus akses kekal terbuka');
+    assert.deepEqual(errors, []); assert.deepEqual(external, []);
     await ctx.close();
   });
 
@@ -249,6 +279,19 @@ const outcomeText = page => page.textContent('#outcome');
     await x.page.waitForTimeout(300);
     assert.deepEqual(x.external, []); assert.deepEqual(x.errors, []);
     await x.ctx.close();
+  });
+
+  await test('mod production: reben/cip staging disembunyikan; staging masih menunjukkan cip STAGING', async () => {
+    const p = await openPage({ query: '', env: 'production' });
+    await p.page.waitForSelector('#configNote:not([hidden])');
+    assert.equal(await p.page.isVisible('#envRibbon'), false, 'tiada reben di production');
+    assert.equal(await p.page.isVisible('#envChip'), false);
+    assert.doesNotMatch(await p.page.textContent('body'), /staging/i);
+    await p.ctx.close();
+    const s = await openPage({ query: '' });
+    await s.page.waitForSelector('#configNote:not([hidden])');
+    assert.equal(await s.page.textContent('#envChip'), 'STAGING');
+    await s.ctx.close();
   });
 
   await test('laman awam (shafielegacy.github.io): ?demo=1 DIMATIKAN, tiada backend tiruan dimuat, tiada butang log masuk tanpa endpoint', async () => {

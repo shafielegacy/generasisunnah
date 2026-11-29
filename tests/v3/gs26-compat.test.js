@@ -136,11 +136,13 @@ function mainCtx(props, ss) {
   vm.runInContext(read('v3/gas/GsV3Main.js'), c);
   c.writes = writes; return c;
 }
-test('gsv3Config_: GSV3_ENV mesti staging; ID production ditolak; tiada nilai lalai dikodkan keras', () => {
+test('gsv3Config_: GSV3_ENV mesti production/staging; ID GS26 ditolak dalam KEDUA-DUA mod; tiada nilai lalai dikodkan keras', () => {
   const ss = mockSpreadsheet(STAGING_ID);
   throwsCode(() => mainCtx({}, ss).gsv3Config_(), 'NOT_CONFIGURED');
-  throwsCode(() => mainCtx({ GSV3_ENV: 'production', GSV3_SPREADSHEET_ID: STAGING_ID }, ss).gsv3Config_(), 'NOT_CONFIGURED');
-  throwsCode(() => mainCtx({ GSV3_ENV: 'staging', GSV3_SPREADSHEET_ID: '1YOlKCIfBd6FNJji6p4SjQtuBQOqr3zVFbtC2Nj1mwvc' }, ss).gsv3Config_(), 'PRODUCTION_LOCK');
+  throwsCode(() => mainCtx({ GSV3_ENV: 'prod', GSV3_SPREADSHEET_ID: STAGING_ID }, ss).gsv3Config_(), 'NOT_CONFIGURED');
+  assert.equal(mainCtx({ GSV3_ENV: 'production', GSV3_SPREADSHEET_ID: STAGING_ID }, ss).gsv3Config_().env, 'production');
+  for (const env of ['staging', 'production'])
+    throwsCode(() => mainCtx({ GSV3_ENV: env, GSV3_SPREADSHEET_ID: '1YOlKCIfBd6FNJji6p4SjQtuBQOqr3zVFbtC2Nj1mwvc' }, ss).gsv3Config_(), 'PRODUCTION_LOCK');
   const cfg = mainCtx({ GSV3_ENV: 'staging', GSV3_SPREADSHEET_ID: STAGING_ID, GSV3_BOOTSTRAP_ADMINS: ' A@x.test , b@y.test' }, ss).gsv3Config_();
   assert.deepEqual(Array.from(cfg.bootstrapAdmins), ['a@x.test', 'b@y.test']); assert.equal(cfg.clientId, '');
 });

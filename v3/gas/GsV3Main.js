@@ -22,7 +22,7 @@
 function gsv3Config_() {
   const p = PropertiesService.getScriptProperties();
   const env = String(p.getProperty('GSV3_ENV') || '');
-  if (env !== 'staging') throw GsV3Error('NOT_CONFIGURED', 'GSV3_ENV mesti "staging" dalam fasa pembangunan ini.');
+  if (env !== 'production' && env !== 'staging') throw GsV3Error('NOT_CONFIGURED', 'GSV3_ENV mesti "production" atau "staging".');
   const sheetId = String(p.getProperty('GSV3_SPREADSHEET_ID') || '');
   if (!/^[A-Za-z0-9_-]{25,}$/.test(sheetId)) throw GsV3Error('NOT_CONFIGURED', 'GSV3_SPREADSHEET_ID belum ditetapkan.');
   if (GSV3_PRODUCTION_DENYLIST.indexOf(sheetId) >= 0) throw GsV3Error('PRODUCTION_LOCK', 'GSV3_SPREADSHEET_ID menunjuk ke spreadsheet GS26 production. Ditolak.');
@@ -121,8 +121,8 @@ function doPost(e) {
 
 function doGet() {
   let status;
-  try { const c = gsv3Config_(); status = { ok: true, service: 'gsv3-staging', env: c.env, schema: GSV3_SCHEMA_VERSION, googleConfigured: /\.apps\.googleusercontent\.com$/.test(c.clientId), parentPortal: GSV3_FEATURES.parentPortal, qaMode: c.qaMode }; }
-  catch (e) { status = { ok: false, service: 'gsv3-staging', error: e.message }; }
+  try { const c = gsv3Config_(); status = { ok: true, service: 'gsv3', env: c.env, schema: GSV3_SCHEMA_VERSION, googleConfigured: /\.apps\.googleusercontent\.com$/.test(c.clientId), parentPortal: GSV3_FEATURES.parentPortal, qaMode: c.qaMode }; }
+  catch (e) { status = { ok: false, service: 'gsv3', error: e.message }; }
   return ContentService.createTextOutput(JSON.stringify(status)).setMimeType(ContentService.MimeType.JSON);
 }
 

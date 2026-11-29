@@ -76,7 +76,7 @@
   async function rpcRaw(requestId, action, args) {
     const body = { action, args, requestId };
     if (DEMO) return window.GSV3_DEMO.rpc(body);
-    if (!ENDPOINT_RE.test(String(CFG.endpoint || ''))) return { ok: false, code: 'NOT_CONFIGURED', error: 'Endpoint V3 staging belum dikonfigurasi.' };
+    if (!ENDPOINT_RE.test(String(CFG.endpoint || ''))) return { ok: false, code: 'NOT_CONFIGURED', error: 'Endpoint V3 belum dikonfigurasi.' };
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 30000);
     try {
       const res = await fetch(CFG.endpoint, { method: 'POST', mode: 'cors', credentials: 'omit', cache: 'no-store', redirect: 'follow',
@@ -184,6 +184,7 @@
     $('#userEmail').textContent = sess.email; $('#userRole').textContent = sess.role;
     $('#userAvatar').textContent = (sess.email || '?').slice(0, 1).toUpperCase();
     $('#newBtn').hidden = S.role !== 'ADMIN';
+    $('#accessBtn').hidden = S.role !== 'ADMIN';
     $('#readonlyNote').hidden = S.role !== 'URUSETIA';
     loginMsg('');
     void refresh();
@@ -304,8 +305,8 @@
     $('#cTitle').textContent = title; $('#cId').textContent = batchId;
     $('#cBody').replaceChildren(...[].concat(body).map(x => typeof x === 'string' ? el('p', { text: x }) : x));
     ok.textContent = okLabel || 'Sahkan'; ok.className = 'btn ' + (danger ? 'btn-danger' : 'btn-primary'); ok.disabled = true;
-    input.value = '';
-    input.oninput = () => { ok.disabled = input.value.trim().toUpperCase() !== batchId; };
+    input.value = ''; input.setAttribute('autocapitalize', /@/.test(String(batchId)) ? 'none' : 'characters');
+    input.oninput = () => { ok.disabled = input.value.trim().toUpperCase() !== String(batchId).toUpperCase(); };
     dlg.showModal(); input.focus();
     return new Promise(resolve => {
       const finish = v => { dlg.removeEventListener('close', onClose); resolve(v); };
@@ -445,7 +446,7 @@
     if (t && c) c.textContent = t.value.length + ' / 1000';
   }
 
-  /* ---------------- Probe serentak QA (staging) ---------------- */
+  /* ---------------- Probe serentak QA (GSV3_QA_MODE sahaja) ---------------- */
   let qaBatch = null;
   function openQa(b) {
     qaBatch = b;
@@ -486,9 +487,67 @@
     void refresh();
   }
 
+  /* ---------------- Urus akses (ADMIN) ---------------- */
+  const ROLE_LABEL = { ADMIN: 'Admin', URUSETIA: 'Urusetia' };
+  async function openAccess() {
+    $('#accessForm').reset(); accErr('');
+    $('#accessDlg').showModal();
+    await loadAccess();
+  }
+  function accErr(msg) { const e = $('#accessForm [data-err="email"]'); e.textContent = msg || ''; e.hidden = !msg; }
+  async function loadAccess() {
+    const list = $('#accessList');
+    list.replaceChildren(el('li', { class: 'bm-acc-empty', text: 'Memuatkan…' }));
+    const r = await call('v3.grantList');
+    if (!r.ok) { list.replaceChildren(el('li', { class: 'bm-acc-empty', text: r.error || 'Senarai gagal dimuatkan.' })); return; }
+    const rows = [];
+    for (const e of r.data.bootstrap) rows.push(el('li', { class: 'bm-acc-row', 'data-email': e },
+      el('div', { class: 'bm-acc-who' }, el('b', { text: e }), el('small', { text: 'Admin utama · ditetapkan dalam Script Properties' })),
+      el('span', { class: 'badge lav', text: 'Admin utama' })));
+    for (const g of r.data.grants) {
+      const active = g.status === 'ACTIVE';
+      rows.push(el('li', { class: 'bm-acc-row' + (active ? '' : ' revoked'), 'data-grant': g.grantId, 'data-email': g.email },
+        el('div', { class: 'bm-acc-who' }, el('b', { text: g.email }),
+          el('small', { text: active ? 'Diberi oleh ' + (g.grantedBy || '—') + (g.grantedAt ? ' · ' + fmtDate(g.grantedAt) : '') + (g.pinned ? ' · sudah log masuk' : ' · belum log masuk')
+            : 'Ditarik balik oleh ' + (g.revokedBy || '—') + (g.revokedAt ? ' · ' + fmtDate(g.revokedAt) : '') })),
+        el('span', { class: 'badge ' + (active ? (g.role === 'ADMIN' ? 'ok' : 'sky') : 'mute'), text: active ? ROLE_LABEL[g.role] || g.role : 'Ditarik balik' }),
+        active && g.email !== S.email ? el('button', { type: 'button', class: 'btn btn-sm btn-outline', 'data-act': 'revoke', text: 'Tarik balik', onclick: () => revokeAccess(g) }) : null));
+    }
+    list.replaceChildren(...(rows.length ? rows : [el('li', { class: 'bm-acc-empty', text: 'Belum ada geran akses.' })]));
+  }
+  async function addAccess(e) {
+    e.preventDefault();
+    const f = $('#accessForm'), email = f.elements.email.value.trim().toLowerCase(), role = (f.querySelector('input[name="role"]:checked') || {}).value;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { accErr('Masukkan e-mel Google yang sah.'); f.elements.email.focus(); return; }
+    accErr('');
+    const btn = $('#accAdd'); busy(btn, true);
+    const r = await rpcWith(rid(), 'v3.grantAdd', email, role);
+    busy(btn, false);
+    if (uncertain(r)) { void loadAccess(); return; }
+    if (!r.ok) { accErr(r.fields && r.fields.email ? r.fields.email : r.error); return; }
+    f.reset();
+    report(`Akses ${ROLE_LABEL[r.data.role] || r.data.role} diberi kepada ${r.data.email}`, r.data.duplicate ? 'Permintaan berganda; tiada perubahan kali kedua' : 'Direkod dalam log audit · boleh log masuk sekarang', 'ok');
+    void loadAccess();
+  }
+  async function revokeAccess(g) {
+    $('#accessDlg').close();
+    const confirm = await confirmSensitive({ title: 'Tarik balik akses?', batchId: g.email, okLabel: 'Tarik balik', danger: true,
+      body: [el('p', {}, el('b', { text: g.email }), ' · ' + (ROLE_LABEL[g.role] || g.role)), 'Sesi akaun ini yang sedang aktif akan ditamatkan pada permintaan seterusnya.'] });
+    $('#accessDlg').showModal();
+    if (!confirm) { void loadAccess(); return; }
+    const r = await mutate('v3.grantRevoke', g.grantId, confirm);
+    if (uncertain(r)) { void loadAccess(); return; }
+    if (!r.ok) { report('Akses tidak ditarik balik', r.error, 'bad'); void loadAccess(); return; }
+    report(`Akses ${g.email} ditarik balik`, 'Berkuat kuasa serta-merta · direkod dalam log audit', 'ok');
+    void loadAccess();
+  }
+
   /* ---------------- Mula ---------------- */
   function init() {
+    if (!DEMO && CFG.env === 'production') { $('#envRibbon').hidden = true; }
+    else if (!DEMO) { $('#envChip').hidden = false; $('#envChip').textContent = 'STAGING'; $('#envText').textContent = 'Persekitaran staging V3 · tiada kaitan dengan check-in GS26 live'; }
     if (DEMO) {
+      $('#envChip').hidden = false;
       $('#envRibbon').classList.add('demo');
       $('#envText').textContent = 'MOD DEMO · data rekaan sahaja · tiada sambungan Google atau GS26';
       $('#envChip').textContent = 'DEMO'; $('#envChip').classList.add('demo');
@@ -496,7 +555,7 @@
       $$('[data-demo-id]').forEach(btn => btn.addEventListener('click', () => demoSignIn(btn.dataset.demoId)));
     } else if (!ENDPOINT_RE.test(String(CFG.endpoint || ''))) {
       const n = $('#configNote'); n.hidden = false;
-      n.append('Endpoint V3 staging belum dikonfigurasi dalam gsv3-config.js. ');
+      n.append('Endpoint V3 belum dikonfigurasi dalam gsv3-config.js. ');
       if (LOCAL_HOST) n.append(el('a', { href: '?demo=1', text: 'Buka mod demo' }), ' untuk menyemak antara muka dengan data rekaan.');
       $('#gisWait').textContent = 'Log masuk Google belum dikonfigurasi.';
     }
@@ -507,6 +566,8 @@
     $('#logoutBtn').addEventListener('click', logout);
     $('#refreshBtn').addEventListener('click', refresh);
     $('#newBtn').addEventListener('click', () => openForm());
+    $('#accessBtn').addEventListener('click', openAccess);
+    $('#accessForm').addEventListener('submit', addAccess);
     $('#search').addEventListener('input', e => { S.q = e.target.value; render(); });
     $('#batchForm').addEventListener('submit', submitForm);
     $$('dialog [data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close('cancel')));
