@@ -57,14 +57,32 @@ test('pembetulan: PADAN_SEMULA + BATAL + PENGESAHAN -> 70/70, KEHADIRAN_GS tidak
   assert.equal(s.audit.remapped,1);assert.equal(s.audit.dropped,1);assert.equal(s.audit.attested,3);
   assert.equal(JSON.stringify(c.__rows),before);});
 test('PENGESAHAN untuk sesi lain tidak dikira',()=>{
-  const c=fresh([CORR_HEAD,['P1','PENGESAHAN','b1d2','','GS26_R0149','x','OWNER','']]);assert.equal(snap(c).present,67);});
-test('tindakan tidak dikenali diabaikan',()=>{
-  const c=fresh([CORR_HEAD,['P1','HADIR_SEMUA','b1d1','','GS26_R0149','x','OWNER','']]);assert.equal(snap(c).present,67);});
+  const c=fresh([CORR_HEAD,['P1','PENGESAHAN','b1d2','','GS26_R0149','x','OWNER','29/11/2026 13:00:00']]);assert.equal(snap(c).present,67);});
+test('tindakan tidak dikenali gagal tertutup',()=>{
+  const c=fresh([CORR_HEAD,['P1','HADIR_SEMUA','b1d1','','GS26_R0149','x','OWNER','29/11/2026 13:00:00']]);assert.throws(()=>snap(c),/Pembetulan tidak lengkap/);});
 test('header pembetulan berubah -> gagal tertutup',()=>{
   const c=fresh([['X'].concat(CORR_HEAD.slice(1))]);assert.throws(()=>c.gsStaffSnapshot('t','b1d1',''),/Header KEHADIRAN_PEMBETULAN/);});
 test('tulis: dedup ikut set efektif (resit dipadan semula dianggap sudah hadir)',()=>{
-  const c=fresh([CORR_HEAD,['P1','PADAN_SEMULA','b1d1','id66','GS26_R0150','x','OWNER','']]);
+  const c=fresh([CORR_HEAD,['P1','PADAN_SEMULA','b1d1','id66','GS26_R0150','x','OWNER','29/11/2026 13:00:00']]);
   vm.runInContext("gsSession_=k=>({key:k,batch:1})",c);
   const r=c.gsWriteCheckin_('b1d1','GS26_R0150','URUS SETIA','URUS SETIA');assert.equal(r.already,true);
   assert.equal(vm.runInContext('appended.length',c),0);});
 console.log(`\n${n} reconciliation tests passed.`);
+
+test('PENGESAHAN_OWNER diterima dengan sumber, pelulus dan waktu',()=>{
+  const c=fresh([CORR_HEAD,['P6','PENGESAHAN_OWNER','b1d1','','GS26_R0149','OWNER mengesahkan maklumat urusetia','OWNER Burn','29/11/2026 13:00:00']]);
+  assert.equal(snap(c).present,68);assert.equal(snap(c).audit.attested,1);});
+test('pengesahan tanpa bukti atau waktu ditolak',()=>{
+  for(const ix of [5,6,7]){const row=['P7','PENGESAHAN_OWNER','b1d1','','GS26_R0149','x','OWNER','29/11/2026'];
+    row[ix]='';assert.throws(()=>snap(fresh([CORR_HEAD,row])),/Pembetulan tidak lengkap/);}});
+test('PADAN_SEMULA tidak boleh menukar rekod sesi lain',()=>{
+  const c=fresh([CORR_HEAD,['P8','PADAN_SEMULA','b1d2','id66','GS26_R0150','x','OWNER','29/11/2026']]);
+  assert.throws(()=>snap(c),/Rekod asal pembetulan tidak sepadan/);});
+test('dua pembetulan untuk satu rekod asal ditolak',()=>{
+  const c=fresh([CORR_HEAD,['P9','PADAN_SEMULA','b1d1','id66','GS26_R0150','x','OWNER','29/11/2026'],
+    ['P10','BATAL','b1d1','id66','','x','OWNER','29/11/2026']]);
+  assert.throws(()=>snap(c),/Pembetulan bercanggah/);});
+test('Dummy dalam roster juga dikecualikan daripada statistik rasmi',()=>{
+  const c=fresh();c.__roster.push('GS26_R0151');const s=snap(c);
+  assert.equal(s.total,70);assert.equal(s.present,67);assert.equal(s.people.some(p=>p.receipt==='GS26_R0151'),false);});
+console.log('16 reconciliation tests passed.');

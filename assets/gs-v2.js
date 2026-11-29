@@ -7,6 +7,7 @@
  */
 (() => {
 'use strict';
+document.documentElement.dataset.gsBuild = '20261129-attendance-r1';
 
 /* ---------- 0. Konfigurasi ---------- */
 // URL awam Apps Script yang SAMA seperti production sebelum V2. Bukan rahsia.
@@ -608,12 +609,15 @@ function renderKpis() {
 function renderAudit(snap) {
   const kp = $('#staffKpis'); let box = $('#staffAudit');
   const a = snap && snap.audit; const orphans = a && Array.isArray(a.orphans) ? a.orphans : [];
-  if (!orphans.length && !(a && a.duplicates)) { if (box) box.remove(); return; }
+  if (!orphans.length && !(a && (a.duplicates || a.remapped || a.dropped || a.attested))) { if (box) box.remove(); return; }
   if (!box) { box = el('div', { id: 'staffAudit', class: 'readonly-bar', role: 'status' }); kp.after(box); }
   const parts = [];
   if (orphans.length) parts.push(`${orphans.length} rekod kehadiran tidak sepadan dengan pendaftaran semasa (${orphans.join(', ')}) dan tidak dikira.`);
   if (a.duplicates) parts.push(`${a.duplicates} rekod berganda untuk resit yang sama dikira sekali sahaja.`);
-  box.replaceChildren(el('span', { text: 'Semakan data: ' + parts.join(' ') + ' Rujuk OWNER sebelum membetulkan.' }));
+  if (a.remapped) parts.push(`${a.remapped} rekod dipadankan semula melalui audit.`);
+  if (a.dropped) parts.push(`${a.dropped} rekod ujian/batal dikecualikan.`);
+  if (a.attested) parts.push(`${a.attested} kehadiran disahkan OWNER.`);
+  box.replaceChildren(el('span', { text: 'Semakan data: ' + parts.join(' ') }));
 }
 function renderRoster() {
   const s = SESSIONS.find(x => x.key === S.staffSession), ul = $('#rosterList'); ul.replaceChildren(); if (!s) return;
