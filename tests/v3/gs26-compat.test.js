@@ -9,15 +9,17 @@ const sha = p => crypto.createHash('sha256').update(fs.readFileSync(path.join(RO
 
 /* ---------- 1. Fail production GS26 tidak berubah ---------- */
 // Hash pada main aa1c4a6 (checkpoint Seksyen 12, 29 Nov 2026). Jika hash berubah, V3 telah menyentuh production.
+// 30 Nov 2026 (pilihan pemilik "login urusetia Google sahaja"): gas/Code.gs, index.html, assets/gs-v2.js dan
+// assets/gs-v3.css dikemas kini — login kunci dimatikan, sesi urusetia disemak dengan auth V3. Data GS26 tidak disentuh.
 const BASELINE = {
-  'gas/Code.gs': 'f189903bcf5eeab42b49acc5247de11274edaf4aabd9b7b9d8201fa6dc841b2d',
+  'gas/Code.gs': 'f813a6b7e64e9c3119161301facce1dedde70705c3ae3c212a8abc6c9fc195aa',
   'gas/GsNumbering.gs': 'a346711bf87692c98681b6d92f489db07525db16d545478ebaeb92d46b543349',
   'gas/Checkin.html': '206c4cba4e5bd3008c177a2af9997984915df9e8f1c146801694f66906798408',
   // index.html: dikemas kini 29 Nov 18:25 MYT atas pilihan pemilik (pautan Pentadbir + pintasan #/pentadbir; tiada kod V3 dimuat).
-  'index.html': '2afec37914f079c4684dda92e5f2c9355fbaba25ea6b4adc9645dacf8c9511df',
-  'assets/gs-v2.js': 'd07858769c9d84bb199fabb7b5b1ea40173ae00621fdaf1be5461b19a179f82a',
+  'index.html': 'fa2e8a8e21c65dc9197ec5a24112fb5452cdd7d54c8d63e7a50cb1d23c8281e4',
+  'assets/gs-v2.js': '39994004e5b4dfd1a8326242134ed849aaf885388f2dafd35aef30b0ad7e3103',
   'assets/gs-v2.css': 'a34866d9d5efca04e62c1d98e960d40fbafb80a771f060f5fce9545927b62dd7',
-  'assets/gs-v3.css': 'e620dafdd37a4cf172daea5ec63a695adf1930a48a4acf501ef2eb8a95bc18c4',
+  'assets/gs-v3.css': 'd06fd397716199c865124b838cd4d6a8123a374412bc4ab5c238cda48fa9fd15',
   'js/checkin.js': '610a10ac86bdeb155ed54c20eba8c9b4bab18b9a106cee8f103effd7841d9137',
   'js/checkin.css': 'bc1c71530b43d01bdcc7298fb8c8e65de70528e8fac2c43fc48dba420331acbc'
 };

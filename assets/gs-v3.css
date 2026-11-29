@@ -206,3 +206,9 @@ body{background:radial-gradient(900px 600px at 0% 0%,color-mix(in srgb,var(--lav
 @media (prefers-reduced-motion:reduce){
   .view:not([hidden]),.kpi-row>*,.steps>*,.batch-grid>*,.mini-quota>*,.quota-grid>*,.arch,.hero-grid::before,.hero-grid::after{animation:none!important}
 }
+
+/* Log masuk urusetia dengan Google (30 Nov 2026) */
+.login-card .gis-box{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px;margin:18px 0 6px}
+.login-card .err.center{text-align:center}
+.staff-who{color:var(--on-hero,#fff);font-size:13px;font-weight:600;opacity:.92;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:640px){.staff-who{max-width:100%;flex-basis:100%}}

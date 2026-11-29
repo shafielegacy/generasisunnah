@@ -12,16 +12,17 @@ const code = js.replace(/'(?:[^'\\\n]|\\.)*'/g, "''").replace(/`(?:[^`\\]|\\.)*`
 test('JavaScript syntax valid', () => { new vm.Script(js); });
 test('uses the SAME production /exec endpoint and no other Apps Script URL', () => {
   const urls = [...new Set((html + js).match(/https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec/g) || [])];
-  assert.deepEqual(urls, [PROD_URL]);
+  // 30 Nov 2026: kedua (dan satu-satunya tambahan) ialah perkhidmatan auth V3 untuk log masuk Google urusetia.
+  assert.deepEqual(urls, [PROD_URL, 'https://script.google.com/macros/s/AKfycbxrgXXgaVRBNVpDUW_48cHySD923iaXudSTL6TIHXA1r8pgHmUL-dKfiUxiw7_9J0wE_A/exec']);
 });
 test('every api() action exists in GAS V7 doPost (no invented actions)', () => {
   const gasActions = new Set([...gs.matchAll(/case '(\w+)':/g)].map(m => m[1]));
   const used = new Set([...js.matchAll(/api\('(\w+)'/g)].map(m => m[1]));
-  assert.ok(used.size >= 8);
+  assert.ok(used.size >= 7);
   for (const a of used) assert.ok(gasActions.has(a), 'unknown action ' + a);
 });
 test('argument arity matches doPost checks', () => {
-  const arity = { gsPublicStatus: 0, gsSelfCheckin: 1, gsSelfCheckinStatus: 1, gsStaffLogin: 1, gsStaffLogout: 1, gsStaffSnapshot: 3, gsStaffSetOpen: 3, gsStaffCheckin: 4 };
+  const arity = { gsPublicStatus: 0, gsSelfCheckin: 1, gsSelfCheckinStatus: 1, gsStaffLogout: 1, gsStaffSnapshot: 3, gsStaffSetOpen: 3, gsStaffCheckin: 4 };
   let seen = 0;
   for (const m of js.matchAll(/api\('(\w+)'((?:, [^;]*?)?)\)(?=[;)\s])/g)) {
     seen++;
@@ -29,10 +30,13 @@ test('argument arity matches doPost checks', () => {
     const count = rest ? rest.slice(1).split(/,(?![^{]*})/).length : 0;
     assert.equal(count, arity[a], a + ' args: ' + rest);
   }
-  assert.equal(seen, 8, 'all eight api() call sites checked');
+  assert.equal(seen, 7, 'all seven api() call sites checked');
+  assert.doesNotMatch(js, /api\('gsStaffLogin'/, 'login kunci tidak lagi dipanggil');
 });
 test('exactly one fetch() for POST actions; CORS, no cookies, no no-cors / JSONP', () => {
-  assert.equal((code.match(/await fetch\(/g) || []).length, 1);
+  assert.equal((code.match(/await fetch\(/g) || []).length, 2, 'api() ke GS26 + authRpc() ke auth V3');
+  assert.equal((code.match(/fetch\(BASE,/g) || []).length, 1); assert.equal((code.match(/fetch\(GS_AUTH_URL,/g) || []).length, 1);
+  assert.deepEqual([...js.matchAll(/el\('script', \{ src: '([^']+)'/g)].map(m => m[1]), ['https://accounts.google.com/gsi/client'], 'hanya skrip GIS rasmi dimuat secara dinamik');
   assert.ok(js.includes("mode: 'cors', credentials: 'omit'"));
   assert.ok(!js.includes('no-cors')); assert.ok(!js.includes('view=rpc')); assert.ok(!/createElement\('script'\)/.test(js));
 });

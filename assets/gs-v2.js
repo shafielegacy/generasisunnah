@@ -1,13 +1,15 @@
 /* Generasi Sunnah 2026 — Premium UI V2 (LIVE).
  * Frontend sahaja. Semua data datang daripada GAS V7 sedia ada (deployment /exec yang sama).
- * Kontrak API TIDAK diubah: gsPublicStatus, gsSelfCheckin, gsSelfCheckinStatus, gsStaffLogin,
- * gsStaffLogout, gsStaffSnapshot, gsStaffSetOpen, gsStaffCheckin, dan GET ?view=quota / ?view=quota-page.
+ * Kontrak API: gsPublicStatus, gsSelfCheckin, gsSelfCheckinStatus, gsStaffLogout, gsStaffSnapshot,
+ * gsStaffSetOpen, gsStaffCheckin, dan GET ?view=quota / ?view=quota-page.
+ * Urusetia (30 Nov 2026): log masuk Google SAHAJA melalui perkhidmatan auth V3 (ID token + nonce pelayan);
+ * token sesi V3 dihantar kepada GAS GS26 yang menyemaknya semula dengan V3 pada setiap tindakan.
  * Pelayan (GAS V7) kekal penentu tarikh, sesi, resit/telefon, LockService dan dedupe.
  * Tiada kata laluan, token atau data peserta disimpan dalam kod atau storan pelayar.
  */
 (() => {
 'use strict';
-document.documentElement.dataset.gsBuild = '20261129-attendance-r1';
+document.documentElement.dataset.gsBuild = '20261130-google-staff-r1';
 
 /* ---------- 0. Konfigurasi ---------- */
 // URL awam Apps Script yang SAMA seperti production sebelum V2. Bukan rahsia.
@@ -15,6 +17,8 @@ const GS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycby5gwUQ3r-MTpGE3S
 window.GS_WEBAPP_URL = GS_WEBAPP_URL;
 const BASE = GS_WEBAPP_URL;
 if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(BASE)) return;
+// Perkhidmatan auth V3 (URL awam, bukan rahsia): satu senarai akses untuk urusetia (Urus akses).
+const GS_AUTH_URL = 'https://script.google.com/macros/s/AKfycbxrgXXgaVRBNVpDUW_48cHySD923iaXudSTL6TIHXA1r8pgHmUL-dKfiUxiw7_9J0wE_A/exec';
 
 /* ---------- 1. Utiliti ---------- */
 const $ = s => document.querySelector(s);
@@ -85,7 +89,7 @@ const SESSION_START = '08:00'; // hanya untuk kiraan detik paparan
 const S = {
   pub: null, publicLoaded: false,
   quota: null, quotaLoaded: false,
-  token: '', staffSession: '', snapshot: null, filter: 'all', query: '', staffBusy: false,
+  token: '', csrf: '', staffEmail: '', staffRole: '', pendingGoogle: null, gisBusy: false, staffSession: '', snapshot: null, filter: 'all', query: '', staffBusy: false,
   submitting: false, cooldownUntil: 0,
 };
 // "Hari ini" mengikut pelayan jika status sudah dibaca; jika tidak, tarikh Malaysia daripada jam peranti (paparan sahaja).
@@ -511,27 +515,91 @@ $('#checkinForm').addEventListener('submit', async e => {
 });
 
 /* ---------- 11. Urusetia ---------- */
-$('#toggleKey').addEventListener('click', e => { const k = $('#staffKey'), show = k.type === 'password'; k.type = show ? 'text' : 'password'; e.currentTarget.setAttribute('aria-pressed', String(show)); e.currentTarget.setAttribute('aria-label', show ? 'Sembunyikan kunci' : 'Tunjukkan kunci'); });
-$('#loginForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  const k = $('#staffKey'), btn = $('#loginBtn');
-  if (k.value.length < 8) { k.setAttribute('aria-invalid', 'true'); setErr('staffKeyErr', 'Kunci urusetia perlu sekurang-kurangnya 8 aksara.'); k.focus(); return; }
-  k.removeAttribute('aria-invalid'); setErr('staffKeyErr', '');
-  const key = k.value; k.value = '';
-  btn.classList.add('is-busy'); btn.disabled = true;
+/* Log masuk Google (aliran sama seperti /v3/admin/): pelayan V3 memberi nonce sekali guna yang diikat pada
+ * rahsia tab ini; Google memulangkan ID token dengan nonce itu; V3 mengesahkan token dan geran akses. */
+async function authRpc(action, ...args) {
+  const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 30000);
   try {
-    const d = await api('gsStaffLogin', key);
-    if (!d || typeof d.token !== 'string') throw new Error('Jawapan log masuk tidak sah.');
-    S.token = d.token; S.staffSession = ''; S.snapshot = null; S.query = ''; $('#rosterSearch').value = '';
-    renderStaff(); toast('Log masuk berjaya. Selamat bertugas.');
-  } catch (err) {
-    k.setAttribute('aria-invalid', 'true');
-    setErr('staffKeyErr', err instanceof GsUncertain ? 'Sambungan terganggu. Cuba log masuk sekali lagi.' : err.message);
-  } finally { btn.classList.remove('is-busy'); btn.disabled = false; }
-});
+    const r = await fetch(GS_AUTH_URL, { method: 'POST', mode: 'cors', credentials: 'omit', cache: 'no-store', redirect: 'follow', referrerPolicy: 'no-referrer',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ action, args }), signal: ctrl.signal });
+    const d = await r.json();
+    return d && typeof d.ok === 'boolean' ? d : { ok: false, error: 'Jawapan pelayan tidak sah.' };
+  } catch (_) { return { ok: false, code: 'NETWORK', error: 'Sambungan ke pelayan log masuk gagal. Semak internet dan cuba lagi.' }; }
+  finally { clearTimeout(timer); }
+}
+function loadGis() {
+  if (window.google && google.accounts && google.accounts.id && google.accounts.id.initialize) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const sc = el('script', { src: 'https://accounts.google.com/gsi/client', async: true });
+    const t = setTimeout(() => { sc.remove(); reject(new Error('timeout')); }, 15000);
+    sc.onload = () => { clearTimeout(t); window.google && google.accounts && google.accounts.id ? resolve() : reject(new Error('gis')); };
+    sc.onerror = () => { clearTimeout(t); reject(new Error('gis')); };
+    document.head.append(sc);
+  });
+}
+const hex = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('');
+let gisPreparing = null, gisTimer = 0;
+function staffLoginErr(msg) { setErr('staffLoginErr', msg || ''); }
+function prepareGoogle() {
+  if (S.token || gisPreparing) return gisPreparing;
+  gisPreparing = prepareGoogleNow().finally(() => { gisPreparing = null; });
+  return gisPreparing;
+}
+async function prepareGoogleNow() {
+  clearTimeout(gisTimer); S.pendingGoogle = null;
+  const wait = $('#staffGisWait'); wait.hidden = false; wait.textContent = 'Menyediakan log masuk Google…';
+  try {
+    await loadGis();
+    const tabSecret = hex(32);
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(tabSecret)));
+    const challenge = btoa(String.fromCharCode(...digest)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const at = Date.now();
+    const r = await authRpc('v3.authBegin', challenge, 'STAFF');
+    const d = r.data || {};
+    if (!r.ok || !/^[a-f0-9]{64}$/.test(d.nonce || '') || !/^\d+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(d.clientId || '')) {
+      wait.textContent = 'Log masuk Google belum tersedia.'; staffLoginErr(r.error || 'Log masuk Google belum tersedia. Cuba muat semula halaman.'); return;
+    }
+    const ttl = Math.max(60, Number(d.expiresIn) || 0) * 1000;
+    S.pendingGoogle = { nonce: d.nonce, tabSecret, expiresAt: at + ttl - 30000 };
+    gisTimer = setTimeout(() => { if (!S.token) prepareGoogle(); }, ttl - 45000); // nonce tamat -> sedia semula
+    google.accounts.id.initialize({ client_id: d.clientId, nonce: d.nonce, callback: onCredential, auto_select: false,
+      cancel_on_tap_outside: true, context: 'signin', ux_mode: 'popup', itp_support: true, use_fedcm_for_button: false });
+    const box = $('#staffGis');
+    box.querySelectorAll(':scope > div').forEach(n => n.remove());
+    const slot = el('div'); box.append(slot);
+    google.accounts.id.renderButton(slot, { type: 'standard', theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill', logo_alignment: 'left', width: 300, locale: 'ms' });
+    wait.hidden = true;
+  } catch (_) {
+    wait.textContent = 'Log masuk Google tidak dapat dimuatkan.';
+    staffLoginErr('Google tidak dapat dimuatkan. Semak sambungan internet dan muat semula halaman.');
+  }
+}
+async function onCredential(resp) {
+  const attempt = S.pendingGoogle;
+  if (S.token || S.gisBusy) return;
+  if (!attempt || Date.now() >= attempt.expiresAt) { staffLoginErr('Sesi log masuk tamat. Cuba sekali lagi.'); prepareGoogle(); return; }
+  if (!resp || typeof resp.credential !== 'string') { staffLoginErr('Log masuk Google dibatalkan.'); prepareGoogle(); return; }
+  S.pendingGoogle = null; S.gisBusy = true; // nonce sekali guna
+  staffLoginErr(''); $('#staffGisWait').hidden = false; $('#staffGisWait').textContent = 'Mengesahkan akaun…';
+  const r = await authRpc('v3.authExchange', attempt.nonce, attempt.tabSecret, resp.credential);
+  S.gisBusy = false;
+  const d = r.data || {};
+  if (!r.ok || !/^[a-f0-9]{64}$/.test(d.token || '') || !['ADMIN', 'URUSETIA'].includes(d.role)) {
+    staffLoginErr(r.error || 'Akaun ini tidak diluluskan sebagai urusetia.'); prepareGoogle(); return;
+  }
+  clearTimeout(gisTimer);
+  try { google.accounts.id.disableAutoSelect(); } catch (_) { /* tiada */ }
+  S.token = d.token; S.csrf = d.csrf || ''; S.staffEmail = String(d.email || ''); S.staffRole = d.role;
+  S.staffSession = ''; S.snapshot = null; S.query = ''; $('#rosterSearch').value = '';
+  renderStaff(); toast('Log masuk berjaya. Selamat bertugas.');
+}
+function endStaff() {
+  S.token = ''; S.csrf = ''; S.staffEmail = ''; S.staffRole = ''; S.snapshot = null; renderStaff();
+}
 $('#logoutBtn').addEventListener('click', async () => {
-  const t = S.token; S.token = ''; S.snapshot = null; renderStaff(); toast('Anda telah log keluar.');
-  try { await api('gsStaffLogout', t); } catch (_) { /* token tamat dengan sendirinya */ }
+  const t = S.token, c = S.csrf; endStaff(); toast('Anda telah log keluar.');
+  try { await api('gsStaffLogout', t); } catch (_) { /* cache tamat dengan sendirinya */ }
+  if (c) void authRpc('v3.logout', t, c);
 });
 
 // Kunci progresif: sesi masa depan kelihatan tetapi dikunci; sesi lampau baca sahaja.
@@ -542,7 +610,8 @@ function defaultStaffSession() {
 function renderStaff() {
   const logged = !!S.token;
   $('#staffLogin').hidden = logged; $('#staffDash').hidden = !logged;
-  if (!logged) return;
+  const who = $('#staffWho'); who.hidden = !logged; who.textContent = logged ? `${S.staffEmail} · ${S.staffRole === 'ADMIN' ? 'Admin' : 'Urusetia'}` : '';
+  if (!logged) { if (currentView === 'urusetia') prepareGoogle(); return; }
   const avail = SESSIONS.filter(s => sessionState(s) !== 'future').map(s => s.key);
   if (!avail.includes(S.staffSession)) { S.staffSession = defaultStaffSession(); S.snapshot = null; }
   const seg = $('#sessionSeg'); seg.replaceChildren();
@@ -658,7 +727,7 @@ async function refreshStaff() {
     renderControl(); renderKpis(); renderRoster();
   } catch (err) {
     if (id !== staffReqId) return;
-    if (/Sesi tamat|Sila login/.test(err.message)) { await MODALS.expired(); S.token = ''; S.snapshot = null; renderStaff(); return; }
+    if (/Sesi tamat|Sila login/.test(err.message)) { await MODALS.expired(); endStaff(); return; }
     toast(err instanceof GsUncertain ? 'Senarai tidak dapat dimuat. Semak sambungan dan tekan Muat semula.' : err.message);
   } finally { if (id === staffReqId) btn.classList.remove('is-busy'); }
 }
@@ -666,7 +735,7 @@ async function staffWrite(fn) {
   S.staffBusy = true; renderControl(); renderRoster();
   try { return { ok: true, v: await fn() }; }
   catch (err) {
-    if (/Sesi tamat|Sila login/.test(err.message)) { await MODALS.expired(); S.token = ''; S.snapshot = null; renderStaff(); return { ok: false }; }
+    if (/Sesi tamat|Sila login/.test(err.message)) { await MODALS.expired(); endStaff(); return { ok: false }; }
     if (err instanceof GsUncertain) { const r = await MODALS.connection(); if (r === 'refresh') await refreshStaff(); return { ok: false }; }
     await MODALS.rejected(err.message); return { ok: false };
   } finally { S.staffBusy = false; if (S.token) { renderControl(); renderRoster(); } }

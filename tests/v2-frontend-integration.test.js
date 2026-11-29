@@ -20,13 +20,21 @@ const SESS = (today, open = {}) => ({ ok: true, data: { sessions: [
   { key: 'b2d1', label: 'Batch 2 · Hari 1 · 5 Disember', date: '2026-12-05', open: !!open.b2d1 },
   { key: 'b2d2', label: 'Batch 2 · Hari 2 · 6 Disember', date: '2026-12-06', open: !!open.b2d2 }], today, manualControl: true, simpleCheckin: true } });
 const QUOTA = 'window.GSQuotaReceive({"batches":[{"batch":1,"registered":61,"quota":70,"remaining":9,"status":"DIBUKA"},{"batch":2,"registered":70,"quota":70,"remaining":0,"status":"PENUH"}],"updatedAt":"2026-11-28 08:00"});';
-const TOKEN = 'a'.repeat(72);
+const TOKEN = 'b'.repeat(64), CSRF = 'c'.repeat(32), NONCE = 'd'.repeat(64);
+// Log masuk urusetia = Google sahaja (30 Nov 2026): GIS dan perkhidmatan auth V3 DIPALSUKAN.
+const AUTH = 'https://script.google.com/macros/s/AKfycbxrgXXgaVRBNVpDUW_48cHySD923iaXudSTL6TIHXA1r8pgHmUL-dKfiUxiw7_9J0wE_A/exec';
+const FAKE_GIS = "window.google={accounts:{id:{_cb:null,_nonce:'',initialize(o){this._cb=o.callback;this._nonce=o.nonce;window.__gisInit=JSON.parse(JSON.stringify(o));}," +
+  "renderButton(el){const b=document.createElement('button');b.type='button';b.id='fakeGis';b.textContent='Log masuk dengan Google';" +
+  "b.onclick=()=>window.google.accounts.id._cb({credential:'hdr.'+window.google.accounts.id._nonce+'.sig'});el.append(b);},disableAutoSelect(){}}}};";
+const AUTH_OK = b => b.action === 'v3.authBegin' ? { ok: true, data: { nonce: NONCE, clientId: '123456789012-fakeclient.apps.googleusercontent.com', expiresIn: 300 } }
+  : b.action === 'v3.authExchange' ? (String(b.args[2]).includes(b.args[0]) ? { ok: true, data: { token: TOKEN, csrf: CSRF, role: 'URUSETIA', email: 'urus@contoh.test' } } : { ok: false, code: 'AUTH', error: 'Nonce salah.' })
+  : { ok: true, data: true };
 const snapshot = (key, open, people) => ({ ok: true, data: { session: { key, label: key, date: { b1d1: '2026-11-28', b1d2: '2026-11-29', b2d1: '2026-12-05', b2d2: '2026-12-06' }[key], open },
   total: 3, present: people.filter(p => p.present).length, people, venueCode: '', manualControl: true, simpleCheckin: true, webAppUrl: '' } });
 const PEOPLE = () => [{ name: 'Peserta Ujian Satu', receipt: 'GS26_R0001', present: false }, { name: 'Peserta Ujian Dua', receipt: 'GS26_R0002', present: true }, { name: 'Peserta Ujian Tiga', receipt: 'GS26_R0003', present: false }];
 
 let browser, base, n = 0;
-async function open(handler, { clock, mobile, quota = 'ok' } = {}) {
+async function open(handler, { clock, mobile, quota = 'ok', auth = AUTH_OK } = {}) {
   const ctx = await browser.newContext(mobile ? { ...devices['iPhone 13'] } : { viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
   const calls = [], external = [], errors = [];
@@ -36,6 +44,11 @@ async function open(handler, { clock, mobile, quota = 'ok' } = {}) {
     const req = route.request(), u = req.url();
     if (u.startsWith(base)) return route.continue();
     if (/fonts\.(googleapis|gstatic)\.com/.test(u)) return route.abort();
+    if (u.startsWith('https://accounts.google.com/gsi/client')) return route.fulfill({ status: 200, headers: { 'content-type': 'text/javascript' }, body: FAKE_GIS });
+    if (u.startsWith(AUTH) && req.method() === 'POST') {
+      const body = JSON.parse(req.postData()); calls.push({ ...body, auth: true, headers: req.headers() });
+      return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: JSON.stringify(await auth(body, calls)) });
+    }
     if (u.startsWith(GAS)) {
       const cors = { 'access-control-allow-origin': '*' };
       if (req.method() === 'GET') {
@@ -61,6 +74,7 @@ async function open(handler, { clock, mobile, quota = 'ok' } = {}) {
   return { page, ctx, calls, count, external, errors, settle, modalKind, closeModal };
 }
 async function test(label, fn) { await fn(); console.log('PASS', label); n++; }
+async function googleLogin(t) { await t.page.waitForSelector('#fakeGis'); await t.page.click('#fakeGis'); }
 async function fillCheckin(t, r = 'R0049', p = '6789') { await t.page.goto(base + '/index.html#/checkin'); await t.settle(300); await t.page.fill('#ciReceipt', r); await t.page.fill('#ciPhone', p); }
 const status28 = SESS('2026-11-28', { b1d1: true });
 
@@ -142,10 +156,22 @@ const status28 = SESS('2026-11-28', { b1d1: true });
       await t.settle(1500); await fillCheckin(t); await t.page.click('#ciSubmit'); await t.settle(1500);
       assert.equal(t.count('gsSelfCheckin'), 1); assert.equal(await t.modalKind(), 'success'); await t.ctx.close();
     });
+    await test('urusetia login: Google only (no key field), GIS popup with server nonce, no FedCM', async () => {
+      const t = await open(b => b.action === 'gsPublicStatus' ? SESS('2026-11-27') : { ok: false, error: 'x' });
+      await t.settle(800); await t.page.goto(base + '/index.html#/urusetia'); await t.page.waitForSelector('#fakeGis');
+      assert.equal(await t.page.locator('#staffKey, #loginBtn, input[type=password]').count(), 0, 'tiada medan kunci');
+      const init = await t.page.evaluate(() => window.__gisInit);
+      assert.equal(init.nonce, NONCE); assert.equal(init.ux_mode, 'popup'); assert.equal(init.use_fedcm_for_button, false); assert.equal(init.auto_select, false);
+      const begin = t.calls.find(c => c.action === 'v3.authBegin'); assert.equal(begin.args[1], 'STAFF'); assert.match(begin.args[0], /^[A-Za-z0-9_-]{43}$/);
+      assert.match(begin.headers['content-type'], /^text\/plain/); assert.equal(begin.headers.cookie, undefined);
+      assert.deepEqual(t.external, []); assert.deepEqual(t.errors, []); await t.ctx.close();
+    });
     await test('urusetia 27 Nov: all four sessions visible, all locked, no snapshot request', async () => {
-      const t = await open(b => b.action === 'gsPublicStatus' ? SESS('2026-11-27', { b1d1: true }) : b.action === 'gsStaffLogin' ? { ok: true, data: { token: TOKEN, expiresInSeconds: 1800 } } : { ok: false, error: 'x' });
-      await t.settle(1200); await t.page.goto(base + '/index.html#/urusetia'); await t.page.fill('#staffKey', 'kunci-ujian-xyz'); await t.page.click('#loginBtn'); await t.settle(1200);
-      assert.deepEqual(t.calls.find(c => c.action === 'gsStaffLogin').args, ['kunci-ujian-xyz']);
+      const t = await open(b => b.action === 'gsPublicStatus' ? SESS('2026-11-27', { b1d1: true }) : { ok: false, error: 'x' });
+      await t.settle(1200); await t.page.goto(base + '/index.html#/urusetia'); await googleLogin(t); await t.settle(1200);
+      assert.equal(t.count('gsStaffLogin'), 0, 'tiada login kunci');
+      const ex = t.calls.find(c => c.action === 'v3.authExchange'); assert.deepEqual([ex.args[0], ex.args[2]], [NONCE, 'hdr.' + NONCE + '.sig']); assert.match(ex.args[1], /^[a-f0-9]{64}$/);
+      assert.match(await t.page.textContent('#staffWho'), /urus@contoh\.test · Urusetia/);
       const st = await t.page.$$eval('#sessionSeg button', bs => bs.map(b => [b.dataset.session, b.disabled]));
       assert.deepEqual(st, [['b1d1', true], ['b1d2', true], ['b2d1', true], ['b2d2', true]]);
       assert.equal(t.count('gsStaffSnapshot'), 0); assert.match(await t.page.textContent('#controlCard'), /Belum ada sesi tersedia/); await t.ctx.close();
@@ -153,11 +179,10 @@ const status28 = SESS('2026-11-28', { b1d1: true });
     await test('urusetia 29 Nov: progressive unlock (b1d1 past read-only, b1d2 today auto-selected, b2d* locked)', async () => {
       const t = await open(b => {
         if (b.action === 'gsPublicStatus') return SESS('2026-11-29', { b1d2: true });
-        if (b.action === 'gsStaffLogin') return { ok: true, data: { token: TOKEN } };
         if (b.action === 'gsStaffSnapshot') return snapshot(b.args[1], b.args[1] === 'b1d2', PEOPLE());
         return { ok: false, error: 'unexpected' };
       });
-      await t.settle(1200); await t.page.goto(base + '/index.html#/urusetia'); await t.page.fill('#staffKey', 'kunci-ujian-xyz'); await t.page.click('#loginBtn'); await t.settle(1500);
+      await t.settle(1200); await t.page.goto(base + '/index.html#/urusetia'); await googleLogin(t); await t.settle(1500);
       const st = await t.page.$$eval('#sessionSeg button', bs => bs.map(b => [b.dataset.session, b.disabled, b.getAttribute('aria-selected')]));
       assert.deepEqual(st, [['b1d1', false, 'false'], ['b1d2', false, 'true'], ['b2d1', true, 'false'], ['b2d2', true, 'false']]);
       assert.deepEqual(t.calls.find(c => c.action === 'gsStaffSnapshot').args, [TOKEN, 'b1d2', '']);
@@ -171,11 +196,10 @@ const status28 = SESS('2026-11-28', { b1d1: true });
       const people = PEOPLE();
       const t = await open(b => {
         if (b.action === 'gsPublicStatus') return SESS('2026-11-29', { b1d2: true });
-        if (b.action === 'gsStaffLogin') return { ok: true, data: { token: TOKEN } };
         if (b.action === 'gsStaffSnapshot') { const r = snapshot(b.args[1], false, people); r.data.audit = { rawRecords: 3, uniqueReceipts: 2, duplicates: 1, orphans: ['GS26_R0151'], dropped: 0, remapped: 0, attested: 0 }; return r; }
         return { ok: false, error: 'unexpected' };
       });
-      await t.settle(1200); await t.page.goto(base + '/index.html#/urusetia'); await t.page.fill('#staffKey', 'kunci-ujian-xyz'); await t.page.click('#loginBtn'); await t.settle(1500);
+      await t.settle(1200); await t.page.goto(base + '/index.html#/urusetia'); await googleLogin(t); await t.settle(1500);
       await t.page.click('#sessionSeg [data-session="b1d1"]'); await t.settle(1500);
       const card = (await t.page.textContent('#staffKpis .kpi:nth-child(2) strong')).trim();
       const chip = (await t.page.textContent('#filterChips [data-filter="present"] .n')).trim();
@@ -189,12 +213,11 @@ const status28 = SESS('2026-11-28', { b1d1: true });
       const people = PEOPLE();
       const t = await open(b => {
         if (b.action === 'gsPublicStatus') return SESS('2026-11-28', { b1d1: true });
-        if (b.action === 'gsStaffLogin') return { ok: true, data: { token: TOKEN } };
         if (b.action === 'gsStaffSnapshot') return snapshot('b1d1', true, people);
         if (b.action === 'gsStaffCheckin') { people[0].present = true; return { ok: true, data: { ok: true, already: false, message: 'Kehadiran berjaya direkod.' } }; }
         return { ok: false, error: 'unexpected' };
       });
-      await t.settle(1200); await t.page.goto(base + '/index.html#/urusetia'); await t.page.fill('#staffKey', 'kunci-ujian-xyz'); await t.page.click('#loginBtn'); await t.settle(1500);
+      await t.settle(1200); await t.page.goto(base + '/index.html#/urusetia'); await googleLogin(t); await t.settle(1500);
       await t.page.fill('#operatorName', 'Meja 1');
       await t.page.click('#rosterList button[data-receipt="GS26_R0001"]'); await t.settle(400);
       assert.equal(await t.modalKind(), 'confirmAttend');
@@ -210,12 +233,11 @@ const status28 = SESS('2026-11-28', { b1d1: true });
       let open1 = true;
       const t = await open(b => {
         if (b.action === 'gsPublicStatus') return SESS('2026-11-28', { b1d1: open1 });
-        if (b.action === 'gsStaffLogin') return { ok: true, data: { token: TOKEN } };
         if (b.action === 'gsStaffSnapshot') return snapshot('b1d1', open1, PEOPLE());
         if (b.action === 'gsStaffSetOpen') { open1 = b.args[2]; return { ok: true, data: { key: 'b1d1', open: open1 } }; }
         return { ok: false, error: 'unexpected' };
       });
-      await t.settle(1200); await t.page.goto(base + '/index.html#/urusetia'); await t.page.fill('#staffKey', 'kunci-ujian-xyz'); await t.page.click('#loginBtn'); await t.settle(1500);
+      await t.settle(1200); await t.page.goto(base + '/index.html#/urusetia'); await googleLogin(t); await t.settle(1500);
       await t.page.click('#gsToggle'); await t.settle(400); assert.equal(await t.modalKind(), 'confirmToggle');
       await t.page.click('#mActions button[data-value="ok"]'); await t.settle(1500);
       const w = t.calls.filter(c => c.action === 'gsStaffSetOpen'); assert.equal(w.length, 1); assert.deepEqual(w[0].args, [TOKEN, 'b1d1', false]);
@@ -224,39 +246,40 @@ const status28 = SESS('2026-11-28', { b1d1: true });
     await test('staff write with no answer -> connection modal, NO automatic retry', async () => {
       const t = await open(b => {
         if (b.action === 'gsPublicStatus') return SESS('2026-11-28', { b1d1: true });
-        if (b.action === 'gsStaffLogin') return { ok: true, data: { token: TOKEN } };
         if (b.action === 'gsStaffSnapshot') return snapshot('b1d1', true, PEOPLE());
         if (b.action === 'gsStaffCheckin') return 'ABORT';
         return { ok: false, error: 'unexpected' };
       });
-      await t.settle(1200); await t.page.goto(base + '/index.html#/urusetia'); await t.page.fill('#staffKey', 'kunci-ujian-xyz'); await t.page.click('#loginBtn'); await t.settle(1500);
+      await t.settle(1200); await t.page.goto(base + '/index.html#/urusetia'); await googleLogin(t); await t.settle(1500);
       await t.page.click('#rosterList button[data-receipt="GS26_R0001"]'); await t.settle(400); await t.page.click('#mActions button[data-value="ok"]'); await t.settle(1500);
       assert.equal(await t.modalKind(), 'connection'); assert.equal(t.count('gsStaffCheckin'), 1);
       await t.page.waitForTimeout(1500); assert.equal(t.count('gsStaffCheckin'), 1); await t.ctx.close();
     });
-    await test('expired staff session -> session-expired modal and back to login; wrong key shows server error', async () => {
+    await test('unapproved Google account shows server error and stays on login; expired session -> modal and back to Google login', async () => {
       let first = true;
       const t = await open(b => {
         if (b.action === 'gsPublicStatus') return SESS('2026-11-28', { b1d1: true });
-        if (b.action === 'gsStaffLogin') { if (first) { first = false; return { ok: false, error: 'Kunci urusetia tidak sah.' }; } return { ok: true, data: { token: TOKEN } }; }
         if (b.action === 'gsStaffSnapshot') return { ok: false, error: 'Sesi tamat. Sila login semula.' };
         return { ok: false, error: 'unexpected' };
-      });
+      }, { auth: b => { if (b.action === 'v3.authExchange' && first) { first = false; return { ok: false, code: 'FORBIDDEN', error: 'Akaun Google ini tidak diluluskan.' }; } return AUTH_OK(b); } });
       await t.settle(1200); await t.page.goto(base + '/index.html#/urusetia');
-      await t.page.fill('#staffKey', 'salah-kunci-1'); await t.page.click('#loginBtn'); await t.settle(800);
-      assert.match(await t.page.textContent('#staffKeyErr'), /tidak sah/); assert.equal(await t.page.isVisible('#staffDash'), false);
-      await t.page.fill('#staffKey', 'kunci-ujian-xyz'); await t.page.click('#loginBtn'); await t.settle(1500);
-      assert.equal(await t.modalKind(), 'expired'); await t.closeModal(); assert.equal(await t.page.isVisible('#staffLogin'), true); await t.ctx.close();
+      await googleLogin(t); await t.settle(800);
+      assert.match(await t.page.textContent('#staffLoginErr'), /tidak diluluskan/); assert.equal(await t.page.isVisible('#staffDash'), false);
+      assert.equal(t.calls.filter(c => c.action === 'v3.authBegin').length, 2, 'nonce baharu selepas ditolak');
+      await googleLogin(t); await t.settle(1500);
+      assert.equal(await t.modalKind(), 'expired'); await t.closeModal(); assert.equal(await t.page.isVisible('#staffLogin'), true);
+      await t.page.waitForSelector('#fakeGis'); assert.deepEqual(t.errors, []); await t.ctx.close();
     });
-    await test('logout sends gsStaffLogout [token]', async () => {
-      const t = await open(b => b.action === 'gsPublicStatus' ? SESS('2026-11-28', { b1d1: true }) : b.action === 'gsStaffLogin' ? { ok: true, data: { token: TOKEN } } : b.action === 'gsStaffSnapshot' ? snapshot('b1d1', true, PEOPLE()) : { ok: true, data: true });
-      await t.settle(1200); await t.page.goto(base + '/index.html#/urusetia'); await t.page.fill('#staffKey', 'kunci-ujian-xyz'); await t.page.click('#loginBtn'); await t.settle(1500);
+    await test('logout sends gsStaffLogout [token] and v3.logout [token, csrf]', async () => {
+      const t = await open(b => b.action === 'gsPublicStatus' ? SESS('2026-11-28', { b1d1: true }) : b.action === 'gsStaffSnapshot' ? snapshot('b1d1', true, PEOPLE()) : { ok: true, data: true });
+      await t.settle(1200); await t.page.goto(base + '/index.html#/urusetia'); await googleLogin(t); await t.settle(1500);
       await t.page.click('#logoutBtn'); await t.settle(800);
-      assert.deepEqual(t.calls.find(c => c.action === 'gsStaffLogout').args, [TOKEN]); assert.equal(await t.page.isVisible('#staffLogin'), true); await t.ctx.close();
+      assert.deepEqual(t.calls.find(c => c.action === 'gsStaffLogout').args, [TOKEN]); assert.equal(await t.page.isVisible('#staffLogin'), true);
+      assert.deepEqual(t.calls.find(c => c.action === 'v3.logout').args, [TOKEN, CSRF], 'sesi Google V3 ditamatkan'); await t.ctx.close();
     });
     await test('search is sent to gsStaffSnapshot as the 3rd arg (debounced)', async () => {
-      const t = await open(b => b.action === 'gsPublicStatus' ? SESS('2026-11-28', { b1d1: true }) : b.action === 'gsStaffLogin' ? { ok: true, data: { token: TOKEN } } : snapshot('b1d1', true, PEOPLE().filter(p => p.name.toLowerCase().includes(String(b.args[2]).toLowerCase()))));
-      await t.settle(1200); await t.page.goto(base + '/index.html#/urusetia'); await t.page.fill('#staffKey', 'kunci-ujian-xyz'); await t.page.click('#loginBtn'); await t.settle(1500);
+      const t = await open(b => b.action === 'gsPublicStatus' ? SESS('2026-11-28', { b1d1: true }) : snapshot('b1d1', true, PEOPLE().filter(p => p.name.toLowerCase().includes(String(b.args[2]).toLowerCase()))));
+      await t.settle(1200); await t.page.goto(base + '/index.html#/urusetia'); await googleLogin(t); await t.settle(1500);
       await t.page.fill('#rosterSearch', 'Dua'); await t.settle(1200);
       assert.deepEqual(t.calls.filter(c => c.action === 'gsStaffSnapshot').pop().args, [TOKEN, 'b1d1', 'Dua']);
       assert.equal(await t.page.locator('#rosterList .person').count(), 1); await t.ctx.close();
