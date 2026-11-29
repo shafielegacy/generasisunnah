@@ -137,7 +137,7 @@ function gsv3ValidateBatchInput_(input, opts) {
   });
 
   const name = gsv3CleanText_(input.name, GSV3_LIMITS.nameMax);
-  if (name === null || name.length < GSV3_LIMITS.nameMin) errors.name = 'Nama batch 3–80 aksara.';
+  if (name === null || name.length < GSV3_LIMITS.nameMin) errors.name = name === '' ? 'Nama batch wajib diisi.' : 'Nama batch 3–80 aksara.';
   else v.name = name;
 
   const year = Number(input.programmeYear);
@@ -152,7 +152,7 @@ function gsv3ValidateBatchInput_(input, opts) {
   [['startAt', 'Tarikh/masa mula'], ['endAt', 'Tarikh/masa tamat'], ['registrationOpensAt', 'Pendaftaran dibuka'],
     ['registrationClosesAt', 'Pendaftaran ditutup']].forEach(function (f) {
     const ms = gsv3ParseMyt_(input[f[0]]);
-    if (ms === null) errors[f[0]] = f[1] + ' tidak sah (format YYYY-MM-DDTHH:mm, waktu Malaysia).';
+    if (ms === null) errors[f[0]] = (input[f[0]] === undefined || input[f[0]] === null || String(input[f[0]]).trim() === '') ? f[1] + ' wajib diisi.' : f[1] + ' tidak sah (format YYYY-MM-DDTHH:mm, waktu Malaysia).';
     else { t[f[0]] = ms; v[f[0]] = gsv3FormatMyt_(ms); }
   });
   if (t.startAt !== undefined && t.endAt !== undefined) {

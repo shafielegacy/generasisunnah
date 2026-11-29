@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#8B7CF6">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Pengurus Batch V3 | Generasi Sunnah</title>
+  <link rel="icon" href="../../sl-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap">
+  <!-- Identiti visual sedia ada (V2 + V3 Clay Lavender). Fail-fail ini TIDAK diubah. -->
+  <link rel="stylesheet" href="../../assets/gs-v2.css?v=20261127-v2live-1">
+  <link rel="stylesheet" href="../../assets/gs-v3.css?v=20261128-v3clay-1">
+  <link rel="stylesheet" href="./gsv3-admin.css?v=20261129-v3bm-1">
+  <script src="./gsv3-config.js?v=20261129-v3bm-1"></script>
+  <!-- Logik domain dikongsi dengan backend GAS: pengesahan klien = pengesahan pelayan. -->
+  <script src="../gas/GsV3Schema.js?v=20261129-v3bm-1"></script>
+  <script src="../gas/GsV3Domain.js?v=20261129-v3bm-1"></script>
+  <script defer src="./gsv3-admin.js?v=20261129-v3bm-1"></script>
+</head>
+<body class="bm">
+  <a class="skip" href="#main">Langkau ke kandungan</a>
+  <div class="bm-ribbon" id="envRibbon" role="note">
+    <span class="bm-ribbon-dot" aria-hidden="true"></span>
+    <span id="envText">Persekitaran staging V3 · tiada kaitan dengan check-in GS26 live</span>
+  </div>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="./" aria-label="Pengurus Batch V3">
+        <span class="brand-mark"><img src="../../sl-logo.png" alt="" width="40" height="36"></span>
+        <span class="brand-text"><strong>Generasi Sunnah</strong><small>Pengurus Batch · V3</small></span>
+      </a>
+      <span class="bm-env" id="envChip">STAGING</span>
+      <div class="bm-user" id="userBox" hidden>
+        <span class="bm-avatar" id="userAvatar" aria-hidden="true"></span>
+        <span class="bm-user-text"><strong id="userEmail"></strong><small id="userRole"></small></span>
+        <button type="button" class="btn btn-outline btn-sm" id="logoutBtn">Log keluar</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <!-- ============ LOG MASUK ============ -->
+    <section class="checkin-stage" id="loginView" aria-labelledby="h-login">
+      <div class="hero-pattern soft" aria-hidden="true"></div>
+      <div class="checkin-card login-card bm-login">
+        <div class="checkin-head">
+          <span class="lock-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+          <div><p class="kicker">Akses terhad</p><h1 id="h-login">Log masuk pentadbir</h1></div>
+        </div>
+        <p class="help bm-lead">Hanya akaun Google yang telah diluluskan sebagai <b>Admin</b> atau <b>Urusetia</b> boleh masuk. Log masuk Google sahaja tidak memberi akses.</p>
+        <button type="button" class="btn btn-xl btn-block bm-google" id="googleBtn">
+          <svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.25 5.48-4.76 7.18l7.73 6C44.42 38.03 46.98 31.86 46.98 24.55z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.2C.92 16.46 0 20.12 0 24s.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.92 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+          <span class="btn-label">Log masuk dengan Google</span>
+        </button>
+        <div class="bm-demo-ids" id="demoIds" hidden>
+          <p class="help">Mod demo: pilih identiti Google tiruan untuk menguji kawalan akses.</p>
+          <div class="bm-demo-grid">
+            <button type="button" class="btn btn-soft btn-sm" data-demo-id="admin">Admin diluluskan</button>
+            <button type="button" class="btn btn-soft btn-sm" data-demo-id="urusetia">Urusetia diluluskan</button>
+            <button type="button" class="btn btn-outline btn-sm" data-demo-id="stranger">Akaun tanpa geran</button>
+          </div>
+        </div>
+        <p class="bm-msg" id="loginMsg" role="status" aria-live="polite"></p>
+        <p class="fineprint" id="configNote" hidden></p>
+      </div>
+    </section>
+
+    <!-- ============ DASHBOARD ============ -->
+    <section id="dashView" hidden aria-labelledby="h-dash">
+      <div class="page-head compact">
+        <div class="wrap page-head-inner">
+          <div>
+            <p class="kicker kicker-light">Admin Batch Manager</p>
+            <h1 id="h-dash">Pengurus Batch</h1>
+            <p class="page-sub" id="dashSub">Urus Batch 3, 4, 5 dan seterusnya tanpa mengubah borang atau skrip.</p>
+          </div>
+          <div class="head-actions">
+            <button type="button" class="btn btn-ghost-light" id="refreshBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg><span class="btn-label">Muat semula</span></button>
+            <button type="button" class="btn btn-gold" id="newBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Batch baharu</button>
+          </div>
+        </div>
+      </div>
+      <div class="wrap lift stack-lg">
+        <div class="kpi-row" id="kpis"></div>
+        <div class="bm-readonly" id="readonlyNote" hidden role="note">Akaun Urusetia: paparan baca sahaja. Hanya Admin boleh mencipta, menyunting atau menukar status batch.</div>
+        <div class="bm-toolbar">
+          <div class="chips" role="radiogroup" aria-label="Tapis status batch" id="filters"></div>
+          <div class="search bm-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" id="search" placeholder="Cari nama atau Batch_ID" aria-label="Cari nama atau Batch_ID" autocomplete="off">
+          </div>
+        </div>
+        <div class="bm-grid" id="batchGrid" aria-live="polite"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Borang cipta / sunting -->
+  <dialog class="bm-sheet" id="formDlg" aria-labelledby="formTitle">
+    <form id="batchForm" novalidate>
+      <header class="bm-sheet-head">
+        <div><p class="kicker" id="formKicker">Batch baharu</p><h2 id="formTitle">Cipta batch</h2></div>
+        <button type="button" class="icon-btn" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </header>
+      <div class="bm-sheet-body">
+        <p class="bm-idline" id="formId" hidden></p>
+        <div class="bm-form-err" id="formErr" role="alert" hidden></div>
+        <div class="field"><label for="fName">Nama batch</label><input id="fName" name="name" class="input" maxlength="80" required><p class="err" data-err="name" hidden></p></div>
+        <div class="bm-row">
+          <div class="field"><label for="fYear">Tahun program</label><input id="fYear" name="programmeYear" class="input mono" inputmode="numeric" maxlength="4" required><p class="err" data-err="programmeYear" hidden></p></div>
+          <fieldset class="field bm-type">
+            <legend>Jenis program</legend>
+            <label class="bm-type-opt"><input type="radio" name="programmeType" value="DAY_PROGRAMME" checked><span><b>Program Harian</b><small>Pulang setiap hari</small></span></label>
+            <label class="bm-type-opt"><input type="radio" name="programmeType" value="OVERNIGHT_CAMP"><span><b>Kem Bermalam</b><small>Ada penginapan</small></span></label>
+            <p class="err" data-err="programmeType" hidden></p>
+          </fieldset>
+        </div>
+        <p class="bm-group">Tarikh program <small>(waktu Malaysia, MYT)</small></p>
+        <div class="bm-row">
+          <div class="field"><label for="fStart">Mula</label><input id="fStart" name="startAt" type="datetime-local" class="input" required><p class="err" data-err="startAt" hidden></p></div>
+          <div class="field"><label for="fEnd">Tamat</label><input id="fEnd" name="endAt" type="datetime-local" class="input" required><p class="err" data-err="endAt" hidden></p></div>
+        </div>
+        <p class="bm-group">Tempoh pendaftaran</p>
+        <div class="bm-row">
+          <div class="field"><label for="fRegOpen">Dibuka</label><input id="fRegOpen" name="registrationOpensAt" type="datetime-local" class="input" required><p class="err" data-err="registrationOpensAt" hidden></p></div>
+          <div class="field"><label for="fRegClose">Ditutup</label><input id="fRegClose" name="registrationClosesAt" type="datetime-local" class="input" required><p class="err" data-err="registrationClosesAt" hidden></p></div>
+        </div>
+        <div class="bm-row">
+          <div class="field"><label for="fQuota">Kuota maksimum peserta</label><input id="fQuota" name="quota" class="input mono" inputmode="numeric" maxlength="4" required><p class="err" data-err="quota" hidden></p></div>
+          <div class="field"><label for="fFee">Yuran pendaftaran</label><div class="input-affix"><span class="affix" aria-hidden="true">RM</span><input id="fFee" name="feeMyr" class="input mono" inputmode="decimal" maxlength="9" placeholder="0.00" required></div><p class="err" data-err="feeMyr" hidden></p></div>
+        </div>
+        <div class="field"><label for="fVenue">Lokasi <small class="bm-opt">pilihan</small></label><input id="fVenue" name="venue" class="input" maxlength="120"><p class="err" data-err="venue" hidden></p></div>
+        <div class="field"><label for="fNotes">Catatan dalaman <small class="bm-opt">pilihan</small></label><textarea id="fNotes" name="notes" class="input" rows="2" maxlength="500"></textarea><p class="err" data-err="notes" hidden></p></div>
+      </div>
+      <footer class="bm-sheet-foot">
+        <button type="button" class="btn btn-outline" data-close>Batal</button>
+        <button type="submit" class="btn btn-primary" id="formSubmit"><span class="btn-label">Simpan draf</span></button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Pengesahan tindakan sensitif -->
+  <dialog class="bm-sheet bm-confirm" id="confirmDlg" aria-labelledby="cTitle">
+    <form id="confirmForm" novalidate>
+      <div class="bm-sheet-body">
+        <p class="m-tag" id="cTag">Tindakan sensitif</p>
+        <h2 id="cTitle"></h2>
+        <div id="cBody" class="bm-cbody"></div>
+        <div class="field">
+          <label for="cInput">Taip <b class="mono" id="cId"></b> untuk mengesahkan</label>
+          <input id="cInput" class="input mono" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        </div>
+      </div>
+      <footer class="bm-sheet-foot">
+        <button type="button" class="btn btn-outline" data-close>Batal</button>
+        <button type="submit" class="btn btn-primary" id="cOk" disabled>Sahkan</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Log audit -->
+  <dialog class="bm-sheet" id="auditDlg" aria-labelledby="aTitle">
+    <div>
+      <header class="bm-sheet-head">
+        <div><p class="kicker">Log audit</p><h2 id="aTitle"></h2></div>
+        <button type="button" class="icon-btn" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </header>
+      <div class="bm-sheet-body"><ol class="bm-audit" id="auditList"></ol></div>
+    </div>
+  </dialog>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+</body>
+</html>
