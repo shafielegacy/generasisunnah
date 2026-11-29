@@ -291,6 +291,20 @@ function gsRateLimit_(id){
   cache.put(key,String(count),900);
   if(count>8) throw new Error('Terlalu banyak percubaan. Sila dapatkan bantuan urusetia.');
 }
+// Public self-check-in limiter: counts FAILED phone matches only (per receipt).
+// Blocked attempts do not extend the window, so the block ends 15 min after the 8th failure.
+const GS_RATE_MAX_FAILS_=8, GS_RATE_TTL_=900;
+const GS_RATE_MSG_='Terlalu banyak percubaan. Sila cuba lagi selepas 15 minit atau dapatkan bantuan urusetia.';
+function gsRateKey_(id){return 'GS_PUBLIC_RATE_'+gsHash_(id).slice(0,32);}
+function gsRateBlocked_(id){return Number(CacheService.getScriptCache().get(gsRateKey_(id))||0)>=GS_RATE_MAX_FAILS_;}
+function gsRateFail_(id){
+  const cache=CacheService.getScriptCache(),key=gsRateKey_(id);
+  cache.put(key,String(Number(cache.get(key)||0)+1),GS_RATE_TTL_);
+}
+/** READ-ONLY: is this receipt already recorded for the given session? Never writes. */
+function gsAlreadyRecorded_(session,receipt){
+  return gsRecords_(gsAttendance_(SpreadsheetApp.openById(GS_CFG_.spreadsheetId)),session).has(receipt);
+}
 /** Public self-check-in; no names, contact details or roster are returned. */
 function gsSelfCheckin(data){
   if(!data || typeof data!=='object') throw new Error('Maklumat tidak lengkap.');
@@ -301,9 +315,15 @@ function gsSelfCheckin(data){
   const receipt=String(data.receipt||'').trim().toUpperCase();
   const last4=String(data.last4||'').trim();
   if(!/^GS26_R\d{4,}$/.test(receipt)||!/^\d{4}$/.test(last4))throw new Error('Nombor resit atau telefon tidak sah.');
-  gsRateLimit_(receipt);
   const person=gsRoster_().find(x=>x.receipt===receipt&&x.batch===s.batch);
-  if(!person || !person.phoneDigits.endsWith(last4))throw new Error('Maklumat tidak dapat disahkan. Semak nombor resit dan 4 digit terakhir telefon penjaga.');
+  const verified=!!person && person.phoneDigits.endsWith(last4);
+  if(gsRateBlocked_(receipt)){
+    // Still blocked for NEW writes. Only exception: correct details AND already recorded
+    // (e.g. staff checked the child in) -> tell the parent the truth. Never writes.
+    if(verified && gsAlreadyRecorded_(s.key,receipt)) return {ok:true,already:true,message:'Kehadiran peserta sudah direkod untuk sesi ini.'};
+    throw new Error(GS_RATE_MSG_);
+  }
+  if(!verified){gsRateFail_(receipt);throw new Error('Maklumat tidak dapat disahkan. Semak nombor resit dan 4 digit terakhir telefon penjaga.');}
   return gsWriteCheckin_(s.key,receipt,'QR PESERTA','PESERTA');
 }
 /**

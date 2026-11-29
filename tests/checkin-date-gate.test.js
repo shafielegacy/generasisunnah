@@ -9,7 +9,7 @@ new vm.Script(gs);new vm.Script(ui);
 const ctx={Date,console,qaDay:'2026-11-27',qaOpened:true,qaReceived:''};
 vm.createContext(ctx);
 vm.runInContext(gs,ctx);
-vm.runInContext("gsDay_=()=>globalThis.qaDay;gsOpen_=()=>globalThis.qaOpened;gsRateLimit_=()=>{};gsRoster_=()=>[{receipt:'GS26_R0144',batch:1,phoneDigits:'0000006789'},{receipt:'GS26_R0900',batch:2,phoneDigits:'0000006789'}];gsWriteCheckin_=(s,r)=>{globalThis.qaReceived=s+':'+r;return {ok:true};};",ctx);
+vm.runInContext("gsDay_=()=>globalThis.qaDay;gsOpen_=()=>globalThis.qaOpened;gsRateLimit_=()=>{};gsRateBlocked_=()=>false;gsRateFail_=()=>{};gsRoster_=()=>[{receipt:'GS26_R0144',batch:1,phoneDigits:'0000006789'},{receipt:'GS26_R0900',batch:2,phoneDigits:'0000006789'}];gsWriteCheckin_=(s,r)=>{globalThis.qaReceived=s+':'+r;return {ok:true};};",ctx);
 let n=0;function test(label,fn){fn();console.log('PASS',label);n++;}
 const set=(d,o=true)=>{ctx.qaDay=d;ctx.qaOpened=o;};
 const check=(receipt='GS26_R0144',last4='6789')=>ctx.gsSelfCheckin({receipt,last4});
@@ -44,7 +44,7 @@ function freshGas(setup){const c={Date,console,log:[]};vm.createContext(c);vm.ru
 const post=(c,action,args)=>JSON.parse(c.doPost({postData:{contents:JSON.stringify({action,args})}}).t);
 const sheetMock="var rows=[];Utilities={getUuid:()=>'uuid'};var appendFails=false;LockService={getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})};"+
  "SpreadsheetApp={flush(){},openById:()=>({})};gsAttendance_=()=>({getLastRow:()=>rows.length+1,getRange:()=>({getDisplayValues:()=>rows.map(r=>['id',r[0],r[1]])}),appendRow(r){if(appendFails){rows.push([r[1],r[2]]);throw new Error('Service error');}rows.push([r[1],r[2]]);}});"+
- "gsRoster_=()=>[{receipt:'GS26_R0144',batch:1,phoneDigits:'0123456789',name:'QA'}];gsRateLimit_=()=>{};gsOpen_=()=>true;gsStaff_=()=>{};";
+ "gsRoster_=()=>[{receipt:'GS26_R0144',batch:1,phoneDigits:'0123456789',name:'QA'}];gsRateLimit_=()=>{};gsRateBlocked_=()=>false;gsRateFail_=()=>{};gsOpen_=()=>true;gsStaff_=()=>{};";
 test('STAFF manual check-in on 27 Nov rejected (valid staff, session flagged open)',()=>{
   const c=freshGas(sheetMock+"gsDay_=()=>'2026-11-27';");
   const r=post(c,'gsStaffCheckin',['t','b1d1','GS26_R0144','Meja 1']);assert.equal(r.ok,false);assert.match(r.error,/luar tarikh/);
