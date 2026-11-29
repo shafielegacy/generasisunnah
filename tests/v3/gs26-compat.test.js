@@ -84,7 +84,7 @@ test('Batch_ID 2026 baharu tidak bertembung dengan GS2026-B01/B02 legasi', () =>
   assert.equal(b.batchId, 'GS2026-B03');
 });
 test('V3 tidak menyentuh penomboran kekal GS26 (tiada gsn*, GSN_LAST_ISSUED, GS26_R baharu)', () => {
-  const all = fs.readdirSync(path.join(ROOT, 'v3/gas')).map(f => read('v3/gas/' + f)).join('\n');
+  const all = fs.readdirSync(path.join(ROOT, 'v3/gas')).filter(f => /\.(js|json)$/.test(f)).map(f => read('v3/gas/' + f)).concat([read('v3/gas/dist/GsV3Bundle.gs')]).join('\n');
   assert(!/\bgsn[A-Z]\w*\(/.test(all)); assert(!/GSN_LAST_ISSUED|FREEZE_STATE|gsnOnFormSubmit/.test(all));
   assert(!/['"]GS26_R\d/.test(all), 'tiada nombor resit GS26 dijana');
   assert(!/KEHADIRAN_GS['"]\s*\)/.test(all.replace(/GSV3_FORBIDDEN_SHEETS[^;]+;/, '')), 'tiada akses tab KEHADIRAN_GS');
