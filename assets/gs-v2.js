@@ -7,6 +7,7 @@
  */
 (() => {
 'use strict';
+document.documentElement.dataset.gsBuild = '20261129-attendance-r1';
 
 /* ---------- 0. Konfigurasi ---------- */
 // URL awam Apps Script yang SAMA seperti production sebelum V2. Bukan rahsia.
@@ -595,12 +596,28 @@ function renderKpis() {
   }
   const ks = kp.querySelectorAll('strong'); countUp(ks[0], total); countUp(ks[1], present); countUp(ks[2], Math.max(0, total - present)); ks[3].textContent = p + '%';
   kp.querySelector('.progress span').style.width = Math.min(100, p) + '%';
+  renderAudit(snap);
   const people = snap.people || [];
   $$('#filterChips .chip').forEach(c => {
     const f = c.dataset.filter, n = f === 'all' ? people.length : people.filter(x => f === 'present' ? x.present : !x.present).length;
     c.replaceChildren(f === 'all' ? 'Semua' : f === 'present' ? 'Hadir' : 'Belum hadir', el('span', { class: 'n', text: String(n) }));
     c.setAttribute('aria-checked', String(f === S.filter));
   });
+}
+// Amaran reconciliation: rekod kehadiran yang tidak sepadan dengan pendaftaran semasa.
+// Kad dan senarai kini guna set yang sama dari pelayan; amaran ini menerangkan baki rekod.
+function renderAudit(snap) {
+  const kp = $('#staffKpis'); let box = $('#staffAudit');
+  const a = snap && snap.audit; const orphans = a && Array.isArray(a.orphans) ? a.orphans : [];
+  if (!orphans.length && !(a && (a.duplicates || a.remapped || a.dropped || a.attested))) { if (box) box.remove(); return; }
+  if (!box) { box = el('div', { id: 'staffAudit', class: 'readonly-bar', role: 'status' }); kp.after(box); }
+  const parts = [];
+  if (orphans.length) parts.push(`${orphans.length} rekod kehadiran tidak sepadan dengan pendaftaran semasa (${orphans.join(', ')}) dan tidak dikira.`);
+  if (a.duplicates) parts.push(`${a.duplicates} rekod berganda untuk resit yang sama dikira sekali sahaja.`);
+  if (a.remapped) parts.push(`${a.remapped} rekod dipadankan semula melalui audit.`);
+  if (a.dropped) parts.push(`${a.dropped} rekod ujian/batal dikecualikan.`);
+  if (a.attested) parts.push(`${a.attested} kehadiran disahkan OWNER.`);
+  box.replaceChildren(el('span', { text: 'Semakan data: ' + parts.join(' ') }));
 }
 function renderRoster() {
   const s = SESSIONS.find(x => x.key === S.staffSession), ul = $('#rosterList'); ul.replaceChildren(); if (!s) return;

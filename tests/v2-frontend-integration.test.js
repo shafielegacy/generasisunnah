@@ -167,6 +167,24 @@ const status28 = SESS('2026-11-28', { b1d1: true });
       assert.match(await t.page.textContent('#controlCard'), /baca sahaja/);
       assert.equal(t.count('gsStaffCheckin'), 0); assert.equal(t.count('gsStaffSetOpen'), 0); await t.ctx.close();
     });
+    await test('reconcile: card == filter Hadir, orphan/duplicate warning shown, no write calls', async () => {
+      const people = PEOPLE();
+      const t = await open(b => {
+        if (b.action === 'gsPublicStatus') return SESS('2026-11-29', { b1d2: true });
+        if (b.action === 'gsStaffLogin') return { ok: true, data: { token: TOKEN } };
+        if (b.action === 'gsStaffSnapshot') { const r = snapshot(b.args[1], false, people); r.data.audit = { rawRecords: 3, uniqueReceipts: 2, duplicates: 1, orphans: ['GS26_R0151'], dropped: 0, remapped: 0, attested: 0 }; return r; }
+        return { ok: false, error: 'unexpected' };
+      });
+      await t.settle(1200); await t.page.goto(base + '/index.html#/urusetia'); await t.page.fill('#staffKey', 'kunci-ujian-xyz'); await t.page.click('#loginBtn'); await t.settle(1500);
+      await t.page.click('#sessionSeg [data-session="b1d1"]'); await t.settle(1500);
+      const card = (await t.page.textContent('#staffKpis .kpi:nth-child(2) strong')).trim();
+      const chip = (await t.page.textContent('#filterChips [data-filter="present"] .n')).trim();
+      assert.equal(card, '1'); assert.equal(chip, '1');
+      const warn = await t.page.textContent('#staffAudit');
+      assert.match(warn, /1 rekod kehadiran tidak sepadan/); assert.match(warn, /GS26_R0151/); assert.match(warn, /berganda/);
+      if (process.env.GS_SHOT) await t.page.screenshot({ path: process.env.GS_SHOT, fullPage: false });
+      assert.equal(t.count('gsStaffCheckin'), 0); assert.equal(t.count('gsStaffSetOpen'), 0); assert.deepEqual(t.errors, []); await t.ctx.close();
+    });
     await test('manual attendance: premium confirm modal (Batal focused), ONE gsStaffCheckin with exact 4 args; cancel sends nothing', async () => {
       const people = PEOPLE();
       const t = await open(b => {
