@@ -78,6 +78,12 @@
 .bm-group{margin:6px 0 10px;font-weight:800;font-size:13px;color:var(--accent);letter-spacing:.02em}
 .bm-group small{color:var(--muted);font-weight:600}
 .bm-opt{font-weight:600;color:var(--muted)}
+/* Langkah bernombor (peraturan owner 29 Nov: setiap borang tunjuk langkah) */
+.bm-step{display:flex;align-items:center;gap:10px;margin:18px 0 10px;font-weight:800;font-size:14px;color:var(--text);line-height:1.3}
+.bm-sheet-body>.bm-step:first-of-type,.bm-acc-form>.bm-step:first-child{margin-top:0}
+.bm-step-n{flex:0 0 auto;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:13px;font-weight:800;box-shadow:0 4px 10px -4px color-mix(in srgb,var(--accent) 70%,transparent)}
+.bm-step-t small{color:var(--muted);font-weight:600;font-size:12px}
+.bm-acc-form .bm-step{margin:4px 0 -4px}
 .bm-idline{margin:0 0 14px;font-family:ui-monospace,Menlo,monospace;font-size:13px;font-weight:700;color:var(--muted)}
 .bm-form-err{margin:0 0 16px;padding:12px 14px;border-radius:var(--r-sm);background:var(--bad-bg);color:var(--bad);border:1px solid var(--bad-line);font-weight:700;font-size:13.5px}
 .bm-sheet .input-affix .affix+.input{padding-left:48px;letter-spacing:normal;text-transform:none}
