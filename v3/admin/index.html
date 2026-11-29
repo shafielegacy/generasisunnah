@@ -24,7 +24,7 @@
   <a class="skip" href="#main">Langkau ke kandungan</a>
   <div class="bm-ribbon" id="envRibbon" role="note">
     <span class="bm-ribbon-dot" aria-hidden="true"></span>
-    <span id="envText">Persekitaran staging V3 · tiada kaitan dengan check-in GS26 live</span>
+    <span id="envText">Pengurus Batch V3 · sistem berasingan daripada check-in GS26</span>
   </div>
 
   <header class="topbar">
@@ -33,7 +33,7 @@
         <span class="brand-mark"><img src="../../sl-logo.png" alt="" width="40" height="36"></span>
         <span class="brand-text"><strong>Generasi Sunnah</strong><small>Pengurus Batch · V3</small></span>
       </a>
-      <span class="bm-env" id="envChip">STAGING</span>
+      <span class="bm-env" id="envChip" hidden></span>
       <div class="bm-user" id="userBox" hidden>
         <span class="bm-avatar" id="userAvatar" aria-hidden="true"></span>
         <span class="bm-user-text"><strong id="userEmail"></strong><small id="userRole"></small></span>
@@ -78,6 +78,7 @@
           </div>
           <div class="head-actions">
             <button type="button" class="btn btn-ghost-light" id="refreshBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg><span class="btn-label">Muat semula</span></button>
+            <button type="button" class="btn btn-ghost-light" id="accessBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 11h6M20 8v6"/></svg><span class="btn-label">Urus akses</span></button>
             <button type="button" class="btn btn-gold" id="newBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Batch baharu</button>
           </div>
         </div>
@@ -177,11 +178,11 @@
     </div>
   </dialog>
 
-  <!-- Probe serentak QA (staging, ADMIN, GSV3_QA_MODE=1 sahaja) -->
+  <!-- Probe serentak QA (ADMIN, GSV3_QA_MODE=1 sahaja) -->
   <dialog class="bm-sheet" id="qaDlg" aria-labelledby="qaTitle">
     <div>
       <header class="bm-sheet-head">
-        <div><p class="kicker">QA staging · bukan pendaftaran sebenar</p><h2 id="qaTitle">Probe serentak</h2></div>
+        <div><p class="kicker">QA · bukan pendaftaran sebenar</p><h2 id="qaTitle">Probe serentak</h2></div>
         <button type="button" class="icon-btn" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </header>
       <div class="bm-sheet-body">
@@ -189,6 +190,34 @@
         <div class="bm-row"><div class="field"><label for="qaN">Bilangan permintaan serentak</label><input id="qaN" class="input mono" inputmode="numeric" maxlength="2" value="8"></div></div>
         <button type="button" class="btn btn-primary" id="qaRun">Jalankan probe</button>
         <div class="bm-qa-out" id="qaOut" aria-live="polite"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Urus akses (ADMIN sahaja; dikuatkuasa di pelayan) -->
+  <dialog class="bm-sheet" id="accessDlg" aria-labelledby="accTitle">
+    <div>
+      <header class="bm-sheet-head">
+        <div><p class="kicker">Admin sahaja</p><h2 id="accTitle">Urus akses</h2></div>
+        <button type="button" class="icon-btn" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </header>
+      <div class="bm-sheet-body">
+        <form class="bm-acc-form" id="accessForm" novalidate>
+          <div class="field">
+            <label for="accEmail">E-mel Google</label>
+            <input id="accEmail" name="email" class="input" type="email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="nama@gmail.com" required>
+            <p class="err" data-err="email" hidden></p>
+          </div>
+          <fieldset class="field bm-acc-roles">
+            <legend>Peranan</legend>
+            <label class="bm-acc-role"><input type="radio" name="role" value="URUSETIA" checked><span><b>Urusetia</b><small>Lihat batch sahaja</small></span></label>
+            <label class="bm-acc-role"><input type="radio" name="role" value="ADMIN"><span><b>Admin</b><small>Cipta, sunting, buka/tutup batch dan urus akses</small></span></label>
+          </fieldset>
+          <button type="submit" class="btn btn-primary" id="accAdd">Beri akses</button>
+          <p class="help">Akaun itu log masuk dengan butang Google di halaman Pentadbir. Tarik balik berkuat kuasa serta-merta.</p>
+        </form>
+        <h3 class="bm-acc-h">Senarai akses</h3>
+        <ul class="bm-acc-list" id="accessList" aria-live="polite"></ul>
       </div>
     </div>
   </dialog>

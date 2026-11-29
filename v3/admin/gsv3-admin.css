@@ -118,6 +118,23 @@
 .bm-qa-out{margin-top:14px}
 .bm-qa-json{max-height:260px;overflow:auto;font-size:11.5px;padding:10px;border-radius:10px;background:var(--surface-2);white-space:pre-wrap;overflow-wrap:anywhere}
 
+/* Urus akses */
+.bm-ribbon[hidden],.bm-env[hidden]{display:none!important}
+.bm-acc-form{display:grid;gap:12px;padding:14px;border-radius:var(--r-md,16px);background:var(--surface-2);border:1px solid var(--border)}
+.bm-acc-roles{border:0;margin:0;padding:0;display:grid;gap:8px}
+.bm-acc-roles legend{font-weight:700;font-size:13px;margin-bottom:6px}
+.bm-acc-role{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--surface);cursor:pointer}
+.bm-acc-role:has(input:checked){border-color:var(--lav-400,#8b7cf6);box-shadow:0 0 0 3px color-mix(in srgb,var(--lav-400,#8b7cf6) 18%,transparent)}
+.bm-acc-role input{margin-top:3px;accent-color:var(--lav-500,#7c6cf0)}
+.bm-acc-role span{display:grid;gap:2px}.bm-acc-role small{color:var(--text-2);font-size:12px}
+.bm-acc-h{font-size:14px;margin:18px 0 8px}
+.bm-acc-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.bm-acc-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--surface);flex-wrap:wrap}
+.bm-acc-row.revoked{opacity:.65}
+.bm-acc-who{display:grid;gap:2px;flex:1 1 220px;min-width:0}
+.bm-acc-who b{overflow-wrap:anywhere;font-size:14px}.bm-acc-who small{color:var(--text-2);font-size:12px}
+.bm-acc-empty{color:var(--text-2);font-size:13px;padding:8px 2px}
+
 @media (max-width:640px){
   .bm-row{grid-template-columns:1fr}
   .bm-grid{grid-template-columns:1fr}
