@@ -195,3 +195,58 @@ Lihat [rekod LIVE UI V2](GS_UI_V2_LIVE_RELEASE_2026-11-27.md) untuk bukti ujian 
 - **Belum disahkan:** UAT hari kedua, Batch 2, simultaneous write/concurrency serta semua kes network failure.
 
 **Keputusan akhir:** fungsi asas QR dan Urusetia LIVE telah melepasi UAT sesi `b1d1` dengan batasan di atas. Rekod sejarah pra-UAT dalam seksyen sebelumnya kekal sebagai snapshot pada waktunya.
+
+
+## 12. Checkpoint production — penomboran kekal LIVE PASS (29 November 2026, 13:43 MYT)
+
+**Status penomboran: LIVE PASS.** Checkpoint ini menggantikan arahan lama tentang formula resit serta keadaan penomboran; sejarah di atas dikekalkan. OWNER membenarkan migrasi production dan ujian terasing tanpa salinan spreadsheet.
+
+### Kod dan sasaran sebenar
+
+- Source/test commit: [0ba75ea6c485edc52d0e8b8d33dc4624c61e8bc8](https://github.com/shafielegacy/generasisunnah/commit/0ba75ea6c485edc52d0e8b8d33dc4624c61e8bc8), `gas/GsNumbering.gs` dan `tests/numbering.test.js`; **18/18 ujian offline PASS**.
+- Apps Script **GenerasiSunnah**, project ID `1e80ZQFqH-cL9LFj_zh4DHJ93ke_q_befn0WPmG0_EA9HITY0Cn659rZM`, akaun pemilik yang diarahkan OWNER. Projek sebenar standalone; kod menggunakan spreadsheet production melalui `GS_CFG_.spreadsheetId`. Jangan cipta projek bound gantian.
+- Hanya fail `GsNumbering.gs` diganti dalam editor. Salinan source tersimpan dibaca balik dan dipadankan dengan commit. `Code.gs`, `Checkin.html` dan deployment web-app **Version 10** kekal.
+- [Production Daftar GS](https://docs.google.com/spreadsheets/d/1YOlKCIfBd6FNJji6p4SjQtuBQOqr3zVFbtC2Nj1mwvc/edit#gid=771151197): S1 = `No_Resit`, T1 = `No_Sijil`; **149 pasangan nilai statik unik, 0 formula S/T**. Semua 149 nombor/padanan peserta dan semua nilai lain dalam A:AG sama dengan baseline sebelum migrasi. Baris 75 kekal kosong dan tidak dipadam.
+
+### Bukti execution Google sebenar (MYT, 29 November)
+
+| Langkah | Bukti |
+| --- | --- |
+| `gsnSelfTest` sebelum migrasi | 13:31:54 PASS; 149 pasangan; floor next R0152 |
+| `gsnFreezeDryRun` | 13:32:12 PASS; fingerprint `3ea0edff043f56826b70803f65eefed567cedc9fa1c2fd24595231c02a1efce2` |
+| `gsnFreezeApply` | Execution bermula 13:32:38, PASS 13:32:44; snapshotVerified true; lastIssued 151 |
+| `gsnInstallTriggers` | 13:33:04 PASS; satu trigger production |
+| `gsnResumeFreeze` | 13:35:52: RECOVERY VERIFIED DONE, tiada penulisan |
+| Trigger QA sebenar pertama | `gsnOnFormSubmit`, type Trigger, 13:37:18; R0152/S0152 |
+| Trigger QA sebenar kedua | `gsnOnFormSubmit`, type Trigger, 13:40:10; R0153/S0153 |
+| `gsnQaVerifyAndClose` | 13:42:14 liveQa PASS; 2 actualFormTriggerEvents; sortFilter PASS; idempotence PASS |
+| `gsnSelfTest` akhir | 13:42:28 PASS; formula false; state DONE; numbered 149; counter 153; next R0154 |
+
+[Apps Script executions](https://script.google.com/home/projects/1e80ZQFqH-cL9LFj_zh4DHJ93ke_q_befn0WPmG0_EA9HITY0Cn659rZM/executions) dan [triggers](https://script.google.com/home/projects/1e80ZQFqH-cL9LFj_zh4DHJ93ke_q_befn0WPmG0_EA9HITY0Cn659rZM/triggers) ialah bukti live. UI akhir menunjukkan **Showing 1 trigger**, `Me / Head / From spreadsheet - On form submit / gsnOnFormSubmit / 0% error`, last run 13:40:10. Trigger UID `5511998764895698944` disahkan oleh dua event sebenar dan self-test.
+
+### Counter, recovery dan QA
+
+- `GSN_LAST_ISSUED = 153` dalam Script Properties. **Nombor rasmi seterusnya sekurang-kurangnya GS26_R0154 / GS26_S0154**. R0151 dianggap telah digunakan; R0152/R0153 telah digunakan dalam QA dan tidak boleh dikitar semula.
+- ScriptLock melindungi allocation; high-water counter/reservation disimpan sebelum menulis S/T, bersama issued ledger dan pending reservation untuk retry tanpa nombor pendua.
+- Snapshot pemulihan tahan kegagalan disimpan dalam Script Properties: chunks bergenerasi + `GSN_SNAPSHOT_MANIFEST` dengan checksum SHA-256, semua pasangan asal dan hash identiti A:R. Read-back diverifikasi sebelum freeze; state akhir `FREEZE_STATE = DONE`.
+- Jangan pulihkan ARRAYFORMULA. `gsnResumeFreeze` dalam state DONE hanya menyemak padanan sejarah; `gsnRollback` menolak pemulihan formula yang boleh merosakkan ID kekal.
+- Dua submission datang daripada **Form QA peribadi pemilik sahaja**, bukan borang peserta. Respons ke tab `GS26_NUMBERING_QA` (sheet ID 731896177) dalam spreadsheet sama, bukan `Daftar GS`.
+- QA menggunakan tepat dua nama teknikal/QA_KEY, tiada e-mel dikumpulkan atau resit respons dihantar. Form kini **Not accepting responses**; konteks QA dinyahaktifkan dan tab QA disembunyikan selepas PASS. Dua rekod kekal sebagai bukti.
+- Percubaan awal pengesahan filter berhenti kerana Google Forms mencipta Table A:C yang bersilang dengan julat QA A:T. Table **tab QA sahaja** ditukar menggunakan *Revert to unformatted data*, mengekalkan respons; verifikasi diulang dan PASS. Tiada perubahan struktur pada tab peserta.
+- Ujian sort/filter dibuat pada dua baris QA sebenar melalui allocator/trigger sama; roster rasmi tidak disusun semula semasa QA. Idempotence disahkan tanpa counter bertambah. Ini bukan dakwaan ujian dua submit serentak.
+
+### AutoCrat dan data rasmi selepas ujian
+
+- **Slip Daftar GS26 form trigger OFF.** Global AutoCrat Form triggers **Disabled**; job-level Form/Time flags untuk keempat-empat job semuanya **FALSE**. Global Time toggle kekal Enabled, tetapi setiap job Time OFF. Keadaan ini disengajakan supaya tiada perlumbaan merge dengan penomboran.
+- Tiada job Run ditekan, tiada PDF atau e-mel dijana oleh QA penomboran. AutoCrat job mappings dikekalkan secara semantik; save wizard menyusun semula JSON konfigurasi sahaja. Semua status/output AutoCrat dalam `Daftar GS` kekal sama.
+- Pembacaan akhir mengesahkan 149 rekod peserta rasmi, kuota 70/79 dan jumlah 149 tidak berubah; 128 rekod asal `KEHADIRAN_GS` serta lima rekod audit `KEHADIRAN_PEMBETULAN` tidak berubah.
+- Dashboard production selepas muat semula: Batch 1 Hari 1 **70 berdaftar / 70 hadir / 0 belum hadir / 100%**, filter **70 / 0 / 70**. Frontend/deployment attendance terdahulu dipelihara.
+- Polisi OWNER terkini mengatasi cadangan sejarah di atas: **AutoCrat kekal engine eCERT; Batch 1 sedia siap dikekalkan; eCERT bukan bersyarat hadir penuh; Batch 2 tidak dihantar secara pukal sebelum program selesai.** Tiada operasi eCERT dalam pembaikan penomboran ini.
+
+### Handoff tepat / perkara yang belum dibuat
+
+**Tiada baki acceptance penomboran.** Jangan ulang freeze, pasang trigger pendua, reset counter, buang snapshot/reservation atau hantar QA lagi hanya untuk menyambung checkpoint ini.
+
+Automasi Slip sengaja **belum diaktifkan semula**. Isu AutoCrat baris 75/mapping dan QA eCERT berasingan bukan diselesaikan oleh checkpoint penomboran ini. Jika OWNER menyambung skop tersebut: baca checkpoint ini dan source commit, semak ringkas state DONE/counter semasa/satu trigger, kemudian siasat mapping/status AutoCrat dengan automasi Form kekal OFF. Jangan padam baris 75 atau Run merge sebelum bukti padanan dan pengasingan penerima selamat disahkan. Jangan ubah kehadiran, bayaran, nombor lama atau sijil Batch 1.
+
+Tiada tindakan akses OWNER diperlukan pada checkpoint ini.
