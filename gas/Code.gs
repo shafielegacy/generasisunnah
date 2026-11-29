@@ -2,8 +2,10 @@
  * Generasi Sunnah 2026 — Mini Check-in (standalone Apps Script backend)
  * Source spreadsheet is READ-ONLY. Only KEHADIRAN_GS receives appended rows.
  * For use in the dedicated GenerasiSunnah Apps Script project only.
- * Deploy: execute as owner, access anyone; staff functions require separate key/session.
- * Never publish GS_STAFF_KEY or venue codes to GitHub.
+ * Deploy: execute as owner, access anyone; staff functions require a Google sign-in session.
+ * Staff access (30 Nov 2026, owner decision): the shared GS_STAFF_KEY login is DISABLED. Urusetia
+ * sign in with Google through the V3 auth service; every staff call re-checks that session with V3
+ * (V3_ROLE_GRANTS: ADMIN or URUSETIA). V3 never reads or writes this spreadsheet.
  */
 const GS_CFG_ = Object.freeze({
   spreadsheetId: '1YOlKCIfBd6FNJji6p4SjQtuBQOqr3zVFbtC2Nj1mwvc',
@@ -20,6 +22,11 @@ const GS_CFG_ = Object.freeze({
     {key:'b2d2',batch:2,day:2,date:'2026-12-06',label:'Batch 2 · Hari 2 · 6 Disember'}
   ]
 });
+
+// V3 auth service (public web app URL, not a secret). Only the read-only 'v3.session' action is called.
+const GS_V3_AUTH_URL_='https://script.google.com/macros/s/AKfycbxrgXXgaVRBNVpDUW_48cHySD923iaXudSTL6TIHXA1r8pgHmUL-dKfiUxiw7_9J0wE_A/exec';
+const GS_STAFF_ROLES_=['ADMIN','URUSETIA'];
+const GS_STAFF_CHECK_TTL_=60; // seconds a verified V3 session is trusted before re-checking (revocation <= 60 s)
 
 const GS_CORRECTION_SHEET_='KEHADIRAN_PEMBETULAN';
 const GS_CORRECTION_HEADERS_=['Pembetulan_ID','Tindakan','Sesi','Checkin_ID_Asal','No_Resit_Betul','Sebab_Bukti','Disahkan_Oleh','Waktu'];
@@ -408,32 +415,50 @@ function gsSelfCheckinStatus(data){
   const tab=gsAttendance_(SpreadsheetApp.openById(GS_CFG_.spreadsheetId));
   return {recorded:gsRecords_(tab,s.key).has(receipt),session:s.key};
 }
-function gsCheckKey_(key){
-  const saved=String(gsProperties_().getProperty('GS_STAFF_KEY')||'');
-  if(saved.length<8)throw new Error('Kunci urusetia belum dikonfigurasi (minimum 8 aksara).');
-  const cache=CacheService.getScriptCache();
-  const attempts=Number(cache.get('GS_STAFF_FAILED')||0);
-  if(attempts>=15)throw new Error('Login dikunci sementara. Cuba selepas 15 minit.');
-  if(!gsSafeEqual_(key,saved)){
-    cache.put('GS_STAFF_FAILED',String(attempts+1),900);
-    throw new Error('Kunci urusetia tidak sah.');
-  }
-  cache.remove('GS_STAFF_FAILED');
+/** Shared-key login is permanently disabled (owner decision 30 Nov 2026). Kept as an explicit refusal. */
+function gsStaffLogin(_key){
+  throw new Error('Log masuk dengan kunci urusetia telah dimatikan. Sila log masuk dengan Google.');
 }
-function gsStaffLogin(key){
-  gsCheckKey_(String(key||''));
-  const session=Utilities.getUuid()+Utilities.getUuid();
-  CacheService.getScriptCache().put('GS_STAFF_SESSION_'+gsHash_(session), '1', GS_CFG_.staffTtlSeconds);
-  return {token:session,expiresInSeconds:GS_CFG_.staffTtlSeconds};
-}
+/**
+ * Verify a V3 Google sign-in session. Returns {email, role}. Throws 'Sesi tamat…' when V3 says the
+ * session is gone or the grant was revoked (frontend returns to the Google sign-in), or a retryable
+ * error when V3 cannot be reached. Positive results are cached for GS_STAFF_CHECK_TTL_ seconds.
+ */
 function gsStaff_(token){
-  if(typeof token!=='string' || !/^[0-9a-fA-F-]{72}$/.test(token)) throw new Error('Sila login sebagai urusetia.');
-  const key='GS_STAFF_SESSION_'+gsHash_(token);
+  if(typeof token!=='string' || !/^[a-f0-9]{64}$/.test(token)) throw new Error('Sila login sebagai urusetia.');
   const cache=CacheService.getScriptCache();
-  if(cache.get(key)!=='1') throw new Error('Sesi tamat. Sila login semula.');
-  cache.put(key,'1',GS_CFG_.staffTtlSeconds);
+  const key='GS_STAFF_V3_'+gsHash_(token);
+  const hit=cache.get(key);
+  if(hit){
+    try{const who=JSON.parse(hit);if(who && GS_STAFF_ROLES_.includes(who.role))return who;}catch(_){}
+  }
+  let reply;
+  try{
+    const res=UrlFetchApp.fetch(GS_V3_AUTH_URL_,{method:'post',contentType:'text/plain;charset=utf-8',
+      payload:JSON.stringify({action:'v3.session',args:[token]}),muteHttpExceptions:true,followRedirects:true});
+    if(res.getResponseCode()!==200)throw new Error('HTTP '+res.getResponseCode());
+    reply=JSON.parse(res.getContentText());
+  }catch(_){
+    throw new Error('Pengesahan akses Google tidak dapat dibuat. Cuba lagi sebentar.');
+  }
+  if(!reply || reply.ok!==true){
+    cache.remove(key);
+    if(reply && (reply.code==='AUTH' || reply.code==='FORBIDDEN')) throw new Error('Sesi tamat. Sila login semula.');
+    throw new Error('Pengesahan akses Google tidak dapat dibuat. Cuba lagi sebentar.');
+  }
+  const d=reply.data||{};
+  const email=String(d.email||'').trim().toLowerCase().slice(0,254);
+  const role=String(d.role||'');
+  if(!email || !GS_STAFF_ROLES_.includes(role)) throw new Error('Sesi tamat. Sila login semula.');
+  const who={email:email,role:role};
+  cache.put(key,JSON.stringify(who),GS_STAFF_CHECK_TTL_);
+  return who;
 }
-function gsStaffLogout(token){gsStaff_(token);CacheService.getScriptCache().remove('GS_STAFF_SESSION_'+gsHash_(token));return true;}
+/** Drops the local verification cache only. The Google session itself is ended through V3 (v3.logout). */
+function gsStaffLogout(token){
+  if(typeof token==='string' && /^[a-f0-9]{64}$/.test(token)) CacheService.getScriptCache().remove('GS_STAFF_V3_'+gsHash_(token));
+  return true;
+}
 function gsStaffSnapshot(token,session,query){
   gsStaff_(token);
   const s=gsSession_(session),q=String(query||'').trim().toLowerCase().slice(0,100);
@@ -473,10 +498,11 @@ function gsStaffSetOpen(token,session,open,ackOutsideDate){
   }finally{lock.releaseLock();}
 }
 function gsStaffCheckin(token,session,receipt,operator){
-  gsStaff_(token);
+  const who=gsStaff_(token)||{};
   const s=gsRequireEvent_(session);
   const id=String(receipt||'').trim().toUpperCase();
   if(!/^[A-Z0-9_-]{5,24}$/.test(id))throw new Error('Nombor resit tidak sah.');
   const name=String(operator||'').trim().replace(/[\r\n\t]/g,' ').slice(0,60);
-  return gsWriteCheckin_(s.key,id,'URUS SETIA','URUS SETIA'+(name?' · '+name:''));
+  const email=String(who.email||'').replace(/[\r\n\t]/g,'').slice(0,254);
+  return gsWriteCheckin_(s.key,id,'URUS SETIA','URUS SETIA'+(email?' · '+email:'')+(name?' · '+name:''));
 }

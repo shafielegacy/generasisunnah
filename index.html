@@ -213,25 +213,16 @@
     <section class="view" data-view="urusetia" aria-labelledby="h-urusetia" hidden>
       <div id="staffLogin" class="checkin-stage">
         <div class="hero-pattern soft" aria-hidden="true"></div>
-        <form class="checkin-card login-card" id="loginForm" novalidate>
+        <div class="checkin-card login-card" id="loginCard">
           <div class="checkin-head">
             <span class="lock-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
             <div><p class="kicker">Akses terhad</p><h1 id="h-urusetia">Log masuk urusetia</h1></div>
           </div>
-          <div class="field">
-            <label for="staffKey">Kunci urusetia</label>
-            <div class="input-affix">
-              <input id="staffKey" class="input input-lg" type="password" minlength="8" autocomplete="off" aria-describedby="staffKeyErr" required>
-              <button type="button" class="affix-btn" id="toggleKey" aria-label="Tunjukkan kunci" aria-pressed="false">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
-              </button>
-            </div>
-            <p class="err" id="staffKeyErr" hidden></p>
-            <p class="help">Kunci diberikan oleh penyelaras program. Ia tidak disimpan dalam pelayar ini.</p>
-          </div>
-          <button class="btn btn-primary btn-xl btn-block" id="loginBtn"><span class="btn-label">Log masuk</span></button>
-          <p class="help center"><a class="link-arrow" href="./v3/admin/">Pentadbir? Log masuk dengan Google <span aria-hidden="true">→</span></a></p>
-        </form>
+          <p class="help">Log masuk dengan akaun Google yang telah diluluskan sebagai <b>Urusetia</b> atau <b>Admin</b>. Log masuk Google sahaja tidak memberi akses.</p>
+          <div class="gis-box" id="staffGis" aria-live="polite"><p class="help center" id="staffGisWait">Menyediakan log masuk Google…</p></div>
+          <p class="err center" id="staffLoginErr" role="alert" hidden></p>
+          <p class="help center"><a class="link-arrow" href="./v3/admin/">Pentadbir? Urus batch dan akses <span aria-hidden="true">→</span></a></p>
+        </div>
       </div>
 
       <div id="staffDash" hidden>
@@ -247,6 +238,7 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
                 <input id="operatorName" maxlength="60" placeholder="Nama petugas / Meja" autocomplete="off" aria-label="Nama petugas">
               </label>
+              <span class="staff-who" id="staffWho" hidden></span>
               <button type="button" class="btn btn-ghost-light" id="logoutBtn">Log keluar</button>
             </div>
           </div>
