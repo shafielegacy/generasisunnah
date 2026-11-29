@@ -1,31 +1,42 @@
 /**
- * Generasi Sunnah V3 — Google Sign-In (FASA 4), diadaptasi daripada corak UPKK Admin G23.2/V24:
- *   1. Pelayar menjana code_verifier rawak dalam tab, menghantar HANYA cabaran SHA-256 (base64url).
- *   2. Pelayan mencipta `state` sekali guna (TTL 5 minit) yang diikat pada cabaran + portal.
- *   3. Google Identity Services initCodeClient (ux_mode popup) memulangkan authorization code.
- *   4. Pelayan: ambil & PADAM state, sahkan SHA-256(verifier) == cabaran, tukar code dengan
- *      client secret (Script Properties) di oauth2.googleapis.com/token, sahkan tuntutan id_token.
- *   5. Peranan ditentukan oleh senarai akaun diluluskan (V3_ROLE_GRANTS / bootstrap), BUKAN oleh
- *      log masuk Google semata-mata. Portal PARENT hanya memberi peranan PARENT.
+ * Generasi Sunnah V3 — Google Sign-In (pengerasan 29 Nov 2026, menggantikan aliran code + "PKCE" r1).
+ *
+ * KENYATAAN JUJUR: Google Identity Services (GIS) TIDAK menyokong PKCE (RFC 7636) untuk aliran popup
+ * `initCodeClient`. Versi r1 menggelar pengesah tab sebagai "PKCE"; itu tidak tepat kerana Google tidak
+ * pernah menerima code_challenge. r2 menggunakan aliran ID token GIS yang disokong rasmi:
+ *
+ *   1. Pelayar menjana `tabSecret` rawak dalam memori tab dan menghantar HANYA SHA-256(base64url)nya.
+ *   2. Pelayan mencipta `nonce` sekali guna (256-bit, TTL 10 minit), menyimpan hash(nonce) -> {cabaran, portal}.
+ *   3. GIS `google.accounts.id.initialize({ client_id, nonce })` + butang Google. Google menandatangani
+ *      ID token (JWT) yang MENGANDUNGI nonce tersebut dan menghantarnya terus ke tab (callback).
+ *   4. Pelayan: ambil & PADAM rekod nonce (sekali guna, walaupun langkah lain gagal), sahkan pengikat tab,
+ *      sahkan tandatangan + tamat tempoh token melalui endpoint rasmi Google `oauth2.googleapis.com/tokeninfo`,
+ *      kemudian semak sendiri iss, aud, azp, exp, iat, email_verified, sub dan nonce == nonce yang disimpan.
+ *   5. Peranan ditentukan oleh senarai akaun diluluskan (V3_ROLE_GRANTS / bootstrap), BUKAN log masuk Google.
  *   6. Token sesi rawak 256-bit + token CSRF; hanya hash disimpan dalam cache pelayan.
  *
- * Tiada token/rahsia UPKK digunakan. Semua konfigurasi OAuth dibaca daripada persekitaran (env.config).
+ * Tiada client secret diperlukan atau disimpan di mana-mana (Script Properties hanya menyimpan client ID awam).
+ * Main semula (replay) ID token ditolak kerana nonce telah dipadam selepas penggunaan pertama.
+ * Portal PARENT DIMATIKAN dalam fasa ini (GSV3_FEATURES.parentPortal = false, tiada suis runtime).
  *
- * env = { config:{clientId, clientSecret, bootstrapAdmins[]}, cache:{get,put,remove}, randomHex(n), sha256Hex(s),
- *         sha256B64Url(s), decodeJwtPayload(jwt), exchangeCode(code)->{id_token}, now()->ms }
+ * env = { config:{clientId, bootstrapAdmins[]}, cache:{get,put,remove}, randomHex(n), sha256Hex(s),
+ *         sha256B64Url(s), verifyIdToken(jwt)->claims (disahkan Google), now()->ms }
  */
 const GSV3_AUTH = Object.freeze({
-  stateTtlSec: 300,
+  nonceTtlSec: 600,
   sessionIdleSec: 1800,
   sessionAbsoluteSec: 4 * 3600,
   issuers: ['accounts.google.com', 'https://accounts.google.com'],
   clockSkewSec: 120,
-  portals: ['STAFF', 'PARENT']
+  portals: ['STAFF', 'PARENT'],
+  beginPerMinute: 30
 });
+/** Ciri yang dikunci dalam kod (bukan Script Properties) supaya tidak boleh dihidupkan secara tidak sengaja. */
+const GSV3_FEATURES = Object.freeze({ parentPortal: false });
 
 function gsv3AuthConfigured_(env) {
   const c = env && env.config;
-  if (!c || !/^\d+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(String(c.clientId || '')) || String(c.clientSecret || '').length < 10)
+  if (!c || !/^\d+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(String(c.clientId || '')))
     throw GsV3Error('NOT_CONFIGURED', 'Google Sign-In V3 belum dikonfigurasi untuk persekitaran ini.');
   return c;
 }
@@ -35,26 +46,39 @@ function gsv3SafeEqual_(env, a, b) {
   for (let i = 0; i < x.length; i++) d |= x.charCodeAt(i) ^ y.charCodeAt(i);
   return d === 0 && x.length === y.length;
 }
+/** Had kadar kasar per minit (CacheService tidak atomik; cukup untuk menyekat banjir permintaan tanpa nama). */
+function gsv3RateLimit_(env, bucket, limit) {
+  const key = 'GSV3_RL_' + bucket + '_' + Math.floor(env.now() / 60000);
+  const n = Number(env.cache.get(key) || 0);
+  if (n >= limit) throw GsV3Error('RATE_LIMIT', 'Terlalu banyak cubaan log masuk. Tunggu seminit dan cuba lagi.');
+  env.cache.put(key, String(n + 1), 120);
+}
 
-/** Langkah 1: cipta state sekali guna diikat pada cabaran PKCE dan portal. */
+/** Langkah 2: cipta nonce sekali guna diikat pada cabaran tab dan portal. */
 function gsv3AuthBegin_(env, challenge, portal) {
   const c = gsv3AuthConfigured_(env);
   if (typeof challenge !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(challenge)) throw GsV3Error('VALIDATION', 'Cabaran pengesahan tidak sah.');
   if (GSV3_AUTH.portals.indexOf(portal) < 0) throw GsV3Error('VALIDATION', 'Portal tidak sah.');
-  const state = 'gsv3-' + env.randomHex(32);
-  env.cache.put('GSV3_OAUTH_' + env.sha256Hex(state), JSON.stringify({ challenge: challenge, portal: portal, exp: env.now() + GSV3_AUTH.stateTtlSec * 1000 }), GSV3_AUTH.stateTtlSec);
-  return { state: state, clientId: c.clientId, expiresIn: GSV3_AUTH.stateTtlSec, scope: 'openid email' };
+  if (portal === 'PARENT' && !GSV3_FEATURES.parentPortal) throw GsV3Error('FEATURE_DISABLED', 'Portal penjaga belum dibuka.');
+  gsv3RateLimit_(env, 'BEGIN', GSV3_AUTH.beginPerMinute);
+  const nonce = env.randomHex(32);
+  env.cache.put('GSV3_NONCE_' + env.sha256Hex(nonce), JSON.stringify({ challenge: challenge, portal: portal, exp: env.now() + GSV3_AUTH.nonceTtlSec * 1000 }), GSV3_AUTH.nonceTtlSec);
+  return { nonce: nonce, clientId: c.clientId, expiresIn: GSV3_AUTH.nonceTtlSec };
 }
 
-/** Sahkan tuntutan id_token Google yang diterima terus daripada token endpoint (TLS). */
-function gsv3VerifyGoogleClaims_(claims, clientId, nowMs) {
+/**
+ * Sahkan tuntutan ID token yang telah disahkan tandatangannya oleh Google (tokeninfo).
+ * Semakan diulang di sini supaya keputusan tidak bergantung pada satu lapisan sahaja.
+ */
+function gsv3VerifyGoogleClaims_(env, claims, clientId, nowMs, expectedNonce) {
   const now = Math.floor(nowMs / 1000);
   if (!claims || typeof claims !== 'object') throw GsV3Error('AUTH', 'Token Google tidak sah.');
   if (GSV3_AUTH.issuers.indexOf(claims.iss) < 0) throw GsV3Error('AUTH', 'Pengeluar token tidak sah.');
   const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
-  if (aud.indexOf(clientId) < 0 || (claims.azp && claims.azp !== clientId)) throw GsV3Error('AUTH', 'Token bukan untuk aplikasi ini.');
+  if (aud.length !== 1 || aud[0] !== clientId || (claims.azp && claims.azp !== clientId)) throw GsV3Error('AUTH', 'Token bukan untuk aplikasi ini.');
   if (!(Number(claims.exp) > now - GSV3_AUTH.clockSkewSec)) throw GsV3Error('AUTH', 'Token Google telah tamat tempoh.');
   if (!(Number(claims.iat) <= now + GSV3_AUTH.clockSkewSec)) throw GsV3Error('AUTH', 'Masa token tidak sah.');
+  if (typeof claims.nonce !== 'string' || !gsv3SafeEqual_(env, claims.nonce, expectedNonce)) throw GsV3Error('AUTH', 'Token log masuk tidak sepadan dengan sesi ini.');
   if (!(claims.email_verified === true || claims.email_verified === 'true')) throw GsV3Error('AUTH', 'E-mel Google belum disahkan.');
   const email = String(claims.email || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw GsV3Error('AUTH', 'E-mel Google tidak sah.');
@@ -64,10 +88,13 @@ function gsv3VerifyGoogleClaims_(claims, clientId, nowMs) {
 
 /**
  * Tentukan peranan. STAFF: mesti ada geran ACTIVE (atau e-mel bootstrap dalam konfigurasi).
- * Jika geran sudah dipin pada googleSub lain -> tolak. PARENT: sentiasa PARENT sahaja.
+ * Jika geran sudah dipin pada googleSub lain -> tolak. PARENT: hanya jika portal dibuka.
  */
 function gsv3ResolveRole_(env, store, portal, identity) {
-  if (portal === 'PARENT') return { role: 'PARENT' };
+  if (portal === 'PARENT') {
+    if (!GSV3_FEATURES.parentPortal) throw GsV3Error('FEATURE_DISABLED', 'Portal penjaga belum dibuka.');
+    return { role: 'PARENT' };
+  }
   const grants = store.list('ROLE_GRANTS').filter(function (g) {
     return g.status === 'ACTIVE' && String(g.email).trim().toLowerCase() === identity.email && (g.role === 'ADMIN' || g.role === 'URUSETIA');
   });
@@ -80,22 +107,22 @@ function gsv3ResolveRole_(env, store, portal, identity) {
   throw GsV3Error('FORBIDDEN', 'Akaun ini tidak diluluskan untuk akses pentadbir/urusetia. Log masuk Google sahaja tidak memberi akses.');
 }
 
-/** Langkah 4–6: tukar code, sahkan identiti dan peranan, cipta sesi. */
-function gsv3AuthExchange_(env, store, state, verifier, code) {
+/** Langkah 4–6: sahkan ID token, identiti dan peranan, cipta sesi. */
+function gsv3AuthExchange_(env, store, nonce, tabSecret, credential) {
   const c = gsv3AuthConfigured_(env);
-  if (typeof state !== 'string' || !/^gsv3-[a-f0-9]{64}$/.test(state)) throw GsV3Error('AUTH', 'Sesi pengesahan tidak sah.');
-  if (typeof verifier !== 'string' || !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) throw GsV3Error('AUTH', 'Pengesah tidak sah.');
-  if (typeof code !== 'string' || code.length < 10 || code.length > 2048) throw GsV3Error('AUTH', 'Kod Google tidak sah.');
-  const key = 'GSV3_OAUTH_' + env.sha256Hex(state);
+  if (typeof nonce !== 'string' || !/^[a-f0-9]{64}$/.test(nonce)) throw GsV3Error('AUTH', 'Sesi pengesahan tidak sah.');
+  if (typeof tabSecret !== 'string' || !/^[A-Za-z0-9._~-]{43,128}$/.test(tabSecret)) throw GsV3Error('AUTH', 'Pengikat tab tidak sah.');
+  if (typeof credential !== 'string' || credential.length > 4096 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(credential))
+    throw GsV3Error('AUTH', 'Token Google tidak sah.');
+  const key = 'GSV3_NONCE_' + env.sha256Hex(nonce);
   const raw = env.cache.get(key);
   env.cache.remove(key); // sekali guna, walaupun langkah seterusnya gagal
   if (!raw) throw GsV3Error('AUTH', 'Sesi pengesahan tamat atau telah digunakan. Cuba log masuk semula.');
   const pending = JSON.parse(raw);
   if (!(pending.exp > env.now())) throw GsV3Error('AUTH', 'Sesi pengesahan tamat. Cuba log masuk semula.');
-  if (!gsv3SafeEqual_(env, env.sha256B64Url(verifier), pending.challenge)) throw GsV3Error('AUTH', 'Pengesahan tab pelayar tidak sepadan.');
-  const tokens = env.exchangeCode(code, c);
-  if (!tokens || typeof tokens.id_token !== 'string') throw GsV3Error('AUTH', 'Google tidak memulangkan identiti.');
-  const identity = gsv3VerifyGoogleClaims_(env.decodeJwtPayload(tokens.id_token), c.clientId, env.now());
+  if (!gsv3SafeEqual_(env, env.sha256B64Url(tabSecret), pending.challenge)) throw GsV3Error('AUTH', 'Pengesahan tab pelayar tidak sepadan.');
+  const claims = env.verifyIdToken(credential, c);
+  const identity = gsv3VerifyGoogleClaims_(env, claims, c.clientId, env.now(), nonce);
   const resolved = gsv3ResolveRole_(env, store, pending.portal, identity);
   // Pin geran pada identiti Google stabil (sub) semasa log masuk pertama.
   (resolved.grants || []).forEach(function (g) {
@@ -128,6 +155,7 @@ function gsv3SessionRead_(env, store, token, opts) {
     if (typeof opts.csrf !== 'string' || !/^[a-f0-9]{32}$/.test(opts.csrf) || !gsv3SafeEqual_(env, env.sha256Hex(opts.csrf), s.csrf))
       throw GsV3Error('CSRF', 'Token keselamatan tidak sah. Muat semula halaman dan log masuk semula.');
   }
+  if (s.role === 'PARENT' && !GSV3_FEATURES.parentPortal) { env.cache.remove(key); throw GsV3Error('AUTH', 'Portal penjaga belum dibuka.'); }
   if (s.role === 'ADMIN' || s.role === 'URUSETIA') {
     let again = null;
     try { again = gsv3ResolveRole_(env, store, 'STAFF', { email: s.email, sub: s.sub }); } catch (_) { again = null; }

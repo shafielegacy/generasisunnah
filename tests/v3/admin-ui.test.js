@@ -64,6 +64,7 @@ async function confirmWith(page, id) {
   await page.click('#cOk');
 }
 const toastText = page => page.locator('.toast').last().textContent();
+const outcomeText = page => page.textContent('#outcome');
 
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -130,14 +131,22 @@ const toastText = page => page.locator('.toast').last().textContent();
     assert.match(await page.textContent('[data-err="feeMyr"]'), /perpuluhan/);
   });
 
-  await test('cipta: input sah -> draf GS2027-B02 dicipta, mesej berjaya, kad baharu', async () => {
+  await test('cipta: input sah + penerangan -> draf GS2027-B02 dicipta, makluman hasil kekal, kad baharu ditanda', async () => {
     await fillForm(page, { endAt: '2027-06-06T12:00', registrationClosesAt: '2027-06-01T23:59', feeMyr: '180' });
+    await page.fill('#batchForm [name="description"]', 'Kem dua hari.\nBawa pakaian solat.');
+    assert.match(await page.textContent('#descCount'), /^33 \/ 1000$/);
     await page.click('#formSubmit');
     await page.waitForSelector('#formDlg', { state: 'hidden' });
     await page.waitForSelector('.bm-card[data-batch="GS2027-B02"]');
     assert.match(await toastText(page), /GS2027-B02 dicipta/);
+    const o = await outcomeText(page);
+    assert.match(o, /Batch GS2027-B02 dicipta sebagai draf/); assert.match(o, /Terbit & buka/);
+    assert.equal(await page.isVisible('#outcome'), true, 'makluman kekal selepas toast hilang');
+    await page.waitForSelector('.bm-card.just-changed[data-batch="GS2027-B02"]');
     const t = await card(page, 'GS2027-B02').textContent();
     assert.match(t, /Draf/); assert.match(t, /RM180\.00/); assert.match(t, /Kem Bermalam/); assert.match(t, /0 \/ 30/);
+    assert.equal(await card(page, 'GS2027-B02').locator('.bm-desc').textContent(), 'Kem dua hari.\nBawa pakaian solat.');
+    await shot(page, 'desktop-04b-hasil-cipta');
   });
 
   await test('sunting: perubahan biasa disimpan, versi bertambah, Batch_ID kekal dipaparkan', async () => {
@@ -146,7 +155,7 @@ const toastText = page => page.locator('.toast').last().textContent();
     assert.match(await page.textContent('#formId'), /GS2027-B02 \(kekal\) · versi 1/);
     await page.fill('#batchForm [name="name"]', 'Batch Ujian UI (Lelaki)');
     await page.click('#formSubmit'); await page.waitForSelector('#formDlg', { state: 'hidden' });
-    assert.match(await toastText(page), /versi 2/);
+    assert.match(await outcomeText(page), /GS2027-B02 dikemas kini/); assert.match(await outcomeText(page), /Versi 2 · medan: name/);
     await page.waitForFunction(() => /Lelaki/.test(document.querySelector('[data-batch="GS2027-B02"]').textContent));
   });
 
@@ -193,6 +202,8 @@ const toastText = page => page.locator('.toast').last().textContent();
     await page.waitForFunction(() => document.querySelectorAll('#auditList li').length >= 3 && !/Memuatkan/.test(document.getElementById('auditList').textContent));
     const t = await page.textContent('#auditList');
     assert.match(t, /CREATE/); assert.match(t, /UPDATE/); assert.match(t, /STATUS/); assert.match(t, /admin\.demo@contoh\.test/);
+    await page.waitForSelector('#auditChain.ok');
+    assert.match(await page.textContent('#auditChain'), /Rantaian audit sah · \d+ rekod/);
     await shot(page, 'desktop-06-audit');
     await page.click('#auditDlg [data-close]');
   });
@@ -229,43 +240,66 @@ const toastText = page => page.locator('.toast').last().textContent();
     await m.ctx.close();
   });
 
-  await test('tanpa endpoint (konfigurasi lalai): butang Google dilumpuhkan, pautan demo, tiada rangkaian', async () => {
+  await test('tanpa endpoint (konfigurasi lalai): tiada butang Google, pautan demo, tiada rangkaian', async () => {
     const x = await openPage({ query: '' });
     await x.page.waitForSelector('#configNote:not([hidden])');
-    assert.equal(await x.page.isDisabled('#googleBtn'), true);
+    assert.match(await x.page.textContent('#gisWait'), /belum dikonfigurasi/);
+    assert.equal(await x.page.locator('#gisBtn .bm-gis-slot').count(), 0);
     await x.page.waitForTimeout(300);
     assert.deepEqual(x.external, []); assert.deepEqual(x.errors, []);
     await x.ctx.close();
   });
 
+  // ---------- C) Probe serentak QA dalam demo (bukan bukti serentak sebenar) ----------
+  await test('probe QA (demo ?qa=1): tepat kuota berjaya, selebihnya kuota penuh; demo TIDAK mendakwa PASS tanpa pertindihan sebenar', async () => {
+    const q = await openPage({ query: '?demo=1&qa=1' });
+    await q.page.click('[data-demo-id="admin"]'); await waitDash(q.page);
+    const qa = q.page.locator('.bm-card', { hasText: '[QA]' });
+    await qa.locator('[data-act="qa"]').click();
+    await q.page.waitForSelector('#qaDlg[open]');
+    await q.page.fill('#qaN', '7'); await q.page.click('#qaRun');
+    await q.page.waitForSelector('#qaOut [data-qa-verdict]', { timeout: 15000 });
+    const ev = await q.page.evaluate(() => window.GSV3_QA_LAST);
+    assert.equal(ev.requests, 7); assert.equal(ev.reserved, 3); assert.equal(ev.quotaFull, 4); assert.deepEqual(ev.other, []);
+    assert.equal(ev.overlappingPairs, 0, 'backend demo segerak dalam satu tab: tiada pelaksanaan bertindih');
+    assert.equal(ev.verdict, 'SEMAK', 'tanpa pertindihan, probe tidak melaporkan PASS');
+    await shot(q.page, 'desktop-07-probe-qa-demo');
+    assert.deepEqual(q.errors, []);
+    await q.ctx.close();
+  });
+
   // ---------- B) Mod live dengan rangkaian dipintas: GIS palsu + backend V3 sebenar dalam Node ----------
-  await test('live (dipintas): GIS popup -> state/PKCE -> pertukaran di backend -> ADMIN; token tidak dalam URL', async () => {
+  await test('live (dipintas): GIS ID token + nonce pelayan -> pengesahan backend -> ADMIN; token tidak dalam URL; replay ditolak', async () => {
     const g = loadV3();
     const CLIENT = '123456789012-gsv3uitest.apps.googleusercontent.com';
     const cache = new Map();
     const b64 = b => Buffer.from(b).toString('base64url');
+    const seen = [];
     const env = {
-      config: { clientId: CLIENT, clientSecret: 'rahsia-ujian-ui', bootstrapAdmins: [] },
+      config: { clientId: CLIENT, bootstrapAdmins: [] },
       cache: { get: k => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k) },
       randomHex: n => crypto.randomBytes(n).toString('hex'), sha256Hex: s => crypto.createHash('sha256').update(String(s)).digest('hex'),
       sha256B64Url: s => b64(crypto.createHash('sha256').update(String(s), 'ascii').digest()),
-      decodeJwtPayload: t => JSON.parse(Buffer.from(t.split('.')[1], 'base64url').toString()),
-      exchangeCode: code => { assert.match(code, /^gis-code-/); const t = Math.floor(Date.now() / 1000);
-        return { id_token: 'h.' + b64(JSON.stringify({ iss: 'accounts.google.com', aud: CLIENT, sub: '5050505050', email: 'admin.live@contoh.test', email_verified: true, iat: t, exp: t + 600 })) + '.s' }; },
+      // "tokeninfo" ujian: hanya token daripada GIS palsu ujian ini (kid=ui-test) diterima
+      verifyIdToken: t => { seen.push(t); const [h, p] = t.split('.'); if (JSON.parse(Buffer.from(h, 'base64url')).kid !== 'ui-test') throw g.GsV3Error('AUTH', 'tandatangan'); return JSON.parse(Buffer.from(p, 'base64url')); },
       now: () => Date.now()
     };
     const store = g.gsv3MemoryStore_({ BATCHES: g.gsv3LegacyBatchRecords_() });
     store.insert('ROLE_GRANTS', { grantId: 'GRT-UI', email: 'admin.live@contoh.test', role: 'ADMIN', status: 'ACTIVE' });
     let n = 0;
-    const deps = { env, store, lock: g.gsv3MemoryLock_(), now: () => Date.now(), newId: p => p + '-UI' + (++n) };
-    const gis = `window.google={accounts:{oauth2:{initCodeClient:function(c){window.__gisCfg={client_id:c.client_id,scope:c.scope,ux_mode:c.ux_mode,state:c.state};
-      return {requestCode:function(){setTimeout(function(){c.callback({code:'gis-code-'+Math.random().toString(16).slice(2),state:c.state,scope:'openid email'})},30)}}}}}};`;
+    const deps = { env, store, lock: g.gsv3MemoryLock_(), now: () => Date.now(), newId: p => p + '-UI' + (++n), sha256Hex: env.sha256Hex };
+    const gis = `(function(){var cfg=null;function b(o){return btoa(JSON.stringify(o)).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'')}
+      window.google={accounts:{id:{initialize:function(c){cfg=c;window.__gisCfg={client_id:c.client_id,nonce:c.nonce,ux_mode:c.ux_mode,auto_select:c.auto_select,inits:(window.__gisCfg?window.__gisCfg.inits:0)+1}},
+      renderButton:function(el,o){window.__gisBtn=o;var x=document.createElement('button');x.type='button';x.id='fakeGis';x.textContent='Sign in with Google (palsu)';
+        x.onclick=function(){var t=Math.floor(Date.now()/1000);var jwt=b({alg:'RS256',kid:'ui-test'})+'.'+b({iss:'https://accounts.google.com',aud:cfg.client_id,azp:cfg.client_id,sub:'5050505050',email:'admin.live@contoh.test',email_verified:true,nonce:cfg.nonce,iat:t,exp:t+600})+'.c2ln';
+          window.__lastJwt=jwt;setTimeout(function(){cfg.callback({credential:jwt,select_by:'btn'})},30)};el.appendChild(x)},
+      disableAutoSelect:function(){window.__gisDisabled=true}}}}})();`;
     const endpoint = 'https://script.google.com/macros/s/STAGING_UI_TEST_ONLY/exec';
     const L = await openPage({ query: '', live: { endpoint, gis, handle: body => g.gsv3HandleRpc_(body, deps) } });
-    await L.page.waitForFunction(() => !document.getElementById('googleBtn').disabled);
-    await L.page.click('#googleBtn'); await waitDash(L.page);
+    await L.page.waitForSelector('#fakeGis');
     const cfg = await L.page.evaluate(() => window.__gisCfg);
-    assert.equal(cfg.client_id, CLIENT); assert.equal(cfg.ux_mode, 'popup'); assert.equal(cfg.scope, 'openid email'); assert.match(cfg.state, /^gsv3-[a-f0-9]{64}$/);
+    assert.equal(cfg.client_id, CLIENT); assert.equal(cfg.ux_mode, 'popup'); assert.equal(cfg.auto_select, false); assert.match(cfg.nonce, /^[a-f0-9]{64}$/);
+    await L.page.click('#fakeGis'); await waitDash(L.page);
     assert.match(await L.page.textContent('#userEmail'), /admin\.live@contoh\.test/);
     const actions = L.posts.map(p => JSON.parse(p.body).action);
     assert.deepEqual(actions.slice(0, 3), ['v3.authBegin', 'v3.authExchange', 'v3.batchList']);
@@ -274,8 +308,14 @@ const toastText = page => page.locator('.toast').last().textContent();
       assert.match(p.headers['content-type'], /^text\/plain/);
       assert(!p.headers.cookie, 'tiada kuki dihantar');
     }
-    const begin = JSON.parse(L.posts[0].body);
-    assert.match(begin.args[0], /^[A-Za-z0-9_-]{43}$/, 'hanya cabaran PKCE dihantar pada langkah 1');
+    const begin = JSON.parse(L.posts[0].body), ex = JSON.parse(L.posts[1].body);
+    assert.match(begin.args[0], /^[A-Za-z0-9_-]{43}$/, 'hanya hash rahsia tab dihantar pada langkah 1');
+    assert.equal(ex.args[0], cfg.nonce); assert.equal(ex.args[2], await L.page.evaluate(() => window.__lastJwt));
+    assert.equal(seen.length, 1, 'backend mengesahkan token sekali');
+    // replay: hantar semula permintaan authExchange yang sama terus ke backend -> ditolak
+    assert.equal(g.gsv3HandleRpc_(ex, deps).code, 'AUTH');
+    const ls = await L.page.evaluate(() => JSON.stringify(localStorage) + JSON.stringify(sessionStorage) + document.cookie);
+    assert(!/[a-f0-9]{64}/.test(ls), 'tiada token dalam storan pelayar');
     assert.deepEqual(L.external, []); assert.deepEqual(L.errors, []);
     await L.ctx.close();
   });

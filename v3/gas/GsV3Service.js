@@ -1,24 +1,85 @@
 /**
  * Generasi Sunnah V3 — Lapisan perkhidmatan (FASA 1: Admin Batch Manager + asas pendaftaran).
  *
- * ctx = { store, lock, now:()=>ms, newId:(prefix)=>string, actor:{email, role, sub, guardianId?}, requestId }
+ * ctx = { store, lock, now:()=>ms, newId:(prefix)=>string, sha256Hex:(s)=>hex, actor:{email, role, sub}, requestId,
+ *         idemKey: requestId daripada klien (kosong jika tiada) }
  * Tiada panggilan Google terus di sini; GAS menyuntik stor Sheets + LockService, ujian menyuntik stor memori.
- * Setiap mutasi: (1) semak kebenaran, (2) di bawah kunci, (3) rancang & sahkan, (4) tulis, (5) log audit.
+ * Setiap mutasi: (1) semak kebenaran, (2) di bawah kunci, (3) rancang & sahkan (tiada tulisan),
+ * (4) log audit DAHULU (write-ahead, berantai hash), (5) tulis data. Jika (5) gagal: rekod audit *_FAILED
+ * (cuba terbaik) dan WRITE_FAILED + uncertain dipulangkan supaya UI memuat semula sebelum mencuba lagi.
+ * Oleh itu tiada perubahan data tanpa rekod audit yang mendahuluinya.
  */
 
 function gsv3Now_(ctx) { return gsv3FormatMyt_(ctx.now()); }
 
+const GSV3_AUDIT_GENESIS = 'GSV3-AUDIT-GENESIS';
+const GSV3_AUDIT_FIELDS = ['auditId', 'seq', 'at', 'actorEmail', 'actorRole', 'action', 'entity', 'entityId', 'beforeJson', 'afterJson', 'requestId', 'prevHash'];
+function gsv3AuditHash_(sha256Hex, e) {
+  return sha256Hex(GSV3_AUDIT_FIELDS.map(function (f) { return String(e[f] === undefined || e[f] === null ? '' : e[f]); }).join('\u001f'));
+}
+/** Kepala rantaian = baris dengan seq tertinggi (dibaca daripada log itu sendiri, bukan kaunter berasingan). */
+function gsv3AuditHead_(rows) {
+  let head = { seq: 0, hash: GSV3_AUDIT_GENESIS };
+  rows.forEach(function (r) { const n = Number(r.seq); if (n > head.seq) head = { seq: n, hash: String(r.hash) }; });
+  return head;
+}
 function gsv3Audit_(ctx, action, entity, entityId, before, after) {
+  if (typeof ctx.sha256Hex !== 'function') throw GsV3Error('INTEGRITY', 'Fungsi hash audit tiada. Tiada perubahan dibuat.');
   const trim = function (x) {
     if (x === undefined || x === null) return '';
     const s = JSON.stringify(x);
     return s.length > 4000 ? s.slice(0, 3990) + '…[potong]' : s;
   };
-  ctx.store.insert('AUDIT_LOG', {
-    auditId: ctx.newId('AUD'), at: gsv3Now_(ctx), actorEmail: ctx.actor ? ctx.actor.email : 'system',
+  const head = gsv3AuditHead_(ctx.store.list('AUDIT_LOG'));
+  const entry = {
+    auditId: ctx.newId('AUD'), seq: head.seq + 1, at: gsv3Now_(ctx), actorEmail: ctx.actor ? ctx.actor.email : 'system',
     actorRole: ctx.actor ? ctx.actor.role : 'SYSTEM', action: action, entity: entity, entityId: entityId,
-    beforeJson: trim(before), afterJson: trim(after), requestId: ctx.requestId || ''
-  });
+    beforeJson: trim(before), afterJson: trim(after), requestId: ctx.requestId || '', prevHash: head.hash
+  };
+  entry.hash = gsv3AuditHash_(ctx.sha256Hex, entry);
+  ctx.store.insert('AUDIT_LOG', entry);
+  return entry;
+}
+/**
+ * Write-ahead: audit dahulu, kemudian tulisan data. Kegagalan tulisan -> audit *_FAILED + WRITE_FAILED.
+ * Ralat semasa menulis audit pertama tidak mengubah data (tulisan data belum bermula).
+ */
+function gsv3Commit_(ctx, action, entity, entityId, before, after, write) {
+  const entry = gsv3Audit_(ctx, action, entity, entityId, before, after);
+  try { return write(); } catch (e) {
+    try { gsv3Audit_(ctx, action + '_FAILED', entity, entityId, null, { auditRef: entry.auditId, code: gsv3IsError_(e) ? e.gsv3Code : 'STORE_WRITE' }); } catch (_) { /* cuba terbaik */ }
+    const err = GsV3Error('WRITE_FAILED', 'Simpanan tidak lengkap. Senarai akan dimuat semula; semak keadaan batch sebelum mencuba lagi.');
+    err.gsv3Uncertain = true;
+    throw err;
+  }
+}
+/** Sahkan rantaian audit: setiap baris mesti memaut hash baris sebelumnya dan seq berturutan tanpa jurang. */
+function gsv3VerifyAuditChain_(rows, sha256Hex) {
+  const sorted = rows.slice().sort(function (a, b) { return Number(a.seq) - Number(b.seq); });
+  let prev = GSV3_AUDIT_GENESIS;
+  for (let i = 0; i < sorted.length; i++) {
+    const r = sorted[i];
+    if (Number(r.seq) !== i + 1) return { ok: false, count: sorted.length, brokenAt: i + 1, reason: 'Jujukan audit terputus atau berganda.' };
+    if (String(r.prevHash) !== prev) return { ok: false, count: sorted.length, brokenAt: i + 1, reason: 'Pautan hash tidak sepadan.' };
+    if (gsv3AuditHash_(sha256Hex, r) !== String(r.hash)) return { ok: false, count: sorted.length, brokenAt: i + 1, reason: 'Kandungan baris audit telah diubah.' };
+    prev = String(r.hash);
+  }
+  return { ok: true, count: sorted.length, head: prev.slice(0, 12) };
+}
+/** Idempotensi mutasi selain cipta: requestId klien yang sama untuk tindakan + batch sama -> pulangkan keadaan semasa. */
+function gsv3IdemKey_(ctx, action, batchId) {
+  return ctx.idemKey && gsv3ValidRequestId_(ctx.idemKey) ? 'REQ_' + action + '_' + ctx.idemKey : '';
+}
+function gsv3IdemPrior_(ctx, key, batchId) {
+  if (!key) return false;
+  const prior = ctx.store.getMeta(key);
+  if (!prior) return false;
+  if (String(prior) !== batchId) throw GsV3Error('CONFLICT', 'ID permintaan telah digunakan untuk batch lain.');
+  return true;
+}
+function gsv3IdemMark_(ctx, key, batchId) {
+  if (!key) return;
+  try { ctx.store.setMeta(key, batchId); } catch (_) { /* penanda UX sahaja; semakan versi tetap menghalang ulangan */ }
 }
 
 function gsv3ActiveBatch_(ctx, batchId) {
@@ -36,7 +97,7 @@ function gsv3CheckVersion_(batch, version) {
 }
 function gsv3PublicBatchView_(b, stats, now) {
   return {
-    batchId: b.batchId, name: b.name, programmeYear: Number(b.programmeYear), programmeType: b.programmeType,
+    batchId: b.batchId, name: b.name, description: b.description || '', programmeYear: Number(b.programmeYear), programmeType: b.programmeType,
     startAt: b.startAt, endAt: b.endAt, registrationOpensAt: b.registrationOpensAt, registrationClosesAt: b.registrationClosesAt,
     quota: b.quota === '' || b.quota === null ? null : Number(b.quota), feeSen: b.feeSen === '' || b.feeSen === null ? null : Number(b.feeSen),
     venue: b.venue, notes: b.notes, status: b.status, source: b.source, version: Number(b.version),
@@ -65,8 +126,12 @@ function gsv3SvcAudit_(ctx, entityId, limit) {
   return ctx.store.list('AUDIT_LOG').filter(function (a) { return !entityId || a.entityId === entityId; })
     .sort(function (a, b) { return String(b.at).localeCompare(String(a.at)) || String(b.auditId).localeCompare(String(a.auditId)); })
     .slice(0, n).map(function (a) {
-      return { at: a.at, actorEmail: a.actorEmail, actorRole: a.actorRole, action: a.action, entityId: a.entityId, afterJson: a.afterJson };
+      return { seq: Number(a.seq), at: a.at, actorEmail: a.actorEmail, actorRole: a.actorRole, action: a.action, entityId: a.entityId, afterJson: a.afterJson };
     });
+}
+function gsv3SvcAuditVerify_(ctx) {
+  gsv3Require_(ctx.actor, 'audit.read');
+  return gsv3VerifyAuditChain_(ctx.store.list('AUDIT_LOG'), ctx.sha256Hex);
 }
 
 /* ------------------------------ Cipta ------------------------------ */
@@ -78,25 +143,35 @@ function gsv3SvcCreateBatch_(ctx, input, requestId) {
   gsv3Require_(ctx.actor, 'batch.create');
   if (!gsv3ValidRequestId_(requestId)) throw GsV3Error('VALIDATION', 'ID permintaan tidak sah.');
   return ctx.lock.withLock(function () {
-    const prior = ctx.store.getMeta('REQ_CREATE_' + requestId);
-    if (prior) return Object.assign(gsv3SvcGetBatchUnlocked_(ctx, prior), { duplicate: true });
+    const reqKey = 'REQ_CREATE_' + requestId;
+    const prior = ctx.store.getMeta(reqKey);
+    let batchId = null;
+    if (prior) {
+      const existing = ctx.store.get('BATCHES', String(prior));
+      if (existing && !existing.deletedAt) return Object.assign(gsv3SvcGetBatchUnlocked_(ctx, String(prior)), { duplicate: true });
+      if (existing) throw GsV3Error('CONFLICT', 'Batch daripada permintaan ini telah dipadam.');
+      batchId = String(prior); // percubaan terdahulu gagal selepas menempah ID: guna semula ID yang sama
+    }
     const now = ctx.now();
     const res = gsv3ValidateBatchInput_(input, { now: now, requireFuture: true });
     if (gsv3HasErrors_(res.errors)) throw GsV3Error('VALIDATION', 'Semak semula medan yang ditanda.', res.errors);
     const v = res.value;
-    const counterKey = 'BATCH_SEQ_' + v.programmeYear;
-    let seq = Number(ctx.store.getMeta(counterKey) || 0);
-    if (!Number.isInteger(seq) || seq < 0) throw GsV3Error('INTEGRITY', 'Kaunter Batch_ID rosak. Tiada batch dicipta.');
-    let batchId;
-    do { seq++; batchId = gsv3BatchIdFor_(v.programmeYear, seq); } while (ctx.store.get('BATCHES', batchId));
-    if (seq > 999) throw GsV3Error('INTEGRITY', 'Had Batch_ID tahunan dicapai.');
-    ctx.store.setMeta(counterKey, seq); // high-water disimpan SEBELUM rekod: kegagalan selepas ini tidak mengitar semula ID
+    if (batchId && batchId.slice(2, 6) !== String(v.programmeYear)) throw GsV3Error('CONFLICT', 'ID permintaan telah digunakan untuk tahun program lain.');
+    if (!batchId) {
+      const counterKey = 'BATCH_SEQ_' + v.programmeYear;
+      let seq = Number(ctx.store.getMeta(counterKey) || 0);
+      if (!Number.isInteger(seq) || seq < 0) throw GsV3Error('INTEGRITY', 'Kaunter Batch_ID rosak. Tiada batch dicipta.');
+      do { seq++; batchId = gsv3BatchIdFor_(v.programmeYear, seq); } while (ctx.store.get('BATCHES', batchId));
+      if (seq > 999) throw GsV3Error('INTEGRITY', 'Had Batch_ID tahunan dicapai.');
+      // Urutan: high-water -> penanda permintaan -> audit -> rekod. Kegagalan di mana-mana titik tidak mengitar
+      // semula ID dan cubaan semula dengan requestId sama menyambung dengan Batch_ID yang sama (tiada pendua).
+      ctx.store.setMeta(counterKey, seq);
+      ctx.store.setMeta(reqKey, batchId);
+    }
     const stamp = gsv3Now_(ctx);
     const record = Object.assign({ batchId: batchId, programmeId: 'GS', currency: 'MYR', status: 'DRAFT', source: 'V3', legacyRef: '',
       version: 1, createdAt: stamp, createdBy: ctx.actor.email, updatedAt: stamp, updatedBy: ctx.actor.email, deletedAt: '', deletedBy: '' }, v);
-    ctx.store.insert('BATCHES', record);
-    ctx.store.setMeta('REQ_CREATE_' + requestId, batchId);
-    gsv3Audit_(ctx, 'BATCH_CREATE', 'BATCH', batchId, null, record);
+    gsv3Commit_(ctx, 'BATCH_CREATE', 'BATCH', batchId, null, record, function () { ctx.store.insert('BATCHES', record); });
     return gsv3PublicBatchView_(record, gsv3StatsFor_(ctx, batchId), now);
   });
 }
@@ -109,6 +184,8 @@ function gsv3SvcGetBatchUnlocked_(ctx, batchId) {
 function gsv3SvcUpdateBatch_(ctx, batchId, patch, version, confirm) {
   gsv3Require_(ctx.actor, 'batch.update');
   return ctx.lock.withLock(function () {
+    const idem = gsv3IdemKey_(ctx, 'UPDATE', batchId);
+    if (gsv3IdemPrior_(ctx, idem, batchId)) return Object.assign(gsv3SvcGetBatchUnlocked_(ctx, batchId), { duplicate: true });
     const current = gsv3ActiveBatch_(ctx, batchId);
     gsv3AssertMutable_(current);
     gsv3CheckVersion_(current, version);
@@ -119,24 +196,28 @@ function gsv3SvcUpdateBatch_(ctx, batchId, patch, version, confirm) {
       catch (e) { e.gsv3Fields = { _confirm: plan.reasons.join(' ') }; throw e; }
     }
     const next = Object.assign({}, plan.next, { version: Number(current.version) + 1, updatedAt: gsv3Now_(ctx), updatedBy: ctx.actor.email });
-    ctx.store.update('BATCHES', batchId, next);
-    gsv3Audit_(ctx, 'BATCH_UPDATE', 'BATCH', batchId, { version: current.version, changes: plan.changes.map(function (c) { return [c.field, c.from]; }) },
-      { version: next.version, changes: plan.changes.map(function (c) { return [c.field, c.to]; }), sensitive: plan.reasons });
-    return gsv3SvcGetBatchUnlocked_(ctx, batchId);
+    gsv3Commit_(ctx, 'BATCH_UPDATE', 'BATCH', batchId, { version: current.version, changes: plan.changes.map(function (c) { return [c.field, c.from]; }) },
+      { version: next.version, changes: plan.changes.map(function (c) { return [c.field, c.to]; }), sensitive: plan.reasons },
+      function () { ctx.store.update('BATCHES', batchId, next); });
+    gsv3IdemMark_(ctx, idem, batchId);
+    return Object.assign(gsv3SvcGetBatchUnlocked_(ctx, batchId), { changed: plan.changes.map(function (c) { return c.field; }) });
   });
 }
 
 function gsv3SvcSetStatus_(ctx, batchId, to, version, confirm) {
   gsv3Require_(ctx.actor, 'batch.status');
   return ctx.lock.withLock(function () {
+    const idem = gsv3IdemKey_(ctx, 'STATUS', batchId);
+    if (gsv3IdemPrior_(ctx, idem, batchId)) return Object.assign(gsv3SvcGetBatchUnlocked_(ctx, batchId), { duplicate: true });
     const current = gsv3ActiveBatch_(ctx, batchId);
     gsv3AssertMutable_(current);
     gsv3CheckVersion_(current, version);
     const plan = gsv3PlanTransition_(current, to, gsv3StatsFor_(ctx, batchId), ctx.now());
     gsv3CheckConfirm_(batchId, confirm);
     const next = Object.assign({}, current, { status: to, version: Number(current.version) + 1, updatedAt: gsv3Now_(ctx), updatedBy: ctx.actor.email });
-    ctx.store.update('BATCHES', batchId, next);
-    gsv3Audit_(ctx, 'BATCH_STATUS', 'BATCH', batchId, { status: plan.from, version: current.version }, { status: plan.to, version: next.version });
+    gsv3Commit_(ctx, 'BATCH_STATUS', 'BATCH', batchId, { status: plan.from, version: current.version }, { status: plan.to, version: next.version },
+      function () { ctx.store.update('BATCHES', batchId, next); });
+    gsv3IdemMark_(ctx, idem, batchId);
     return gsv3SvcGetBatchUnlocked_(ctx, batchId);
   });
 }
@@ -144,6 +225,8 @@ function gsv3SvcSetStatus_(ctx, batchId, to, version, confirm) {
 function gsv3SvcDeleteBatch_(ctx, batchId, version, confirm) {
   gsv3Require_(ctx.actor, 'batch.delete');
   return ctx.lock.withLock(function () {
+    const idem = gsv3IdemKey_(ctx, 'DELETE', batchId);
+    if (gsv3IdemPrior_(ctx, idem, batchId)) return { batchId: batchId, deleted: true, duplicate: true };
     const current = gsv3ActiveBatch_(ctx, batchId);
     gsv3AssertMutable_(current);
     gsv3CheckVersion_(current, version);
@@ -157,8 +240,9 @@ function gsv3SvcDeleteBatch_(ctx, batchId, version, confirm) {
     gsv3CheckConfirm_(batchId, confirm);
     const stamp = gsv3Now_(ctx);
     const next = Object.assign({}, current, { deletedAt: stamp, deletedBy: ctx.actor.email, version: Number(current.version) + 1, updatedAt: stamp, updatedBy: ctx.actor.email });
-    ctx.store.update('BATCHES', batchId, next); // padam lembut: Batch_ID tidak dikitar semula
-    gsv3Audit_(ctx, 'BATCH_DELETE', 'BATCH', batchId, current, { deletedAt: stamp });
+    // padam lembut: Batch_ID tidak dikitar semula
+    gsv3Commit_(ctx, 'BATCH_DELETE', 'BATCH', batchId, current, { deletedAt: stamp }, function () { ctx.store.update('BATCHES', batchId, next); });
+    gsv3IdemMark_(ctx, idem, batchId);
     return { batchId: batchId, deleted: true };
   });
 }
@@ -286,4 +370,32 @@ function gsv3SvcPublicBatches_(ctx) {
       registrationOpensAt: b.registrationOpensAt, registrationClosesAt: b.registrationClosesAt, feeSen: Number(b.feeSen),
       remaining: Math.max(0, Number(b.quota) - s.used), registrationState: gsv3RegistrationState_(b, s, now) };
   });
+}
+
+/**
+ * QA STAGING SAHAJA: tempah satu tempat dalam batch ujian berlabel "[QA]" untuk membuktikan penyirian
+ * LockService dengan pelaksanaan GAS yang bertindih. Bukan pendaftaran awam: memerlukan sesi ADMIN,
+ * GSV3_QA_MODE=1 dalam Script Properties, dan batch yang namanya bermula "[QA]".
+ * Pulangkan cap masa pelayan (mula / kunci diperoleh / selesai) sebagai bukti pertindihan.
+ */
+function gsv3SvcQaReserve_(ctx, batchId, key, qaEnabled) {
+  gsv3Require_(ctx.actor, 'qa.probe');
+  if (!qaEnabled) throw GsV3Error('FEATURE_DISABLED', 'Mod QA tidak diaktifkan pada persekitaran ini.');
+  if (!gsv3ValidRequestId_(key)) throw GsV3Error('VALIDATION', 'Kunci idempotensi tidak sah.');
+  const startedAt = ctx.now();
+  let lockedAt = null;
+  const timing = function () { return { startedAt: startedAt, lockedAt: lockedAt, finishedAt: ctx.now() }; };
+  let r;
+  try { r = ctx.lock.withLock(function () {
+    lockedAt = ctx.now();
+    const batch = gsv3ActiveBatch_(ctx, batchId);
+    if (batch.source !== 'V3' || String(batch.name).indexOf('[QA]') !== 0) throw GsV3Error('FORBIDDEN', 'Probe QA hanya untuk batch berlabel [QA].');
+    const res = gsv3ReserveSeatUnlocked_(ctx, batch, key);
+    if (!res.reused) gsv3Audit_(ctx, 'QA_RESERVE', 'BATCH', batchId, null, { reservationId: res.reservation.reservationId });
+    return res;
+  }); } catch (e) {
+    if (gsv3IsError_(e)) e.gsv3Fields = Object.assign({}, e.gsv3Fields || {}, { _timing: JSON.stringify(timing()) });
+    throw e;
+  }
+  return { reservationId: r.reservation.reservationId, reused: r.reused, timing: timing() };
 }

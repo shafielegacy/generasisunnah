@@ -13,7 +13,7 @@
  *  - Sejarah GS26 (Batch 1/2) diwakili sebagai rekod LEGACY baca-sahaja yang menunjuk
  *    kepada sumber asal; tiada migrasi data live dalam fasa ini.
  */
-const GSV3_SCHEMA_VERSION = 'gsv3-schema-2026-11-29-r1';
+const GSV3_SCHEMA_VERSION = 'gsv3-schema-2026-11-29-r2';
 
 const GSV3_TABLES = Object.freeze({
   PROGRAMMES: {
@@ -22,7 +22,7 @@ const GSV3_TABLES = Object.freeze({
   },
   BATCHES: {
     sheet: 'V3_BATCHES', key: 'batchId',
-    columns: ['batchId', 'programmeId', 'name', 'programmeYear', 'programmeType', 'startAt', 'endAt',
+    columns: ['batchId', 'programmeId', 'name', 'description', 'programmeYear', 'programmeType', 'startAt', 'endAt',
       'registrationOpensAt', 'registrationClosesAt', 'quota', 'feeSen', 'currency', 'venue', 'notes',
       'status', 'source', 'legacyRef', 'version', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy', 'deletedAt', 'deletedBy']
   },
@@ -78,7 +78,8 @@ const GSV3_TABLES = Object.freeze({
   },
   AUDIT_LOG: {
     sheet: 'V3_AUDIT_LOG', key: 'auditId',
-    columns: ['auditId', 'at', 'actorEmail', 'actorRole', 'action', 'entity', 'entityId', 'beforeJson', 'afterJson', 'requestId']
+    // Rantaian hash: hash = SHA-256(prevHash + medan kanonik). Suntingan/padam baris dikesan oleh v3.auditVerify.
+    columns: ['auditId', 'seq', 'at', 'actorEmail', 'actorRole', 'action', 'entity', 'entityId', 'beforeJson', 'afterJson', 'requestId', 'prevHash', 'hash']
   },
   META: {
     sheet: 'V3_META', key: 'metaKey',
@@ -122,7 +123,7 @@ const GSV3_LEGACY_GS26 = Object.freeze([
 function gsv3LegacyBatchRecords_() {
   return GSV3_LEGACY_GS26.map(function (b) {
     return {
-      batchId: b.batchId, programmeId: 'GS', name: b.name, programmeYear: b.programmeYear, programmeType: b.programmeType,
+      batchId: b.batchId, programmeId: 'GS', name: b.name, description: '', programmeYear: b.programmeYear, programmeType: b.programmeType,
       startAt: b.startAt, endAt: b.endAt, registrationOpensAt: '', registrationClosesAt: '', quota: null, feeSen: null,
       currency: 'MYR', venue: 'Surau Jabal Nur', notes: 'Rekod sejarah GS26 — baca sahaja. Data rasmi kekal dalam spreadsheet GS26.',
       // Status operasi GS26 diurus oleh sistem asal (suis sesi GAS V10), bukan oleh V3.

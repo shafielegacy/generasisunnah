@@ -13,12 +13,12 @@
   <!-- Identiti visual sedia ada (V2 + V3 Clay Lavender). Fail-fail ini TIDAK diubah. -->
   <link rel="stylesheet" href="../../assets/gs-v2.css?v=20261127-v2live-1">
   <link rel="stylesheet" href="../../assets/gs-v3.css?v=20261128-v3clay-1">
-  <link rel="stylesheet" href="./gsv3-admin.css?v=20261129-v3bm-1">
-  <script src="./gsv3-config.js?v=20261129-v3bm-1"></script>
+  <link rel="stylesheet" href="./gsv3-admin.css?v=20261129-v3bm-2">
+  <script src="./gsv3-config.js?v=20261129-v3bm-2"></script>
   <!-- Logik domain dikongsi dengan backend GAS: pengesahan klien = pengesahan pelayan. -->
-  <script src="../gas/GsV3Schema.js?v=20261129-v3bm-1"></script>
-  <script src="../gas/GsV3Domain.js?v=20261129-v3bm-1"></script>
-  <script defer src="./gsv3-admin.js?v=20261129-v3bm-1"></script>
+  <script src="../gas/GsV3Schema.js?v=20261129-v3bm-2"></script>
+  <script src="../gas/GsV3Domain.js?v=20261129-v3bm-2"></script>
+  <script defer src="./gsv3-admin.js?v=20261129-v3bm-2"></script>
 </head>
 <body class="bm">
   <a class="skip" href="#main">Langkau ke kandungan</a>
@@ -52,10 +52,8 @@
           <div><p class="kicker">Akses terhad</p><h1 id="h-login">Log masuk pentadbir</h1></div>
         </div>
         <p class="help bm-lead">Hanya akaun Google yang telah diluluskan sebagai <b>Admin</b> atau <b>Urusetia</b> boleh masuk. Log masuk Google sahaja tidak memberi akses.</p>
-        <button type="button" class="btn btn-xl btn-block bm-google" id="googleBtn">
-          <svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.25 5.48-4.76 7.18l7.73 6C44.42 38.03 46.98 31.86 46.98 24.55z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.2C.92 16.46 0 20.12 0 24s.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.92 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
-          <span class="btn-label">Log masuk dengan Google</span>
-        </button>
+        <!-- Butang rasmi Google Identity Services dilukis di sini selepas pelayan mengeluarkan nonce sekali guna. -->
+        <div class="bm-gis" id="gisBtn" aria-live="polite"><span class="bm-gis-wait" id="gisWait">Menyediakan log masuk Google…</span></div>
         <div class="bm-demo-ids" id="demoIds" hidden>
           <p class="help">Mod demo: pilih identiti Google tiruan untuk menguji kawalan akses.</p>
           <div class="bm-demo-grid">
@@ -85,6 +83,11 @@
         </div>
       </div>
       <div class="wrap lift stack-lg">
+        <div class="bm-outcome" id="outcome" role="status" aria-live="polite" hidden>
+          <span class="bm-outcome-ico" aria-hidden="true"></span>
+          <div class="bm-outcome-text"><strong id="outcomeTitle"></strong><span id="outcomeDetail"></span></div>
+          <button type="button" class="icon-btn" id="outcomeClose" aria-label="Tutup makluman"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
         <div class="kpi-row" id="kpis"></div>
         <div class="bm-readonly" id="readonlyNote" hidden role="note">Akaun Urusetia: paparan baca sahaja. Hanya Admin boleh mencipta, menyunting atau menukar status batch.</div>
         <div class="bm-toolbar">
@@ -110,6 +113,7 @@
         <p class="bm-idline" id="formId" hidden></p>
         <div class="bm-form-err" id="formErr" role="alert" hidden></div>
         <div class="field"><label for="fName">Nama batch</label><input id="fName" name="name" class="input" maxlength="80" required><p class="err" data-err="name" hidden></p></div>
+        <div class="field"><label for="fDesc">Penerangan batch <small class="bm-opt">pilihan · dipaparkan kepada penjaga apabila portal dibuka</small></label><textarea id="fDesc" name="description" class="input" rows="3" maxlength="1000" placeholder="Contoh: Kem dua hari satu malam untuk peserta 7–12 tahun. Bawa pakaian solat dan botol air."></textarea><p class="bm-count" id="descCount" aria-live="off">0 / 1000</p><p class="err" data-err="description" hidden></p></div>
         <div class="bm-row">
           <div class="field"><label for="fYear">Tahun program</label><input id="fYear" name="programmeYear" class="input mono" inputmode="numeric" maxlength="4" required><p class="err" data-err="programmeYear" hidden></p></div>
           <fieldset class="field bm-type">
@@ -169,7 +173,23 @@
         <div><p class="kicker">Log audit</p><h2 id="aTitle"></h2></div>
         <button type="button" class="icon-btn" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </header>
-      <div class="bm-sheet-body"><ol class="bm-audit" id="auditList"></ol></div>
+      <div class="bm-sheet-body"><p class="bm-chain" id="auditChain" role="status"></p><ol class="bm-audit" id="auditList"></ol></div>
+    </div>
+  </dialog>
+
+  <!-- Probe serentak QA (staging, ADMIN, GSV3_QA_MODE=1 sahaja) -->
+  <dialog class="bm-sheet" id="qaDlg" aria-labelledby="qaTitle">
+    <div>
+      <header class="bm-sheet-head">
+        <div><p class="kicker">QA staging · bukan pendaftaran sebenar</p><h2 id="qaTitle">Probe serentak</h2></div>
+        <button type="button" class="icon-btn" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </header>
+      <div class="bm-sheet-body">
+        <p class="help" id="qaIntro"></p>
+        <div class="bm-row"><div class="field"><label for="qaN">Bilangan permintaan serentak</label><input id="qaN" class="input mono" inputmode="numeric" maxlength="2" value="8"></div></div>
+        <button type="button" class="btn btn-primary" id="qaRun">Jalankan probe</button>
+        <div class="bm-qa-out" id="qaOut" aria-live="polite"></div>
+      </div>
     </div>
   </dialog>
 

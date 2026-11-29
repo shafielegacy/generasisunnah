@@ -1,6 +1,7 @@
 'use strict';
 // Muat fail V3 GAS ke dalam satu konteks vm (seperti satu projek Apps Script). Tiada panggilan Google.
-const fs = require('node:fs'), vm = require('node:vm'), path = require('node:path');
+const fs = require('node:fs'), vm = require('node:vm'), path = require('node:path'), crypto = require('node:crypto');
+const sha256Hex = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('hex');
 const ROOT = path.join(__dirname, '..', '..');
 const FILES = ['GsV3Schema.js', 'GsV3Domain.js', 'GsV3MemoryStore.js', 'GsV3Service.js', 'GsV3Auth.js', 'GsV3Api.js', 'GsV3SheetStore.js'];
 function loadV3(extra) {
@@ -19,7 +20,7 @@ function makeCtx(g, opts) {
   const clock = { t: g.gsv3ParseMyt_(opts.now || '2027-01-10T09:00') };
   const store = opts.store || g.gsv3MemoryStore_(opts.seed);
   const lock = opts.lock || g.gsv3MemoryLock_();
-  const ctx = { store, lock, now: () => clock.t, newId: p => p + '-' + String(++seq).padStart(6, '0'),
+  const ctx = { store, lock, now: () => clock.t, newId: p => p + '-' + String(++seq).padStart(6, '0'), sha256Hex, idemKey: opts.idemKey || '',
     actor: ('actor' in opts) ? opts.actor : { email: 'admin@contoh.test', role: 'ADMIN', sub: '100000000000000000001' }, requestId: 'req-test' };
   ctx.clock = clock;
   ctx.at = s => { clock.t = g.gsv3ParseMyt_(s); };
@@ -41,4 +42,4 @@ function throwsCode(fn, code) {
   }
   throw new Error('Jangkaan ralat ' + code + ' tetapi tiada ralat');
 }
-module.exports = { loadV3, makeCtx, test, done, throwsCode, ROOT };
+module.exports = { loadV3, makeCtx, test, done, throwsCode, ROOT, sha256Hex };

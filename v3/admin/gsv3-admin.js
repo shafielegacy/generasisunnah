@@ -1,8 +1,10 @@
 /* Generasi Sunnah V3 — Pengurus Batch (frontend admin).
  * - Pengesahan medan menggunakan GsV3Domain.js yang SAMA dengan backend (pelayan tetap berautoriti).
  * - Token sesi + CSRF disimpan dalam memori tab sahaja (tidak dalam localStorage/URL).
- * - Google Identity Services initCodeClient (popup) + state sekali guna + pengesah PKCE dalam tab,
- *   diadaptasi daripada corak UPKK Admin G23.2. Tiada token/klien UPKK digunakan.
+ * - Google Identity Services (aliran ID token, butang rasmi) + nonce sekali guna daripada pelayan +
+ *   pengikat tab (rahsia tab; hanya hash dihantar). BUKAN PKCE: GIS tidak menyokong PKCE untuk aliran ini.
+ *   Pelayan mengesahkan token melalui Google tokeninfo dan menyemak nonce/aud/iss/exp. Tiada client secret.
+ *   Tiada token/klien UPKK digunakan.
  * - ?demo=1 menggunakan backend tiruan dalam pelayar (gsv3-demo.js) dengan data rekaan sahaja.
  */
 (() => {
@@ -12,7 +14,7 @@
   const ENDPOINT_RE = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
   const $ = s => document.querySelector(s);
   const $$ = s => Array.from(document.querySelectorAll(s));
-  const S = { token: '', csrf: '', role: '', email: '', batches: [], filter: 'ALL', q: '', pendingGoogle: null, preparing: null, busy: false };
+  const S = { token: '', csrf: '', role: '', email: '', qa: false, batches: [], filter: 'ALL', q: '', pendingGoogle: null, preparing: null, refreshTimer: 0, busy: false, gisReady: false, lastChanged: '' };
 
   /* ---------------- Utiliti ---------------- */
   function el(tag, props, ...kids) {
@@ -46,11 +48,29 @@
     $('#toasts').append(t);
     setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 320); }, 3800);
   }
+  /** Makluman hasil yang kekal (berbeza daripada toast) supaya admin nampak apa yang berlaku dan pada batch mana. */
+  function outcome(title, detail, tone, batchId) {
+    const box = $('#outcome');
+    if (!box) return;
+    if (!title) { box.hidden = true; return; }
+    box.className = 'bm-outcome ' + (tone || 'ok');
+    $('#outcomeTitle').textContent = title;
+    $('#outcomeDetail').textContent = (detail ? detail + ' · ' : '') + new Intl.DateTimeFormat('ms-MY', { timeZone: 'Asia/Kuala_Lumpur', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date());
+    box.hidden = false;
+    S.lastChanged = batchId || '';
+  }
+  function report(title, detail, tone, batchId) { outcome(title, detail, tone, batchId); toast(title, tone === 'ok' ? 'ok' : tone === 'bad' ? '' : tone); }
   function busy(btn, on) { if (!btn) return; btn.classList.toggle('is-busy', on); btn.disabled = on; }
 
   /* ---------------- Pengangkutan RPC ---------------- */
-  async function rpc(action, ...args) {
-    const body = { action, args, requestId: rid() };
+  const rpc = (action, ...args) => rpcRaw(rid(), action, args);
+  /** Mutasi dengan requestId tetap (idempotensi pelayan). */
+  const rpcWith = (requestId, action, ...args) => rpcRaw(requestId, action, [S.token, S.csrf, ...args]).then(r => {
+    if (!r.ok && (r.code === 'AUTH' || r.code === 'CSRF')) leave(r.error);
+    return r;
+  });
+  async function rpcRaw(requestId, action, args) {
+    const body = { action, args, requestId };
     if (DEMO) return window.GSV3_DEMO.rpc(body);
     if (!ENDPOINT_RE.test(String(CFG.endpoint || ''))) return { ok: false, code: 'NOT_CONFIGURED', error: 'Endpoint V3 staging belum dikonfigurasi.' };
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 30000);
@@ -71,18 +91,18 @@
   }
   const mutate = (action, ...args) => call(action, S.csrf, ...args);
 
-  /* ---------------- Google Sign-In ---------------- */
+  /* ---------------- Google Sign-In (ID token + nonce) ---------------- */
   function loadGis() {
-    if (window.google?.accounts?.oauth2?.initCodeClient) return Promise.resolve();
+    if (window.google?.accounts?.id?.initialize) return Promise.resolve();
     return new Promise((resolve, reject) => {
       const s = el('script', { src: 'https://accounts.google.com/gsi/client', async: true });
       const t = setTimeout(() => { s.remove(); reject(new Error('timeout')); }, 15000);
-      s.onload = () => { clearTimeout(t); window.google?.accounts?.oauth2?.initCodeClient ? resolve() : reject(new Error('gis')); };
+      s.onload = () => { clearTimeout(t); window.google?.accounts?.id?.initialize ? resolve() : reject(new Error('gis')); };
       s.onerror = () => { clearTimeout(t); reject(new Error('gis')); };
       document.head.append(s);
     });
   }
-  /** Sediakan state + pengesah SEBELUM klik supaya popup dibuka terus daripada gerak isyarat pengguna. */
+  /** Minta nonce sekali guna daripada pelayan, kemudian lukis butang Google yang terikat pada nonce itu. */
   async function prepareGoogle() {
     if (S.preparing) return S.preparing;
     if (S.token) return;
@@ -90,60 +110,69 @@
     try { await S.preparing; } finally { S.preparing = null; }
   }
   async function prepareGoogleNow() {
-    $('#googleBtn').disabled = true;
+    clearTimeout(S.refreshTimer);
+    S.pendingGoogle = null;
+    $('#gisWait').hidden = false; $('#gisWait').textContent = 'Menyediakan log masuk Google…';
+    $$('[data-demo-id]').forEach(b => { b.disabled = true; });
     try {
       if (!DEMO) await loadGis();
-      const verifier = hex(32);
-      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+      const tabSecret = hex(32);
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(tabSecret)));
       const challenge = btoa(String.fromCharCode(...digest)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
       const at = Date.now();
       const r = await rpc('v3.authBegin', challenge, 'STAFF');
-      if (!r.ok || !/^gsv3-[a-f0-9]{64}$/.test(r.data?.state || '') || !/^\d+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(r.data?.clientId || '')) {
+      if (!r.ok || !/^[a-f0-9]{64}$/.test(r.data?.nonce || '') || !/^\d+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(r.data?.clientId || '')) {
+        $('#gisWait').textContent = 'Log masuk Google belum tersedia.';
         loginMsg(r.error || 'Log masuk Google belum tersedia.', 'bad'); return;
       }
-      S.pendingGoogle = { state: r.data.state, clientId: r.data.clientId, verifier, expiresAt: at + r.data.expiresIn * 1000 - 15000 };
+      const ttl = Math.max(60, Number(r.data.expiresIn) || 0) * 1000;
+      S.pendingGoogle = { nonce: r.data.nonce, clientId: r.data.clientId, tabSecret, expiresAt: at + ttl - 30000 };
+      // Nonce tamat -> sediakan semula secara automatik supaya butang sentiasa sah.
+      S.refreshTimer = setTimeout(() => { if (!S.token) void prepareGoogle(); }, ttl - 45000);
+      if (DEMO) { $('#gisWait').hidden = true; $$('[data-demo-id]').forEach(b => { b.disabled = false; }); return; }
+      window.google.accounts.id.initialize({
+        client_id: r.data.clientId, nonce: r.data.nonce, callback: onCredential, auto_select: false,
+        cancel_on_tap_outside: true, context: 'signin', ux_mode: 'popup', itp_support: true, use_fedcm_for_button: true
+      });
+      const box = $('#gisBtn');
+      box.querySelectorAll(':scope > div:not(#gisWait)').forEach(n => n.remove());
+      const slot = el('div', { class: 'bm-gis-slot' }); box.append(slot);
+      window.google.accounts.id.renderButton(slot, { type: 'standard', theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill', logo_alignment: 'left', width: 300, locale: 'ms' });
+      $('#gisWait').hidden = true;
+      S.gisReady = true;
     } catch (_) {
+      $('#gisWait').textContent = 'Google Identity Services tidak dapat dimuatkan.';
       loginMsg('Google Identity Services tidak dapat dimuatkan. Semak sambungan dan cuba lagi.', 'bad');
-    } finally { $('#googleBtn').disabled = false; }
+    }
   }
-  async function exchange(attempt, code) {
-    loginMsg('Mengesahkan akaun…');
-    const r = await rpc('v3.authExchange', attempt.state, attempt.verifier, code);
+  function onCredential(resp) {
+    const attempt = S.pendingGoogle;
+    if (S.token || S.busy) return;
+    if (!attempt || Date.now() >= attempt.expiresAt) { loginMsg('Sesi log masuk tamat. Butang Google telah disediakan semula; cuba sekali lagi.', 'bad'); void prepareGoogle(); return; }
+    if (typeof resp?.credential !== 'string') { loginMsg('Pengesahan Google dibatalkan.', 'bad'); void prepareGoogle(); return; }
+    S.pendingGoogle = null; // nonce sekali guna
+    void exchange(attempt, resp.credential);
+  }
+  async function exchange(attempt, credential) {
+    S.busy = true;
+    loginMsg('Mengesahkan akaun dengan pelayan…');
+    const r = await rpc('v3.authExchange', attempt.nonce, attempt.tabSecret, credential);
+    S.busy = false;
     if (!r.ok) { loginMsg(r.error, 'bad'); void prepareGoogle(); return; }
     enter(r.data);
   }
-  function beginGoogle(demoId) {
-    if (S.token || S.busy) return;
+  function demoSignIn(who) {
     const attempt = S.pendingGoogle;
-    if (!attempt || Date.now() >= attempt.expiresAt) {
-      // Live: popup mesti dibuka terus daripada klik, jadi minta pengguna tekan semula selepas sedia.
-      // Demo: tiada popup sebenar, jadi teruskan sebaik sahaja state tersedia.
-      loginMsg('Menyediakan sesi Google…' + (DEMO ? '' : ' tekan sekali lagi.'));
-      const p = prepareGoogle();
-      if (DEMO) p.then(() => { if (S.pendingGoogle) beginGoogle(demoId); });
-      return;
-    }
-    S.pendingGoogle = null;
-    loginMsg('Membuka pengesahan Google…');
-    if (DEMO) {
-      window.GSV3_DEMO.googleCode(attempt.state, demoId || 'admin').then(code => exchange(attempt, code));
-      return;
-    }
-    try {
-      window.google.accounts.oauth2.initCodeClient({
-        client_id: attempt.clientId, scope: 'openid email', ux_mode: 'popup', state: attempt.state, include_granted_scopes: false,
-        callback: resp => {
-          if (resp?.error || typeof resp?.code !== 'string' || resp.state !== attempt.state) { loginMsg('Pengesahan Google dibatalkan.', 'bad'); void prepareGoogle(); return; }
-          void exchange(attempt, resp.code);
-        },
-        error_callback: err => { loginMsg(err?.type === 'popup_failed_to_open' ? 'Pelayar menyekat tetingkap Google. Benarkan pop-up dan cuba lagi.' : 'Pengesahan Google dibatalkan.', 'bad'); void prepareGoogle(); }
-      }).requestCode();
-    } catch (_) { loginMsg('Google Sign-In gagal dimulakan.', 'bad'); void prepareGoogle(); }
+    if (!attempt) { void prepareGoogle(); return; }
+    loginMsg('Membuka pengesahan Google (tiruan)…');
+    window.GSV3_DEMO.googleCredential(attempt.nonce, who).then(credential => onCredential({ credential }));
   }
   function loginMsg(text, tone) { const m = $('#loginMsg'); m.textContent = text || ''; m.className = 'bm-msg' + (tone ? ' ' + tone : ''); }
 
   function enter(sess) {
-    Object.assign(S, { token: sess.token, csrf: sess.csrf, role: sess.role, email: sess.email });
+    clearTimeout(S.refreshTimer);
+    Object.assign(S, { token: sess.token, csrf: sess.csrf, role: sess.role, email: sess.email, qa: !!sess.qa });
+    if (window.google?.accounts?.id?.disableAutoSelect) try { window.google.accounts.id.disableAutoSelect(); } catch (_) { /* tiada */ }
     $('#loginView').hidden = true; $('#dashView').hidden = false; $('#userBox').hidden = false;
     $('#userEmail').textContent = sess.email; $('#userRole').textContent = sess.role;
     $('#userAvatar').textContent = (sess.email || '?').slice(0, 1).toUpperCase();
@@ -153,7 +182,8 @@
     void refresh();
   }
   function leave(message) {
-    Object.assign(S, { token: '', csrf: '', role: '', email: '', batches: [] });
+    Object.assign(S, { token: '', csrf: '', role: '', email: '', qa: false, batches: [] });
+    outcome(null);
     $$('dialog[open]').forEach(d => d.close());
     $('#loginView').hidden = false; $('#dashView').hidden = true; $('#userBox').hidden = true;
     loginMsg(message || '', message ? 'bad' : '');
@@ -207,6 +237,10 @@
     $('#batchGrid').replaceChildren(...(list.length ? list.map(card) : [el('div', { class: 'bm-empty' },
       el('p', { text: S.batches.length ? 'Tiada batch sepadan dengan penapis ini.' : 'Belum ada batch V3.' }),
       S.role === 'ADMIN' && !S.batches.some(b => !isLegacy(b)) ? el('button', { type: 'button', class: 'btn btn-primary', text: 'Cipta batch pertama', onclick: () => openForm() }) : null)]));
+    if (S.lastChanged) {
+      const c = document.querySelector('[data-batch="' + S.lastChanged + '"]');
+      if (c && c.scrollIntoView && !c.dataset.seen) { c.dataset.seen = '1'; c.scrollIntoView({ block: 'nearest' }); }
+    }
   }
   const kpi = (label, value, foot) => el('div', { class: 'kpi' }, el('small', { text: label }), el('strong', { text: value }), el('div', { class: 'kpi-foot', text: foot }));
 
@@ -224,7 +258,9 @@
       el('dt', { text: 'Pendaftaran' }), el('dd', { text: legacy ? 'Google Form GS26 asal' : fmtRange(b.registrationOpensAt, b.registrationClosesAt) }),
       el('dt', { text: 'Yuran' }), el('dd', { text: legacy ? 'Rujuk rekod GS26' : gsv3FormatSen_(b.feeSen) }),
       b.venue ? el('dt', { text: 'Lokasi' }) : null, b.venue ? el('dd', { text: b.venue }) : null);
-    const nodes = [head, el('div', { class: 'bm-badges', style: 'justify-content:flex-start' }, type), meta];
+    const nodes = [head, el('div', { class: 'bm-badges', style: 'justify-content:flex-start' }, type)];
+    if (b.description) nodes.push(el('p', { class: 'bm-desc', text: b.description }));
+    nodes.push(meta);
     if (legacy) {
       nodes.push(el('p', { class: 'bm-note', text: 'Baca sahaja. Kuota, peserta, kehadiran dan sijil Batch 1/2 kekal dalam spreadsheet GS26 (DASHBOARD KUOTA). V3 tidak menyalin atau mengubah rekod ini.' }));
     } else {
@@ -237,7 +273,7 @@
     }
     nodes.push(el('div', { class: 'bm-reg ' + reg[1] }, el('span', { class: 'dot', 'aria-hidden': 'true' }), reg[0]));
     if (!legacy && S.role === 'ADMIN') nodes.push(actions(b));
-    return el('article', { class: 'bm-card' + (legacy ? ' legacy' : ''), 'data-batch': b.batchId, 'aria-label': b.name }, nodes);
+    return el('article', { class: 'bm-card' + (legacy ? ' legacy' : '') + (S.lastChanged === b.batchId ? ' just-changed' : ''), 'data-batch': b.batchId, 'aria-label': b.name }, nodes);
   }
   function actions(b) {
     const box = el('div', { class: 'bm-actions' });
@@ -250,6 +286,8 @@
     if ((b.status === 'DRAFT' || b.status === 'ARCHIVED') && b.stats.totalRecords === 0 && b.stats.held === 0)
       box.append(el('button', { type: 'button', class: 'btn btn-sm btn-outline', 'data-act': 'delete', text: 'Padam', onclick: () => removeBatch(b) }));
     box.append(el('button', { type: 'button', class: 'btn btn-sm btn-outline', 'data-act': 'audit', text: 'Audit', onclick: () => showAudit(b) }));
+    if (S.qa && b.status === 'OPEN' && String(b.name).startsWith('[QA]'))
+      box.append(el('button', { type: 'button', class: 'btn btn-sm btn-soft', 'data-act': 'qa', text: 'Probe serentak (QA)', onclick: () => openQa(b) }));
     return box;
   }
 
@@ -271,7 +309,7 @@
   }
   function uncertain(r) {
     if (r && (r.uncertain || r.code === 'NETWORK')) {
-      toast('Status tindakan tidak pasti. Senarai dimuat semula. Jangan ulang sebelum menyemak.', 'warn');
+      report('Status tindakan tidak pasti', (r.error ? r.error + ' ' : '') + 'Senarai dimuat semula; semak batch sebelum mengulang.', 'warn');
       void refresh(); return true;
     }
     return false;
@@ -289,8 +327,8 @@
     if (!confirm) return;
     const r = await mutate('v3.batchStatus', b.batchId, to, b.version, confirm);
     if (uncertain(r)) return;
-    if (!r.ok) { toast(r.error); if (r.code === 'STALE') void refresh(); return; }
-    toast(`${b.batchId}: status kini ${GSV3_STATUS_LABELS[r.data.status]}.`, 'ok');
+    if (!r.ok) { report('Status tidak ditukar', r.error, 'bad', b.batchId); if (r.code === 'STALE') void refresh(); return; }
+    report(`${b.batchId}: status kini ${GSV3_STATUS_LABELS[r.data.status]}`, r.data.duplicate ? 'Permintaan berganda dikesan; tiada perubahan kali kedua' : 'Versi ' + r.data.version + ' · direkod dalam log audit', 'ok', b.batchId);
     void refresh();
   }
   async function removeBatch(b) {
@@ -299,21 +337,26 @@
     if (!confirm) return;
     const r = await mutate('v3.batchDelete', b.batchId, b.version, confirm);
     if (uncertain(r)) return;
-    if (!r.ok) { toast(r.error); void refresh(); return; }
-    toast(`${b.batchId} dipadam.`, 'ok'); void refresh();
+    if (!r.ok) { report('Batch tidak dipadam', r.error, 'bad', b.batchId); void refresh(); return; }
+    report(`${b.batchId} dipadam`, 'Batch_ID tidak akan digunakan semula · log audit dikekalkan', 'ok'); void refresh();
   }
   async function showAudit(b) {
     $('#aTitle').textContent = b.batchId + ' · ' + b.name;
     $('#auditList').replaceChildren(el('li', { text: 'Memuatkan…' }));
+    $('#auditChain').textContent = 'Menyemak rantaian audit…'; $('#auditChain').className = 'bm-chain';
     $('#auditDlg').showModal();
-    const r = await call('v3.audit', b.batchId);
+    const [r, v] = await Promise.all([call('v3.audit', b.batchId), call('v3.auditVerify')]);
+    if (v.ok) {
+      $('#auditChain').textContent = v.data.ok ? `Rantaian audit sah · ${v.data.count} rekod · kepala ${v.data.head}` : `AMARAN: rantaian audit rosak pada rekod #${v.data.brokenAt}. ${v.data.reason}`;
+      $('#auditChain').className = 'bm-chain ' + (v.data.ok ? 'ok' : 'bad');
+    } else { $('#auditChain').textContent = v.error || 'Semakan rantaian gagal.'; $('#auditChain').className = 'bm-chain bad'; }
     $('#auditList').replaceChildren(...(r.ok ? (r.data.length ? r.data.map(a => el('li', {},
       el('b', { text: a.action.replace('BATCH_', '').replace('_', ' ') + ' · ' + fmtDate(a.at) }), el('span', { text: a.actorEmail + ' (' + a.actorRole + ')' }),
       el('code', { text: a.afterJson }))) : [el('li', { text: 'Tiada rekod audit.' })]) : [el('li', { text: r.error })]));
   }
 
   /* ---------------- Borang cipta/sunting ---------------- */
-  const FORM_FIELDS = ['name', 'programmeYear', 'programmeType', 'startAt', 'endAt', 'registrationOpensAt', 'registrationClosesAt', 'quota', 'feeMyr', 'venue', 'notes'];
+  const FORM_FIELDS = ['name', 'description', 'programmeYear', 'programmeType', 'startAt', 'endAt', 'registrationOpensAt', 'registrationClosesAt', 'quota', 'feeMyr', 'venue', 'notes'];
   let editing = null;
   function formValues() {
     const f = $('#batchForm'), v = {};
@@ -335,7 +378,7 @@
     editing = b || null;
     const f = $('#batchForm');
     const now = new Date(Date.now() + 8 * 3600 * 1000);
-    const v = b ? gsv3BatchToInput_(b) : { name: '', programmeYear: String(now.getUTCFullYear() + 1), programmeType: 'DAY_PROGRAMME', startAt: '', endAt: '', registrationOpensAt: '', registrationClosesAt: '', quota: '', feeMyr: '', venue: '', notes: '' };
+    const v = b ? gsv3BatchToInput_(b) : { name: '', description: '', programmeYear: String(now.getUTCFullYear() + 1), programmeType: 'DAY_PROGRAMME', startAt: '', endAt: '', registrationOpensAt: '', registrationClosesAt: '', quota: '', feeMyr: '', venue: '', notes: '' };
     for (const k of FORM_FIELDS) {
       if (k === 'programmeType') f.querySelectorAll('input[name="programmeType"]').forEach(r => { r.checked = r.value === v.programmeType; r.disabled = !!(b && b.stats.totalRecords > 0); });
       else f.elements[k].value = v[k] === undefined || v[k] === null ? '' : String(v[k]);
@@ -345,6 +388,7 @@
     $('#formId').hidden = !b; $('#formId').textContent = b ? 'Batch_ID ' + b.batchId + ' (kekal) · versi ' + b.version : '';
     f.querySelector('#formSubmit .btn-label').textContent = b ? 'Simpan perubahan' : 'Simpan sebagai draf';
     showErrors(null);
+    descCount();
     f.dataset.requestId = rid();
     $('#formDlg').showModal();
     f.elements.name.focus();
@@ -363,7 +407,8 @@
       const orig = gsv3BatchToInput_(editing), patch = {};
       for (const k of FORM_FIELDS) if (String(v[k] ?? '') !== String(orig[k] ?? '')) patch[k] = v[k];
       if (!Object.keys(patch).length) { busy(btn, false); $('#formDlg').close(); toast('Tiada perubahan.'); return; }
-      r = await mutate('v3.batchUpdate', editing.batchId, patch, editing.version, '');
+      const updRid = rid();
+      r = await rpcWith(updRid, 'v3.batchUpdate', editing.batchId, patch, editing.version, '');
       if (!r.ok && r.code === 'CONFIRM_REQUIRED') {
         busy(btn, false);
         const reasons = String(r.fields?._confirm || '').split(/(?<=\.)\s+/).filter(Boolean);
@@ -371,7 +416,7 @@
           body: [el('ul', {}, reasons.map(x => el('li', { text: x })))] });
         if (!confirm) return;
         busy(btn, true);
-        r = await mutate('v3.batchUpdate', editing.batchId, patch, editing.version, confirm);
+        r = await rpcWith(rid(), 'v3.batchUpdate', editing.batchId, patch, editing.version, confirm);
       }
     }
     busy(btn, false);
@@ -382,7 +427,55 @@
       return;
     }
     $('#formDlg').close();
-    toast(editing ? `${r.data.batchId} dikemas kini (versi ${r.data.version}).` : `Batch ${r.data.batchId} dicipta sebagai draf.`, 'ok');
+    if (editing) report(`${r.data.batchId} dikemas kini`, 'Versi ' + r.data.version + (r.data.changed?.length ? ' · medan: ' + r.data.changed.join(', ') : ''), 'ok', r.data.batchId);
+    else report(r.data.duplicate ? `Batch ${r.data.batchId} sudah wujud` : `Batch ${r.data.batchId} dicipta sebagai draf`,
+      r.data.duplicate ? 'Klik berganda dikesan; tiada batch kedua dicipta' : 'Belum diterbitkan. Tekan "Terbit & buka" apabila sedia.', 'ok', r.data.batchId);
+    void refresh();
+  }
+
+  function descCount() {
+    const t = $('#batchForm').elements.description, c = $('#descCount');
+    if (t && c) c.textContent = t.value.length + ' / 1000';
+  }
+
+  /* ---------------- Probe serentak QA (staging) ---------------- */
+  let qaBatch = null;
+  function openQa(b) {
+    qaBatch = b;
+    $('#qaTitle').textContent = 'Probe serentak · ' + b.batchId;
+    $('#qaIntro').textContent = `Menghantar permintaan tempahan tempat SERENTAK ke Apps Script untuk "${b.name}" (kuota ${b.quota}, digunakan ${b.stats.used}). ` +
+      'Hasil yang betul: tepat sebanyak tempat berbaki berjaya, selebihnya ditolak "kuota penuh", dan cap masa pelayan menunjukkan pelaksanaan bertindih yang disirikan oleh LockService.';
+    $('#qaOut').replaceChildren();
+    $('#qaDlg').showModal();
+  }
+  async function runQa() {
+    const n = Math.min(Math.max(parseInt($('#qaN').value, 10) || 8, 2), 30);
+    const btn = $('#qaRun'); busy(btn, true);
+    const t0 = Date.now();
+    const results = await Promise.all(Array.from({ length: n }, (_, i) => rpcWith(rid(), 'v3.qaReserve', qaBatch.batchId, 'qa' + hex(12) + 'n' + i)
+      .then(res => ({ i, sentAt: t0, doneAt: Date.now(), res }))));
+    busy(btn, false);
+    const rows = results.map(x => {
+      let timing = x.res.ok ? x.res.data.timing : null;
+      if (!timing && x.res.fields && x.res.fields._timing) try { timing = JSON.parse(x.res.fields._timing); } catch (_) { timing = null; }
+      return { i: x.i, ok: x.res.ok, code: x.res.ok ? 'RESERVED' : x.res.code, timing };
+    });
+    const timed = rows.filter(x => x.timing && x.timing.startedAt && x.timing.finishedAt);
+    // Pertindihan: dua pelaksanaan pelayan berbeza yang selang [mula, selesai] bersilang.
+    let overlaps = 0, maxParallel = 0;
+    timed.forEach((a, i) => timed.forEach((b, j) => { if (i < j && a.timing.startedAt < b.timing.finishedAt && b.timing.startedAt < a.timing.finishedAt) overlaps++; }));
+    timed.forEach(a => { maxParallel = Math.max(maxParallel, timed.filter(b => b.timing.startedAt <= a.timing.startedAt && a.timing.startedAt < b.timing.finishedAt).length); });
+    const reserved = rows.filter(x => x.code === 'RESERVED').length, full = rows.filter(x => x.code === 'QUOTA_FULL').length;
+    const other = rows.filter(x => x.code !== 'RESERVED' && x.code !== 'QUOTA_FULL');
+    const expected = Math.max(0, qaBatch.quota - qaBatch.stats.used);
+    const pass = reserved === Math.min(expected, n) && reserved + full === n && overlaps > 0;
+    const evidence = { batchId: qaBatch.batchId, quota: qaBatch.quota, usedBefore: qaBatch.stats.used, requests: n, reserved, quotaFull: full,
+      other: other.map(x => x.code), overlappingPairs: overlaps, maxParallelServerExecutions: maxParallel, verdict: pass ? 'PASS' : 'SEMAK', rows };
+    window.GSV3_QA_LAST = evidence;
+    $('#qaOut').replaceChildren(
+      el('p', { class: 'bm-chain ' + (pass ? 'ok' : 'bad'), 'data-qa-verdict': pass ? 'PASS' : 'SEMAK', text: (pass ? 'PASS' : 'SEMAK') + ` · ${reserved} berjaya (jangkaan ${Math.min(expected, n)}), ${full} kuota penuh, ${other.length} lain · ${overlaps} pasangan pelaksanaan bertindih, maksimum ${maxParallel} serentak` }),
+      el('pre', { class: 'bm-qa-json', text: JSON.stringify(evidence, null, 1) }),
+      el('button', { type: 'button', class: 'btn btn-outline btn-sm', text: 'Salin bukti JSON', onclick: () => navigator.clipboard?.writeText(JSON.stringify(evidence)).then(() => toast('Bukti disalin.', 'ok')) }));
     void refresh();
   }
 
@@ -392,14 +485,16 @@
       $('#envRibbon').classList.add('demo');
       $('#envText').textContent = 'MOD DEMO · data rekaan sahaja · tiada sambungan Google atau GS26';
       $('#envChip').textContent = 'DEMO'; $('#envChip').classList.add('demo');
-      $('#demoIds').hidden = false; $('#googleBtn').hidden = true;
-      $$('[data-demo-id]').forEach(btn => btn.addEventListener('click', () => beginGoogle(btn.dataset.demoId)));
+      $('#demoIds').hidden = false;
+      $$('[data-demo-id]').forEach(btn => btn.addEventListener('click', () => demoSignIn(btn.dataset.demoId)));
     } else if (!ENDPOINT_RE.test(String(CFG.endpoint || ''))) {
       const n = $('#configNote'); n.hidden = false;
       n.append('Endpoint V3 staging belum dikonfigurasi dalam gsv3-config.js. ', el('a', { href: '?demo=1', text: 'Buka mod demo' }), ' untuk menyemak antara muka dengan data rekaan.');
-      $('#googleBtn').disabled = true;
+      $('#gisWait').textContent = 'Log masuk Google belum dikonfigurasi.';
     }
-    $('#googleBtn').addEventListener('click', () => beginGoogle());
+    $('#outcomeClose').addEventListener('click', () => outcome(null));
+    $('#batchForm').elements.description.addEventListener('input', descCount);
+    $('#qaRun').addEventListener('click', runQa);
     $('#logoutBtn').addEventListener('click', logout);
     $('#refreshBtn').addEventListener('click', refresh);
     $('#newBtn').addEventListener('click', () => openForm());
@@ -411,7 +506,7 @@
   /** Mod demo: muat backend tiruan (fail GAS yang sama + gsv3-demo.js) secara berurutan. */
   function loadScripts(list) {
     return list.reduce((p, src) => p.then(() => new Promise((res, rej) => {
-      const s = el('script', { src: src + '?v=20261129-v3bm-1' }); s.onload = res; s.onerror = () => rej(new Error(src)); document.head.append(s);
+      const s = el('script', { src: src + '?v=20261129-v3bm-2' }); s.onload = res; s.onerror = () => rej(new Error(src)); document.head.append(s);
     })), Promise.resolve());
   }
   if (DEMO) loadScripts(['../gas/GsV3MemoryStore.js', '../gas/GsV3Service.js', '../gas/GsV3Auth.js', '../gas/GsV3Api.js', './gsv3-demo.js'])

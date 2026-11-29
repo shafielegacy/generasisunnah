@@ -40,13 +40,16 @@
   const randomHex = n => toHex(crypto.getRandomValues(new Uint8Array(n)));
 
   const CLIENT = '000000000000-demo-tiruan.apps.googleusercontent.com';
-  const cache = new Map(), google = new Map();
+  const cache = new Map(), issued = new Set();
   const env = {
-    config: { clientId: CLIENT, clientSecret: 'demo-bukan-rahsia-sebenar', bootstrapAdmins: [] },
+    config: { clientId: CLIENT, bootstrapAdmins: [] },
     cache: { get: k => { const v = cache.get(k); return v && v.exp > Date.now() ? v.v : null; }, put: (k, v, ttl) => cache.set(k, { v, exp: Date.now() + ttl * 1000 }), remove: k => cache.delete(k) },
     randomHex, sha256Hex: s => toHex(sha256Bytes(s)), sha256B64Url: s => b64url(sha256Bytes(s)),
-    decodeJwtPayload: t => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))),
-    exchangeCode: code => { const c = google.get(code); google.delete(code); if (!c) throw GsV3Error('AUTH', 'Kod demo tidak sah.'); return { id_token: 'h.' + b64url(new TextEncoder().encode(JSON.stringify(c))) + '.s' }; },
+    /* "tokeninfo" tiruan: hanya token yang dikeluarkan oleh Google tiruan di bawah diterima. */
+    verifyIdToken: t => {
+      if (!issued.has(t)) throw GsV3Error('AUTH', 'Google menolak token log masuk. Cuba sekali lagi.');
+      return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
+    },
     now: () => Date.now()
   };
   const IDS = {
@@ -62,23 +65,26 @@
   store.insert('ROLE_GRANTS', { grantId: 'GRT-DEMO1', email: IDS.admin.email, googleSub: '', role: 'ADMIN', status: 'ACTIVE', grantedBy: 'demo', grantedAt: gsv3FormatMyt_(Date.now()) });
   store.insert('ROLE_GRANTS', { grantId: 'GRT-DEMO2', email: IDS.urusetia.email, googleSub: '', role: 'URUSETIA', status: 'ACTIVE', grantedBy: 'demo', grantedAt: gsv3FormatMyt_(Date.now()) });
   const lock = gsv3MemoryLock_();
-  const deps = { env, store, lock, now: () => Date.now(), newId, logError: e => console.error('[demo]', e) };
+  const QA = new URLSearchParams(location.search).get('qa') === '1';
+  const deps = { env, store, lock, now: () => Date.now(), newId, sha256Hex: env.sha256Hex, qaMode: QA, logError: e => console.error('[demo]', e) };
 
   /* Data rekaan, tarikh relatif kepada hari ini. */
   (function seed() {
     const DAY = 86400000, now = Date.now();
     const at = (d, hm) => gsv3FormatMyt_(gsv3ParseMyt_(gsv3MytDate_(now + d * DAY) + 'T' + hm)).slice(0, 16);
-    const admin = { store, lock, now: () => now, newId, actor: { email: 'pemilik.demo@contoh.test', role: 'ADMIN', sub: '900000000000000000009' }, requestId: 'seed' };
-    const mk = (i, input) => gsv3SvcCreateBatch_(admin, Object.assign({ venue: 'Surau Jabal Nur', notes: '' }, input,
+    const admin = { store, lock, now: () => now, newId, sha256Hex: env.sha256Hex, actor: { email: 'pemilik.demo@contoh.test', role: 'ADMIN', sub: '900000000000000000009' }, requestId: 'seed' };
+    const mk = (i, input) => gsv3SvcCreateBatch_(admin, Object.assign({ venue: 'Surau Jabal Nur', notes: '', description: '' }, input,
       { programmeYear: Number(input.startAt.slice(0, 4)) }), 'seed-request-' + String(i).padStart(6, '0'));
-    const b1 = mk(1, { name: 'Batch 3 · Kem Bermalam Cuti Sekolah', programmeType: 'OVERNIGHT_CAMP', startAt: at(32, '08:00'), endAt: at(33, '17:00'),
+    const b1 = mk(1, { description: 'Kem dua hari satu malam untuk peserta 7–12 tahun. Bawa pakaian solat, tuala dan botol air.', name: 'Batch 3 · Kem Bermalam Cuti Sekolah', programmeType: 'OVERNIGHT_CAMP', startAt: at(32, '08:00'), endAt: at(33, '17:00'),
       registrationOpensAt: at(-4, '09:00'), registrationClosesAt: at(24, '23:59'), quota: 40, feeMyr: '150' });
     const b2 = mk(2, { name: 'Batch 4 · Program Harian', programmeType: 'DAY_PROGRAMME', startAt: at(95, '08:30'), endAt: at(96, '13:00'),
       registrationOpensAt: at(40, '09:00'), registrationClosesAt: at(88, '23:59'), quota: 70, feeMyr: '50' });
     const b3 = mk(3, { name: 'Batch 5 · Kelas Intensif Hafazan', programmeType: 'DAY_PROGRAMME', startAt: at(20, '08:00'), endAt: at(20, '17:00'),
       registrationOpensAt: at(-10, '09:00'), registrationClosesAt: at(15, '23:59'), quota: 12, feeMyr: '35.50' });
+    const bq = QA && mk(4, { name: '[QA] Batch ujian serentak', programmeType: 'DAY_PROGRAMME', startAt: at(60, '08:00'), endAt: at(60, '12:00'),
+      registrationOpensAt: at(-1, '09:00'), registrationClosesAt: at(50, '23:59'), quota: 3, feeMyr: '0', description: 'Batch ujian QA staging sahaja. Bukan program sebenar.' });
     const open = b => gsv3SvcSetStatus_(admin, b.batchId, 'OPEN', b.version, b.batchId);
-    const o1 = open(b1), o3 = open(b3);
+    const o1 = open(b1), o3 = open(b3); if (bq) open(bq);
     void b2;
     const reg = (b, n) => {
       const p = Object.assign({}, admin, { actor: { email: 'penjaga' + n + '@contoh.test', role: 'PARENT', sub: '80000000000000' + String(n).padStart(4, '0') } });
@@ -91,12 +97,13 @@
 
   window.GSV3_DEMO = Object.freeze({
     rpc: body => new Promise(res => setTimeout(() => res(gsv3HandleRpc_(JSON.parse(JSON.stringify(body)), deps)), 220)),
-    /** Google tiruan: memulangkan authorization code bagi identiti rekaan yang dipilih. */
-    googleCode: (state, who) => new Promise(res => setTimeout(() => {
+    /** Google tiruan: memulangkan ID token (JWT tanpa tandatangan sebenar) yang mengandungi nonce pelayan. */
+    googleCredential: (nonce, who) => new Promise(res => setTimeout(() => {
       const id = IDS[who] || IDS.admin, t = Math.floor(Date.now() / 1000);
-      const code = 'demo-code-' + randomHex(12);
-      google.set(code, { iss: 'https://accounts.google.com', aud: CLIENT, azp: CLIENT, sub: id.sub, email: id.email, email_verified: true, name: id.name, iat: t, exp: t + 3600 });
-      res(code);
+      const claims = { iss: 'https://accounts.google.com', aud: CLIENT, azp: CLIENT, sub: id.sub, email: id.email, email_verified: true, name: id.name, nonce, iat: t, exp: t + 3600 };
+      const jwt = b64url(new TextEncoder().encode('{"alg":"none","demo":true}')) + '.' + b64url(new TextEncoder().encode(JSON.stringify(claims))) + '.' + b64url(new TextEncoder().encode('tiada-tandatangan-demo'));
+      issued.add(jwt);
+      res(jwt);
     }, 350))
   });
 })();

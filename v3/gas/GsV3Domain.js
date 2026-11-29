@@ -5,7 +5,7 @@
  */
 const GSV3_MYT_OFFSET_MS = 8 * 3600 * 1000;
 const GSV3_LIMITS = Object.freeze({
-  nameMin: 3, nameMax: 80, venueMax: 120, notesMax: 500,
+  nameMin: 3, nameMax: 80, descriptionMax: 1000, venueMax: 120, notesMax: 500,
   yearMin: 2026, yearMax: 2100,
   quotaMin: 1, quotaMax: 1000,
   feeMaxSen: 1000000, // RM10,000.00
@@ -33,6 +33,7 @@ const GSV3_PERMISSIONS = Object.freeze({
   'batch.status': ['ADMIN'],
   'batch.delete': ['ADMIN'],
   'audit.read': ['ADMIN'],
+  'qa.probe': ['ADMIN'],
   'registration.listBatch': ['ADMIN', 'URUSETIA'],
   'registration.submit': ['PARENT'],
   'registration.mine': ['PARENT']
@@ -113,6 +114,16 @@ function gsv3CleanText_(value, max) {
   const s = value.replace(/\s+/g, ' ').trim();
   return s.length > max ? null : s;
 }
+/** Teks berbilang baris: CRLF -> LF, ruang hujung dibuang, maksimum 3 baris kosong berturut. */
+function gsv3CleanMultiline_(value, max) {
+  if (value === undefined || value === null) return '';
+  if (typeof value !== 'string') return null;
+  const t = value.replace(/\r\n?/g, '\n');
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(t)) return null;
+  const s = t.split('\n').map(function (l) { return l.replace(/[ \t]+/g, ' ').trim(); }).join('\n').replace(/\n{4,}/g, '\n\n\n').trim();
+  return s.length > max ? null : s;
+}
 /** Kunci nama untuk pengesanan pendua: huruf besar, tanpa tanda baca, ruang tunggal. */
 function gsv3NameKey_(name) {
   return String(name || '').toUpperCase().replace(/\bBINTI\b/g, 'BT').replace(/\bBIN\b/g, 'B')
@@ -120,7 +131,7 @@ function gsv3NameKey_(name) {
 }
 
 /* ----------------------------- Batch ----------------------------- */
-const GSV3_BATCH_EDITABLE = Object.freeze(['name', 'programmeYear', 'programmeType', 'startAt', 'endAt',
+const GSV3_BATCH_EDITABLE = Object.freeze(['name', 'description', 'programmeYear', 'programmeType', 'startAt', 'endAt',
   'registrationOpensAt', 'registrationClosesAt', 'quota', 'feeMyr', 'venue', 'notes']);
 
 /**
@@ -139,6 +150,11 @@ function gsv3ValidateBatchInput_(input, opts) {
   const name = gsv3CleanText_(input.name, GSV3_LIMITS.nameMax);
   if (name === null || name.length < GSV3_LIMITS.nameMin) errors.name = name === '' ? 'Nama batch wajib diisi.' : 'Nama batch 3–80 aksara.';
   else v.name = name;
+
+  // Penerangan awam batch: boleh multi-baris (baris baharu dikekalkan), tiada aksara kawalan lain.
+  const description = gsv3CleanMultiline_(input.description, GSV3_LIMITS.descriptionMax);
+  if (description === null) errors.description = 'Penerangan maksimum 1000 aksara (tanpa aksara kawalan).';
+  else v.description = description;
 
   const year = Number(input.programmeYear);
   if (!Number.isInteger(year) || year < GSV3_LIMITS.yearMin || year > GSV3_LIMITS.yearMax || String(input.programmeYear).trim() !== String(year))
@@ -191,7 +207,7 @@ function gsv3HasErrors_(errors) { return Object.keys(errors || {}).length > 0; }
 /** Input borang daripada rekod (untuk kemaskini separa). */
 function gsv3BatchToInput_(b) {
   return {
-    name: b.name, programmeYear: b.programmeYear, programmeType: b.programmeType,
+    name: b.name, description: b.description || '', programmeYear: b.programmeYear, programmeType: b.programmeType,
     startAt: String(b.startAt).slice(0, 16), endAt: String(b.endAt).slice(0, 16),
     registrationOpensAt: String(b.registrationOpensAt).slice(0, 16), registrationClosesAt: String(b.registrationClosesAt).slice(0, 16),
     quota: b.quota, feeMyr: (Number(b.feeSen) / 100).toFixed(2), venue: b.venue || '', notes: b.notes || ''
@@ -248,6 +264,12 @@ function gsv3PlanBatchUpdate_(current, patch, stats, now) {
   ['status', 'source', 'version', 'createdAt', 'createdBy', 'feeSen', 'legacyRef', 'deletedAt'].forEach(function (k) {
     if (Object.prototype.hasOwnProperty.call(patch, k)) throw GsV3Error('VALIDATION', 'Medan ' + k + ' tidak boleh dikemaskini di sini.', { [k]: 'Tidak dibenarkan.' });
   });
+  // Senarai putih SEBELUM gabung: kunci asing (termasuk "__proto__" daripada JSON.parse) ditolak.
+  const unknown = Object.keys(patch).filter(function (k) { return k !== 'batchId' && GSV3_BATCH_EDITABLE.indexOf(k) < 0; });
+  if (unknown.length) {
+    const f = {}; unknown.forEach(function (k) { f[k] = 'Medan tidak dibenarkan.'; });
+    throw GsV3Error('VALIDATION', 'Medan tidak dibenarkan dalam kemaskini.', f);
+  }
   if (current.status === 'COMPLETED' || current.status === 'ARCHIVED')
     throw GsV3Error('READ_ONLY', 'Batch ' + GSV3_STATUS_LABELS[current.status] + ' adalah baca sahaja.');
 
@@ -271,7 +293,7 @@ function gsv3PlanBatchUpdate_(current, patch, stats, now) {
   }
   if (gsv3HasErrors_(errors)) throw GsV3Error('VALIDATION', 'Semak semula medan yang ditanda.', errors);
 
-  const fields = ['name', 'programmeYear', 'programmeType', 'startAt', 'endAt', 'registrationOpensAt', 'registrationClosesAt', 'quota', 'feeSen', 'venue', 'notes'];
+  const fields = ['name', 'description', 'programmeYear', 'programmeType', 'startAt', 'endAt', 'registrationOpensAt', 'registrationClosesAt', 'quota', 'feeSen', 'venue', 'notes'];
   const changes = [];
   const next = Object.assign({}, current);
   fields.forEach(function (f) {

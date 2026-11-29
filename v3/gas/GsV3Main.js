@@ -8,9 +8,11 @@
  * Script Properties yang diperlukan (tiada nilai dikodkan keras):
  *   GSV3_ENV                 'staging' (wajib; nilai lain ditolak dalam fasa ini)
  *   GSV3_SPREADSHEET_ID      ID spreadsheet V3 staging (BUKAN spreadsheet GS26)
- *   GSV3_OAUTH_CLIENT_ID     OAuth Web client ID khusus V3 (bukan klien UPKK)
- *   GSV3_OAUTH_CLIENT_SECRET rahsia klien tersebut (hanya dalam Script Properties)
+ *   GSV3_OAUTH_CLIENT_ID     OAuth Web client ID khusus V3 (bukan klien UPKK). Nilai AWAM; tiada client secret
+ *                            diperlukan kerana aliran ID token GIS disahkan melalui tokeninfo Google.
  *   GSV3_BOOTSTRAP_ADMINS    e-mel ADMIN awal, dipisah koma (pilihan; selebihnya melalui V3_ROLE_GRANTS)
+ *   GSV3_QA_MODE             '1' untuk membenarkan probe serentak [QA] (ADMIN sahaja). Kosongkan selepas ujian.
+ * Jika GSV3_OAUTH_CLIENT_SECRET wujud daripada versi r1, ia diabaikan dan boleh dipadam.
  */
 function gsv3Config_() {
   const p = PropertiesService.getScriptProperties();
@@ -21,8 +23,8 @@ function gsv3Config_() {
   if (GSV3_PRODUCTION_DENYLIST.indexOf(sheetId) >= 0) throw GsV3Error('PRODUCTION_LOCK', 'GSV3_SPREADSHEET_ID menunjuk ke spreadsheet GS26 production. Ditolak.');
   return {
     env: env, spreadsheetId: sheetId,
-    clientId: String(p.getProperty('GSV3_OAUTH_CLIENT_ID') || ''),
-    clientSecret: String(p.getProperty('GSV3_OAUTH_CLIENT_SECRET') || ''),
+    clientId: String(p.getProperty('GSV3_OAUTH_CLIENT_ID') || '').trim(),
+    qaMode: String(p.getProperty('GSV3_QA_MODE') || '') === '1',
     bootstrapAdmins: String(p.getProperty('GSV3_BOOTSTRAP_ADMINS') || '').split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean)
   };
 }
@@ -45,19 +47,20 @@ function gsv3GasEnv_(config) {
     sha256B64Url: function (s) {
       return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.US_ASCII)).replace(/=+$/, '');
     },
-    decodeJwtPayload: function (jwt) {
-      const parts = String(jwt).split('.');
-      if (parts.length !== 3) throw GsV3Error('AUTH', 'Token Google tidak sah.');
-      return JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[1])).getDataAsString('UTF-8'));
-    },
-    exchangeCode: function (code, c) {
-      // GIS popup code flow: redirect_uri mesti 'postmessage'.
-      const res = UrlFetchApp.fetch('https://oauth2.googleapis.com/token', {
-        method: 'post', muteHttpExceptions: true,
-        payload: { code: code, client_id: c.clientId, client_secret: c.clientSecret, redirect_uri: 'postmessage', grant_type: 'authorization_code' }
-      });
-      if (res.getResponseCode() !== 200) throw GsV3Error('AUTH', 'Google menolak kod log masuk. Cuba sekali lagi.');
-      return JSON.parse(res.getContentText());
+    /**
+     * Pengesahan tandatangan RS256 + tamat tempoh oleh Google sendiri (Apps Script tiada API pengesahan RSA).
+     * Endpoint rasmi: https://developers.google.com/identity/sign-in/web/backend-auth (tokeninfo).
+     * Tuntutan kemudian disemak semula oleh gsv3VerifyGoogleClaims_.
+     */
+    verifyIdToken: function (idToken) {
+      let res;
+      try {
+        res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken), { method: 'get', muteHttpExceptions: true, followRedirects: false });
+      } catch (_) { throw GsV3Error('AUTH_UNAVAILABLE', 'Pengesahan Google tidak dapat dihubungi. Cuba lagi sebentar.'); }
+      const code = res.getResponseCode();
+      if (code >= 500) throw GsV3Error('AUTH_UNAVAILABLE', 'Pengesahan Google tidak dapat dihubungi. Cuba lagi sebentar.');
+      if (code !== 200) throw GsV3Error('AUTH', 'Google menolak token log masuk. Cuba sekali lagi.');
+      try { return JSON.parse(res.getContentText()); } catch (_) { throw GsV3Error('AUTH', 'Jawapan pengesahan Google tidak sah.'); }
     },
     now: function () { return Date.now(); }
   };
@@ -66,7 +69,8 @@ function gsv3GasEnv_(config) {
 function gsv3GasLock_() {
   return { withLock: function (fn) {
     const lock = LockService.getScriptLock();
-    if (!lock.tryLock(15000)) throw GsV3Error('BUSY', 'Sistem sedang sibuk. Cuba lagi sebentar.');
+    // Tunggu maksimum 10 s; jika gagal, TIADA tulisan berlaku dan klien diberitahu dengan pasti (bukan uncertain).
+    if (!lock.tryLock(10000)) throw GsV3Error('BUSY', 'Sistem sedang sibuk. Cuba lagi sebentar. Tiada perubahan dibuat.');
     try { return fn(); } finally { lock.releaseLock(); }
   } };
 }
@@ -78,6 +82,8 @@ function gsv3GasDeps_() {
     store: gsv3SheetStore_(SpreadsheetApp.openById(config.spreadsheetId)),
     lock: gsv3GasLock_(),
     now: function () { return Date.now(); },
+    sha256Hex: function (s) { return gsv3HexOf_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8)); },
+    qaMode: config.qaMode,
     newId: function (prefix) { return prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 20).toUpperCase(); },
     logError: function (e) { console.error('GSV3 ' + (e && e.stack || e)); }
   };
@@ -92,7 +98,7 @@ function doPost(e) {
     try { input = JSON.parse(raw); } catch (_) { return out({ ok: false, code: 'VALIDATION', error: 'JSON tidak sah.' }); }
     return out(gsv3HandleRpc_(input, gsv3GasDeps_()));
   } catch (err) {
-    if (gsv3IsError_(err)) return out({ ok: false, code: err.gsv3Code, error: err.message });
+    if (gsv3IsError_(err)) return out({ ok: false, code: err.gsv3Code, error: String(err.message).slice(0, 240) });
     console.error('GSV3 doPost ' + (err && err.stack || err));
     return out({ ok: false, code: 'INTERNAL', error: 'Ralat sistem.' });
   }
@@ -100,7 +106,7 @@ function doPost(e) {
 
 function doGet() {
   let status;
-  try { const c = gsv3Config_(); status = { ok: true, service: 'gsv3-staging', env: c.env, schema: GSV3_SCHEMA_VERSION, google: !!c.clientId }; }
+  try { const c = gsv3Config_(); status = { ok: true, service: 'gsv3-staging', env: c.env, schema: GSV3_SCHEMA_VERSION, googleConfigured: /\.apps\.googleusercontent\.com$/.test(c.clientId), parentPortal: GSV3_FEATURES.parentPortal, qaMode: c.qaMode }; }
   catch (e) { status = { ok: false, service: 'gsv3-staging', error: e.message }; }
   return ContentService.createTextOutput(JSON.stringify(status)).setMimeType(ContentService.MimeType.JSON);
 }

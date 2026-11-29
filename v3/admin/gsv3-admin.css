@@ -16,8 +16,9 @@
 
 /* Log masuk */
 .bm-login .bm-lead{margin:0 0 18px;font-size:13.5px}
-.bm-google{background:#fffdf7;color:#1f1f1f;border:1.5px solid #dadce0;box-shadow:0 8px 20px -14px rgba(60,64,67,.5)}
-.bm-google:hover:not(:disabled){background:#fff;border-color:#c6c9cf}
+.bm-gis{min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.bm-gis-wait{font-size:13px;font-weight:600;color:var(--muted)}
+.bm-gis-slot{display:flex;justify-content:center;min-height:44px}
 .bm-demo-ids{margin-top:16px;padding:14px;border-radius:var(--r-md);background:var(--surface-2);border:1px dashed var(--border-strong)}
 .bm-demo-ids .help{margin:0 0 10px}
 .bm-demo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -98,6 +99,24 @@
 .bm-audit li{padding:12px 14px;border-radius:var(--r-sm);background:var(--surface-2);border:1px solid var(--border);font-size:13px}
 .bm-audit b{display:block}
 .bm-audit code{display:block;margin-top:6px;font-size:11.5px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Hasil operasi, penerangan, rantaian audit, probe QA */
+.bm-outcome{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:var(--r-md);border:1px solid var(--border);background:var(--surface);box-shadow:var(--clay)}
+.bm-outcome.ok{background:color-mix(in srgb,var(--ok) 9%,var(--surface));border-color:color-mix(in srgb,var(--ok) 30%,transparent)}
+.bm-outcome.warn{background:var(--sun-soft);border-color:#f2d48e}
+.bm-outcome.bad{background:color-mix(in srgb,var(--bad) 8%,var(--surface));border-color:color-mix(in srgb,var(--bad) 30%,transparent)}
+.bm-outcome-ico{width:10px;height:10px;margin-top:6px;border-radius:50%;flex:none;background:var(--ok)}
+.bm-outcome.warn .bm-outcome-ico{background:#c47a12}.bm-outcome.bad .bm-outcome-ico{background:var(--bad)}
+.bm-outcome-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.bm-outcome-text strong{font-size:14.5px;overflow-wrap:anywhere}.bm-outcome-text span{font-size:13px;color:var(--text-2);overflow-wrap:anywhere}
+.bm-desc{margin:0;font-size:13.5px;line-height:1.5;color:var(--text-2);white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.bm-count{margin:4px 0 0;font-size:11.5px;color:var(--muted);text-align:right}
+.bm-card.just-changed{outline:2.5px solid var(--lav-400);outline-offset:3px}
+.bm-chain{margin:0 0 12px;padding:10px 12px;border-radius:var(--r-sm,10px);font-size:13px;font-weight:600;background:var(--surface-2);color:var(--text-2)}
+.bm-chain.ok{background:color-mix(in srgb,var(--ok) 10%,var(--surface));color:var(--ok)}
+.bm-chain.bad{background:color-mix(in srgb,var(--bad) 10%,var(--surface));color:var(--bad)}
+.bm-qa-out{margin-top:14px}
+.bm-qa-json{max-height:260px;overflow:auto;font-size:11.5px;padding:10px;border-radius:10px;background:var(--surface-2);white-space:pre-wrap;overflow-wrap:anywhere}
 
 @media (max-width:640px){
   .bm-row{grid-template-columns:1fr}
