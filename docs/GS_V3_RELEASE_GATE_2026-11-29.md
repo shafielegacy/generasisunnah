@@ -73,21 +73,21 @@ Kekal (tidak berubah, disahkan semula): token sesi 256-bit + CSRF (hash sahaja d
 
 | Sumber | ID / URL | Pemilik | Status |
 | --- | --- | --- | --- |
-| Spreadsheet V3 staging | `1l1a8xX_I5OOs_au0DAphdGNG22SrZaIwGJR6aILE-zg` · [buka](https://docs.google.com/spreadsheets/d/1l1a8xX_I5OOs_au0DAphdGNG22SrZaIwGJR6aILE-zg/edit) | burn.kajang@gmail.com | **DICIPTA** 29 Nov 17:32 MYT. Kosong, peribadi (tidak dikongsi). Tab dicipta oleh `gsv3SetupStaging()`. |
-| Projek Apps Script V3 (terikat) | — | (pemilik spreadsheet) | **BELUM**: perlu pemilik (§6 A) |
-| Deployment web app V3 | — | | **BELUM** |
-| Projek Google Cloud + OAuth Web client V3 | — | | **BELUM**: perlu pemilik (§6 B) |
+| Spreadsheet V3 staging | `1GNtTqNj6oDgEZb6j_UCGBi3Ewz5BZXFS0KMw9Wu9zm4` · [buka](https://docs.google.com/spreadsheets/d/1GNtTqNj6oDgEZb6j_UCGBi3Ewz5BZXFS0KMw9Wu9zm4/edit) | shafielegacykelasmengaji@gmail.com | **DICIPTA** 29 Nov 17:51 MYT atas permintaan Burn (sheet pertama dalam akaun burn.kajang dipindah ke Trash). Peribadi. 15 tab `V3_*` dicipta oleh `gsv3SetupStaging()` (dijalankan 17:58 MYT, berjaya). |
+| Projek Apps Script V3 (terikat) | `1GvkfelTQ4ngBXa2P3wgFX2DTByEOtpKHJXErhevEMJx7DbIesKEGsaM8` "GenerasiSunnah V3 STAGING" | shafielegacykelasmengaji@gmail.com | **DICIPTA**: bundle sha256 `7189a114…` disahkan dalam editor; manifest = repo (`1ef869a6…`); Script Properties ENV/SPREADSHEET_ID/BOOTSTRAP_ADMINS/QA_MODE |
+| Deployment web app V3 | Version 1 · `https://script.google.com/macros/s/AKfycbxrgXXgaVRBNVpDUW_48cHySD923iaXudSTL6TIHXA1r8pgHmUL-dKfiUxiw7_9J0wE_A/exec` | Execute as shafielegacykelasmengaji, Anyone | **HIDUP (staging)**: doGet `service=gsv3-staging, schema r2, googleConfigured=false, parentPortal=false, qaMode=true`; authBegin → NOT_CONFIGURED; batchList tanpa sesi → ditolak |
+| Projek Google Cloud + OAuth Web client V3 | projek `gs-v3-staging` | shafielegacykelasmengaji@gmail.com | **SEDANG**: projek dicipta; skrin persetujuan (External/Testing) menunggu pemilik setuju polisi data |
 | Cawangan rollback | `rollback/pre-v3-20261129` → `aa1c4a6` | GitHub | **DICIPTA** |
 
-Mengapa tidak dicipta sepenuhnya oleh Claude: pelayar terbina dalam pada peranti log masuk sebagai `shafielegacykelasmengaji@gmail.com` (akaun pemilik GS26), bukan akaun yang memiliki spreadsheet V3, jadi Claude tidak bertindak dalam akaun itu. Persetujuan skop OAuth, syarat Google Cloud dan log masuk Google sebenar mesti dibuat oleh pemilik akaun.
+Kemas kini 17:51 MYT: atas arahan Burn, sheet V3 dicipta semula dalam akaun `shafielegacykelasmengaji@gmail.com` (melalui pelayar terbina dalam, dengan Burn memerhati). Sheet pertama (`1l1a8x…`, milik burn.kajang) dipindah ke Trash. Persetujuan skop OAuth, syarat Google Cloud dan log masuk Google sebenar tetap dibuat oleh pemilik akaun.
 
-## 6. Langkah minimum OWNER (akaun burn.kajang@gmail.com)
+## 6. Langkah minimum OWNER (akaun shafielegacykelasmengaji@gmail.com, pemilik sheet V3)
 
 **A. Projek Apps Script terikat (±5 minit)**
 1. Buka spreadsheet V3 staging (pautan §5) → **Extensions → Apps Script**. Namakan projek `GenerasiSunnah V3 STAGING`.
 2. Padam isi `Code.gs`, tampal **keseluruhan** [`v3/gas/dist/GsV3Bundle.gs`](https://raw.githubusercontent.com/shafielegacy/generasisunnah/feature/gs-v3-batch-manager/v3/gas/dist/GsV3Bundle.gs). Simpan.
 3. ⚙️ Project Settings → tanda *Show "appsscript.json"* → buka `appsscript.json`, ganti dengan [`v3/gas/appsscript.json`](https://raw.githubusercontent.com/shafielegacy/generasisunnah/feature/gs-v3-batch-manager/v3/gas/appsscript.json). Simpan.
-4. ⚙️ Project Settings → **Script Properties**: `GSV3_ENV`=`staging`, `GSV3_SPREADSHEET_ID`=`1l1a8xX_I5OOs_au0DAphdGNG22SrZaIwGJR6aILE-zg`, `GSV3_BOOTSTRAP_ADMINS`=`burn.kajang@gmail.com`, `GSV3_QA_MODE`=`1` (sementara).
+4. ⚙️ Project Settings → **Script Properties**: `GSV3_ENV`=`staging`, `GSV3_SPREADSHEET_ID`=`1GNtTqNj6oDgEZb6j_UCGBi3Ewz5BZXFS0KMw9Wu9zm4`, `GSV3_BOOTSTRAP_ADMINS`=`shafielegacykelasmengaji@gmail.com,burn.kajang@gmail.com`, `GSV3_QA_MODE`=`1` (sementara).
 5. Pilih fungsi `gsv3SetupStaging` → **Run** → benarkan. **Semak skrin persetujuan hanya menyenaraikan** "spreadsheet tempat aplikasi ini dipasang" dan "sambungan ke perkhidmatan luar". Jika ia meminta "semua spreadsheet anda", berhenti dan beritahu Claude.
 6. **Deploy → New deployment → Web app**: Execute as *Me*, Who has access *Anyone*. Salin URL `/exec` (bukan rahsia) dan hantar kepada Claude.
 
@@ -124,7 +124,7 @@ Mengapa tidak dicipta sepenuhnya oleh Claude: pelayar terbina dalam pada peranti
 
 | Lapisan | GS26 production | V3 staging |
 | --- | --- | --- |
-| Spreadsheet | `1YOl…mwvc` (milik shafielegacykelasmengaji) | `1l1a…E-zg` (milik burn.kajang, baharu, kosong) |
+| Spreadsheet | `1YOl…mwvc` (milik shafielegacykelasmengaji) | `1GNt…9zm4` (milik shafielegacykelasmengaji, baharu, kosong) |
 | Projek Apps Script | GS26 sedia ada, deployment "GS26 V7 PRODUCTION" | projek **baharu terikat** pada sheet V3 |
 | Skop OAuth skrip | (sedia ada) | `spreadsheets.currentonly` + `script.external_request` sahaja |
 | OAuth client log masuk | tiada (GS26 guna telefon) | klien Web baharu dalam projek Cloud baharu; bukan UPKK |
