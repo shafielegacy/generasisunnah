@@ -16,7 +16,7 @@ const BASELINE = {
   'gas/GsNumbering.gs': 'a346711bf87692c98681b6d92f489db07525db16d545478ebaeb92d46b543349',
   'gas/Checkin.html': '206c4cba4e5bd3008c177a2af9997984915df9e8f1c146801694f66906798408',
   // index.html: dikemas kini 29 Nov 18:25 MYT atas pilihan pemilik (pautan Pentadbir + pintasan #/pentadbir; tiada kod V3 dimuat).
-  'index.html': 'fa2e8a8e21c65dc9197ec5a24112fb5452cdd7d54c8d63e7a50cb1d23c8281e4',
+  'index.html': '1b55b933f9c87db21d39aaac1a0e79b49df77d6d9b8076c4e79d3f2c5c288df6',
   'assets/gs-v2.js': '39994004e5b4dfd1a8326242134ed849aaf885388f2dafd35aef30b0ad7e3103',
   'assets/gs-v2.css': 'a34866d9d5efca04e62c1d98e960d40fbafb80a771f060f5fce9545927b62dd7',
   'assets/gs-v3.css': 'd06fd397716199c865124b838cd4d6a8123a374412bc4ab5c238cda48fa9fd15',
