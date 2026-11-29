@@ -13,12 +13,12 @@
   <!-- Identiti visual sedia ada (V2 + V3 Clay Lavender). Fail-fail ini TIDAK diubah. -->
   <link rel="stylesheet" href="../../assets/gs-v2.css?v=20261127-v2live-1">
   <link rel="stylesheet" href="../../assets/gs-v3.css?v=20261128-v3clay-1">
-  <link rel="stylesheet" href="./gsv3-admin.css?v=20261129-v3bm-2">
+  <link rel="stylesheet" href="./gsv3-admin.css?v=20261129-v3bm-3">
   <script src="./gsv3-config.js?v=20261129-v3bm-2"></script>
   <!-- Logik domain dikongsi dengan backend GAS: pengesahan klien = pengesahan pelayan. -->
   <script src="../gas/GsV3Schema.js?v=20261129-v3bm-2"></script>
   <script src="../gas/GsV3Domain.js?v=20261129-v3bm-2"></script>
-  <script defer src="./gsv3-admin.js?v=20261129-v3bm-2"></script>
+  <script defer src="./gsv3-admin.js?v=20261129-v3bm-3"></script>
 </head>
 <body class="bm">
   <a class="skip" href="#main">Langkau ke kandungan</a>
@@ -113,8 +113,10 @@
       <div class="bm-sheet-body">
         <p class="bm-idline" id="formId" hidden></p>
         <div class="bm-form-err" id="formErr" role="alert" hidden></div>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">1</span><span class="bm-step-t"><span class="sr-only">Langkah 1: </span>Nama dan penerangan</span></p>
         <div class="field"><label for="fName">Nama batch</label><input id="fName" name="name" class="input" maxlength="80" required><p class="err" data-err="name" hidden></p></div>
         <div class="field"><label for="fDesc">Penerangan batch <small class="bm-opt">pilihan · dipaparkan kepada penjaga apabila portal dibuka</small></label><textarea id="fDesc" name="description" class="input" rows="3" maxlength="1000" placeholder="Contoh: Kem dua hari satu malam untuk peserta 7–12 tahun. Bawa pakaian solat dan botol air."></textarea><p class="bm-count" id="descCount" aria-live="off">0 / 1000</p><p class="err" data-err="description" hidden></p></div>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">2</span><span class="bm-step-t"><span class="sr-only">Langkah 2: </span>Tahun dan jenis program</span></p>
         <div class="bm-row">
           <div class="field"><label for="fYear">Tahun program</label><input id="fYear" name="programmeYear" class="input mono" inputmode="numeric" maxlength="4" required><p class="err" data-err="programmeYear" hidden></p></div>
           <fieldset class="field bm-type">
@@ -124,22 +126,25 @@
             <p class="err" data-err="programmeType" hidden></p>
           </fieldset>
         </div>
-        <p class="bm-group">Tarikh program <small>(waktu Malaysia, MYT)</small></p>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">3</span><span class="bm-step-t"><span class="sr-only">Langkah 3: </span>Tarikh program <small>(waktu Malaysia, MYT)</small></span></p>
         <div class="bm-row">
           <div class="field"><label for="fStart">Mula</label><input id="fStart" name="startAt" type="datetime-local" class="input" required><p class="err" data-err="startAt" hidden></p></div>
           <div class="field"><label for="fEnd">Tamat</label><input id="fEnd" name="endAt" type="datetime-local" class="input" required><p class="err" data-err="endAt" hidden></p></div>
         </div>
-        <p class="bm-group">Tempoh pendaftaran</p>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">4</span><span class="bm-step-t"><span class="sr-only">Langkah 4: </span>Tempoh pendaftaran <small>(bila ibu bapa boleh daftar)</small></span></p>
         <div class="bm-row">
           <div class="field"><label for="fRegOpen">Dibuka</label><input id="fRegOpen" name="registrationOpensAt" type="datetime-local" class="input" required><p class="err" data-err="registrationOpensAt" hidden></p></div>
           <div class="field"><label for="fRegClose">Ditutup</label><input id="fRegClose" name="registrationClosesAt" type="datetime-local" class="input" required><p class="err" data-err="registrationClosesAt" hidden></p></div>
         </div>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">5</span><span class="bm-step-t"><span class="sr-only">Langkah 5: </span>Kuota dan yuran</span></p>
         <div class="bm-row">
           <div class="field"><label for="fQuota">Kuota maksimum peserta</label><input id="fQuota" name="quota" class="input mono" inputmode="numeric" maxlength="4" required><p class="err" data-err="quota" hidden></p></div>
           <div class="field"><label for="fFee">Yuran pendaftaran</label><div class="input-affix"><span class="affix" aria-hidden="true">RM</span><input id="fFee" name="feeMyr" class="input mono" inputmode="decimal" maxlength="9" placeholder="0.00" required></div><p class="err" data-err="feeMyr" hidden></p></div>
         </div>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">6</span><span class="bm-step-t"><span class="sr-only">Langkah 6: </span>Lokasi dan catatan <small>(pilihan)</small></span></p>
         <div class="field"><label for="fVenue">Lokasi <small class="bm-opt">pilihan</small></label><input id="fVenue" name="venue" class="input" maxlength="120"><p class="err" data-err="venue" hidden></p></div>
         <div class="field"><label for="fNotes">Catatan dalaman <small class="bm-opt">pilihan</small></label><textarea id="fNotes" name="notes" class="input" rows="2" maxlength="500"></textarea><p class="err" data-err="notes" hidden></p></div>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">7</span><span class="bm-step-t"><span class="sr-only">Langkah 7: </span>Semak semua maklumat, kemudian tekan butang simpan di bawah</span></p>
       </div>
       <footer class="bm-sheet-foot">
         <button type="button" class="btn btn-outline" data-close>Batal</button>
@@ -203,16 +208,19 @@
       </header>
       <div class="bm-sheet-body">
         <form class="bm-acc-form" id="accessForm" novalidate>
+          <p class="bm-step"><span class="bm-step-n" aria-hidden="true">1</span><span class="bm-step-t"><span class="sr-only">Langkah 1: </span>Masukkan e-mel Google</span></p>
           <div class="field">
             <label for="accEmail">E-mel Google</label>
             <input id="accEmail" name="email" class="input" type="email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="nama@gmail.com" required>
             <p class="err" data-err="email" hidden></p>
           </div>
+          <p class="bm-step"><span class="bm-step-n" aria-hidden="true">2</span><span class="bm-step-t"><span class="sr-only">Langkah 2: </span>Pilih peranan</span></p>
           <fieldset class="field bm-acc-roles">
             <legend>Peranan</legend>
             <label class="bm-acc-role"><input type="radio" name="role" value="URUSETIA" checked><span><b>Urusetia</b><small>Lihat batch sahaja</small></span></label>
             <label class="bm-acc-role"><input type="radio" name="role" value="ADMIN"><span><b>Admin</b><small>Cipta, sunting, buka/tutup batch dan urus akses</small></span></label>
           </fieldset>
+          <p class="bm-step"><span class="bm-step-n" aria-hidden="true">3</span><span class="bm-step-t"><span class="sr-only">Langkah 3: </span>Tekan Beri akses</span></p>
           <button type="submit" class="btn btn-primary" id="accAdd">Beri akses</button>
           <p class="help">Akaun itu log masuk dengan butang Google di halaman Pentadbir. Tarik balik berkuat kuasa serta-merta.</p>
         </form>

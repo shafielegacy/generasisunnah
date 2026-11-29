@@ -271,6 +271,27 @@ const outcomeText = page => page.textContent('#outcome');
     await m.ctx.close();
   });
 
+  await test('langkah bernombor (peraturan owner): Cipta batch 1–7, Urus akses 1–3, mengikut susunan', async () => {
+    const { page, errors, ctx } = await openPage();
+    await loginAs(page, 'admin'); await waitDash(page);
+    const nums = sel => page.$$eval(sel + ' .bm-step-n', els => els.map(e => e.textContent.trim()));
+    await page.click('#newBtn'); await page.waitForSelector('#formDlg[open]');
+    assert.deepEqual(await nums('#batchForm'), ['1', '2', '3', '4', '5', '6', '7']);
+    const steps = await page.$$eval('#batchForm .bm-step-t', els => els.map(e => e.textContent));
+    assert.match(steps[0], /^Langkah 1: Nama/); assert.match(steps[6], /simpan/i);
+    // setiap langkah mendahului medannya
+    const order = await page.evaluate(() => { const all = [...document.querySelectorAll('#batchForm .bm-step, #batchForm input, #batchForm textarea')];
+      const at = q => all.indexOf(document.querySelector(q)); const st = n => all.indexOf(document.querySelectorAll('#batchForm .bm-step')[n - 1]);
+      return [st(1) < at('#fName'), st(2) < at('#fYear'), st(3) < at('#fStart'), st(4) < at('#fRegOpen'), st(5) < at('#fQuota'), st(6) < at('#fVenue'), st(7) > at('#fNotes')]; });
+    assert.deepEqual(order, [true, true, true, true, true, true, true]);
+    await page.click('#formDlg [data-close]'); await page.waitForSelector('#formDlg', { state: 'hidden' });
+    await page.click('#accessBtn'); await page.waitForSelector('#accessDlg[open]');
+    assert.deepEqual(await nums('#accessForm'), ['1', '2', '3']);
+    await shot(page, 'desktop-langkah-urus-akses');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
   await test('tanpa endpoint (konfigurasi lalai): tiada butang Google, pautan demo, tiada rangkaian', async () => {
     const x = await openPage({ query: '' });
     await x.page.waitForSelector('#configNote:not([hidden])');
