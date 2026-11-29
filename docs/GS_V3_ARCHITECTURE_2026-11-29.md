@@ -2,6 +2,8 @@
 
 **Tarikh:** 29 November 2026 · **Cawangan:** `feature/gs-v3-batch-manager` · **Status:** STAGING / DRAFT — belum dideploy, belum di-merge.
 
+> **Kemas kini r2 (29 Nov 2026, FINAL OWNER GO):** pengerasan keselamatan, pengasingan OAuth dan pintu pelepasan direkod dalam [GS_V3_RELEASE_GATE_2026-11-29.md](GS_V3_RELEASE_GATE_2026-11-29.md). Teks r1 di bawah dikekalkan sebagai sejarah; bahagian yang digantikan ditanda **[r1, digantikan]**.
+
 > **Kunci keselamatan production.** Kerja V3 tidak menyentuh GS26: tiada perubahan pada `gas/`, `index.html`, `assets/`, `js/`, Google Sheets rasmi, 149 peserta, penomboran kekal (counter 153, Seksyen 12), trigger, AutoCrat, e-mel, kehadiran atau sijil. Ujian `tests/v3/gs26-compat.test.js` mengesahkan hash SHA-256 fail production sama dengan `main` `aa1c4a6`.
 
 ## 1. Matlamat
@@ -17,10 +19,12 @@ Membolehkan Batch 3, 4, 5 dan seterusnya diurus melalui data (Batch Manager) tan
 | Servis Admin Batch Manager: cipta/sunting/status/padam lembut/audit/idempotensi/versi (`GsV3Service.js`) | **DILAKSANA** | 35 + 24 ujian |
 | Tempahan kuota berkunci + pendaftaran idempoten + pengesanan pendua | **DILAKSANA (backend sahaja)** | 16 ujian pendaftaran/kuota |
 | Stor Google Sheets staging dengan kunci production (`GsV3SheetStore.js`) | **DILAKSANA**, diuji dengan Sheets tiruan sahaja | ujian keserasian |
-| Google Sign-In: state sekali guna + PKCE, pertukaran kod di backend, semakan tuntutan, senarai diluluskan, sesi, CSRF (`GsV3Auth.js`) | **DILAKSANA**, Google DIPALSUKAN | 21 ujian akses + 1 ujian pelayar |
+| ~~Google Sign-In: state sekali guna + PKCE, pertukaran kod di backend~~ **[r1, digantikan]** → r2: GIS ID token + nonce sekali guna + pengikat tab, pengesahan tokeninfo, semakan tuntutan termasuk nonce, senarai diluluskan, sesi, CSRF, tanpa client secret (`GsV3Auth.js`) | **DILAKSANA**, Google DIPALSUKAN | r2: 26 ujian akses + 1 ujian pelayar |
+| r2: audit write-ahead berantai hash, `v3.auditVerify`, idempotensi kemaskini/status/padam, medan penerangan, probe serentak QA | **DILAKSANA**, luar talian | 16 ujian `hardening` |
+| r2: projek GAS terikat + skop `spreadsheets.currentonly`, himpunan `dist/GsV3Bundle.gs` | **DILAKSANA**, belum dideploy | `hardening` |
 | Penghala RPC + titik masuk web app staging (`GsV3Api.js`, `GsV3Main.js`) | **DILAKSANA**, belum dideploy | ujian RPC |
 | UI Admin Batch Manager (`v3/admin/`) + mod demo | **DILAKSANA** | 18 ujian Playwright (desktop + iPhone 13) |
-| Portal penjaga (UI pendaftaran & "rekod anak saya") | **DIREKA SAHAJA** — backend `v3.registrationSubmit` / `v3.myRecords` wujud, tiada UI | — |
+| Portal penjaga (UI pendaftaran & "rekod anak saya") | **DIREKA SAHAJA** — logik servis wujud; r2: semua tindakan RPC penjaga **DIMATIKAN** (`FEATURE_DISABLED`) | — |
 | Peranan URUSETIA untuk kehadiran V3 / sesi kehadiran V3 | **DIREKA SAHAJA** (jadual `ATTENDANCE_*` wujud, tiada servis) | — |
 | Pembayaran: muat naik bukti, pengesahan admin | **DIREKA SAHAJA** (jadual `PAYMENTS`; rekod PENDING dicipta) | — |
 | Penginapan kem bermalam, sijil V3 | **DIREKA SAHAJA** (jadual sahaja) | — |
@@ -100,6 +104,20 @@ DRAFT ──► OPEN ──► CLOSED ──► COMPLETED ──► ARCHIVED
 
 ## 7. Google Sign-In & kawalan akses (Fasa 4)
 
+> **[r1, digantikan]** Rajah dan nota PKCE di bawah menerangkan r1. Dakwaan "PKCE" adalah **tidak tepat**: GIS `initCodeClient` tidak menyokong PKCE. r2 menggunakan aliran ID token GIS dengan nonce sekali guna daripada pelayan dan tidak memerlukan client secret. Lihat rajah r2 di bawah dan [pintu pelepasan §2](GS_V3_RELEASE_GATE_2026-11-29.md).
+>
+> ```
+> r2: Pelayar                           GAS V3 (terikat, currentonly)          Google
+> rahsiaTab (memori) ─ SHA256 ─────────► nonce sekali guna (10 min, hash) 
+> GIS id.initialize({client_id, nonce}) + butang rasmi ────────────────────────► pilih akaun
+>                      ◄──────────────────────────────── ID token (mengandungi nonce)
+> nonce + rahsiaTab + ID token ────────► padam nonce; SHA256(rahsiaTab)=cabaran?
+>                                       tokeninfo (tandatangan+tamat) ─────────► tuntutan
+>                                       iss/aud/azp/exp/iat/nonce/email_verified/sub
+>                                       peranan: V3_ROLE_GRANTS / bootstrap
+>                      ◄── token sesi 256-bit + CSRF (hash sahaja disimpan)
+> ```
+
 Diadaptasi daripada corak UPKK Admin G23.2 (`admin-2027.js`, baca sahaja) tanpa menggunakan semula token, klien OAuth, rahsia atau awalan state UPKK.
 
 ```
@@ -125,6 +143,8 @@ code + verifier + state ───────────► padam state; SHA256
 
 ## 8. Keperluan deployment staging pada masa hadapan (memerlukan OWNER GO)
 
+> **[r1, digantikan]** Langkah terkini (projek terikat, skop `currentonly`, tiada client secret, spreadsheet staging sudah dicipta): [pintu pelepasan §6](GS_V3_RELEASE_GATE_2026-11-29.md). Senarai r1 di bawah dikekalkan sebagai sejarah.
+
 1. **Akaun & projek:** cipta projek Apps Script **baharu** "GenerasiSunnah V3 STAGING" (jangan guna projek `1e80ZQ…` GS26). Disyorkan gunakan akaun Google yang **tiada akses** ke spreadsheet GS26 production untuk pengasingan paling kuat; kod juga menolak ID production dan sebarang spreadsheet yang mempunyai tab GS26.
 2. **Spreadsheet staging kosong** baharu (bukan salinan GS26).
 3. **Google Cloud project** untuk V3 staging:
@@ -139,7 +159,7 @@ code + verifier + state ───────────► padam state; SHA256
 
 ## 9. Ujian
 
-Jalankan `node tests/v3/run-all.js` (Playwright + Chromium diperlukan untuk ujian pelayar). Keputusan semasa pada cawangan ini: **12 suite PASS — 113 ujian GS26 sedia ada + 114 ujian V3**. Semua data adalah tiruan; Google dipalsukan; tiada akses production.
+Jalankan `node tests/v3/run-all.js` (Playwright + Chromium diperlukan untuk ujian pelayar). Keputusan r2: **13 suite PASS — 113 sedia ada + 137 V3** (butiran: [pintu pelepasan §4](GS_V3_RELEASE_GATE_2026-11-29.md)). Keputusan r1 (sejarah): 12 suite PASS — 113 ujian GS26 sedia ada + 114 ujian V3. Semua data adalah tiruan; Google dipalsukan; tiada akses production.
 
 | Suite | Lulus | Liputan |
 | --- | --- | --- |

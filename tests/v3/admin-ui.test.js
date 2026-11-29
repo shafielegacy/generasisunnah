@@ -250,6 +250,28 @@ const outcomeText = page => page.textContent('#outcome');
     await x.ctx.close();
   });
 
+  await test('laman awam (shafielegacy.github.io): ?demo=1 DIMATIKAN, tiada backend tiruan dimuat, tiada butang log masuk tanpa endpoint', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const loaded = [], errors = [];
+    await ctx.route('**/*', async route => {
+      const u = route.request().url();
+      const m = u.match(/^https:\/\/shafielegacy\.github\.io\/generasisunnah(\/[^?]*)/);
+      if (m) { loaded.push(m[1]); const r = await route.fetch({ url: base + m[1].replace(/\/$/, '/index.html') }); return route.fulfill({ response: r }); }
+      return route.abort();
+    });
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
+    await page.goto('https://shafielegacy.github.io/generasisunnah/v3/admin/?demo=1');
+    await page.waitForSelector('#configNote:not([hidden])');
+    assert.match(await page.textContent('#configNote'), /hanya tersedia dalam salinan tempatan/);
+    assert.equal(await page.isHidden('#demoIds'), true);
+    assert.equal(await page.locator('#configNote a').count(), 0, 'tiada pautan demo di laman awam');
+    await page.waitForTimeout(300);
+    assert(!loaded.some(p => /gsv3-demo|GsV3MemoryStore|GsV3Service|GsV3Auth|GsV3Api/.test(p)), 'backend tiruan tidak dimuat: ' + loaded.join(','));
+    assert.equal(await page.evaluate(() => typeof window.GSV3_DEMO), 'undefined');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
   // ---------- C) Probe serentak QA dalam demo (bukan bukti serentak sebenar) ----------
   await test('probe QA (demo ?qa=1): tepat kuota berjaya, selebihnya kuota penuh; demo TIDAK mendakwa PASS tanpa pertindihan sebenar', async () => {
     const q = await openPage({ query: '?demo=1&qa=1' });

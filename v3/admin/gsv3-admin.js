@@ -10,7 +10,11 @@
 (() => {
   'use strict';
   const CFG = window.GSV3_CONFIG || {};
-  const DEMO = new URLSearchParams(location.search).get('demo') === '1';
+  // Mod demo (backend tiruan dalam pelayar) HANYA pada salinan tempatan. Di laman awam ia dimatikan supaya
+  // tiada antara muka admin yang "boleh digunakan" tanpa pengesahan backend sebenar.
+  const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  const DEMO_ASKED = new URLSearchParams(location.search).get('demo') === '1';
+  const DEMO = DEMO_ASKED && LOCAL_HOST;
   const ENDPOINT_RE = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
   const $ = s => document.querySelector(s);
   const $$ = s => Array.from(document.querySelectorAll(s));
@@ -489,9 +493,11 @@
       $$('[data-demo-id]').forEach(btn => btn.addEventListener('click', () => demoSignIn(btn.dataset.demoId)));
     } else if (!ENDPOINT_RE.test(String(CFG.endpoint || ''))) {
       const n = $('#configNote'); n.hidden = false;
-      n.append('Endpoint V3 staging belum dikonfigurasi dalam gsv3-config.js. ', el('a', { href: '?demo=1', text: 'Buka mod demo' }), ' untuk menyemak antara muka dengan data rekaan.');
+      n.append('Endpoint V3 staging belum dikonfigurasi dalam gsv3-config.js. ');
+      if (LOCAL_HOST) n.append(el('a', { href: '?demo=1', text: 'Buka mod demo' }), ' untuk menyemak antara muka dengan data rekaan.');
       $('#gisWait').textContent = 'Log masuk Google belum dikonfigurasi.';
     }
+    if (DEMO_ASKED && !DEMO) { const n = $('#configNote'); n.hidden = false; n.prepend('Mod demo hanya tersedia dalam salinan tempatan (localhost). '); }
     $('#outcomeClose').addEventListener('click', () => outcome(null));
     $('#batchForm').elements.description.addEventListener('input', descCount);
     $('#qaRun').addEventListener('click', runQa);
