@@ -14,7 +14,7 @@ Repo awam: maklumat rahsia (kunci, token, kata laluan) tidak disimpan di sini. E
 | Check-in kendiri peserta | homepage → **Check-in** | **LIVE** (QR poster tetap ke homepage) |
 | Kaunter urusetia (buka/tutup daftar, tanda hadir manual) | https://shafielegacy.github.io/generasisunnah/#/urusetia | **LIVE**, log masuk **Google sahaja** sejak 29 Nov |
 | Pengurus Batch V3 (Pentadbir) | https://shafielegacy.github.io/generasisunnah/v3/admin/ | **LIVE**, mod production, Urus akses |
-| Notis privasi V3 | `v3/privasi.html` | **Belum live** (PR #16 menunggu keputusan owner) |
+| Notis privasi V3 | `v3/privasi.html` | **LIVE** 30 Nov (PR #16, versi 2: log masuk Google + pendaftaran ibu bapa, PDPA) |
 
 **Penting untuk urusetia:** kaunter check-in manual ada di **homepage → tab Urusetia**, bukan di halaman Pentadbir. Halaman Pentadbir hanya untuk urus batch dan akses.
 
@@ -73,12 +73,13 @@ Push ke GitHub **tidak** men-deploy Apps Script. Setiap perubahan `gas/` perlu d
 | ADMIN | cipta/sunting/buka/tutup batch, urus akses | buka/tutup check-in, tanda hadir manual |
 | URUSETIA | lihat batch sahaja | buka/tutup check-in, tanda hadir manual |
 
-### 4.2 App OAuth masih mod *Testing*
+### 4.2 App OAuth: *In production* (30 Nov 2026)
 
-- Cloud project `gs-v3-staging`, app **Generasi Sunnah Pentadbir**, status *Testing*.
-- **Setiap urusetia baharu perlu dua langkah:** (1) tambah e-mel sebagai *Test user* di Google Cloud Console → OAuth consent, **dan** (2) tambah dalam **Urus akses**.
-- Owner telah memilih **Terbitkan app (Publish)**. Google memerlukan URL notis privasi dahulu: PR #16 (`v3/privasi.html`) menunggu kelulusan owner. Selepas merge: masukkan URL privasi dalam Branding → Publish app → langkah (1) tidak lagi diperlukan.
-- Test user semasa: 3 akaun (2 admin utama + 1 urusetia).
+- Cloud project `gs-v3-staging`, app **Generasi Sunnah Pentadbir**, status **In production** sejak 30 Nov 2026 kira-kira 12:08 MYT.
+- Branding: home page `https://shafielegacy.github.io/generasisunnah/`, privacy policy `https://shafielegacy.github.io/generasisunnah/v3/privasi.html`, authorised domain `shafielegacy.github.io`.
+- Verification tidak diperlukan (tiada skop sensitif). Jenama app (nama/logo) belum disahkan Google, jadi skrin pilih akaun tidak memaparkan nama app; tidak menjejaskan fungsi.
+- **Urusetia baharu hanya perlu ditambah dalam Urus akses.** Senarai test user tidak lagi diperlukan.
+- Ujian live 30 Nov: akaun Google tanpa geran berjaya log masuk Google tetapi ditolak pelayan ("tidak diluluskan"); 2 ADMIN + 1 URUSETIA berjaya di kaunter dan Pentadbir selepas Publish dan PR #22.
 
 ### 4.3 Log masuk kaunter urusetia (PR #17)
 
@@ -107,10 +108,13 @@ Push ke GitHub **tidak** men-deploy Apps Script. Setiap perubahan `gas/` perlu d
 | #13 | 29 Nov | V3 Pengurus Batch, model berbilang batch, Google Sign-In | Merged |
 | #14 | 29 Nov | Butang Pentadbir di homepage | Merged |
 | #15 | 29 Nov | V3 mod production + **Urus akses** | Merged, V3 Version 2 |
-| #16 | 29 Nov | Notis privasi log masuk Pentadbir | **Terbuka, menunggu owner** |
+| #16 | 30 Nov | Notis privasi versi 2 (log masuk Google + pendaftaran ibu bapa, tempoh simpanan diluluskan owner) | Merged `e77970a` |
 | #17 | 29 Nov | Kaunter GS26: log masuk urusetia Google sahaja | Merged, GAS V11 |
 | #18 | 29 Nov | Dokumentasi status terkini | Merged |
 | #19 | 29 Nov | Nombor langkah pada borang Cipta batch dan Urus akses (peraturan owner) | Merged |
+| #20 | 29 Nov | Dokumentasi pelan pendaftaran ibu bapa | Merged |
+| #21 | 29 Nov | Butang Kaunter kehadiran di halaman Pentadbir | Merged |
+| #22 | 30 Nov | Log masuk Google kaunter + Pentadbir: padankan token dengan nonce sendiri (betulkan "tidak sepadan dengan sesi ini") | Merged `b1a760f`, diuji live |
 
 ---
 
@@ -180,12 +184,13 @@ Semua dengan kelulusan owner pada masa itu. Butiran: [sejarah projek §12](GS_PR
 
 ## 10. Perkara belum selesai
 
-1. **PR #16 notis privasi → Publish app OAuth** (menunggu keputusan owner). Selepas itu urusetia baharu hanya perlu ditambah dalam Urus akses.
+1. ~~PR #16 notis privasi → Publish app OAuth~~ **Selesai 30 Nov.**
 2. Ujian tanda hadir sebenar oleh urusetia melalui kaunter Google (Batch 2, 5 Dis).
-3. Cadangan: butang "Kaunter kehadiran" di halaman Pentadbir supaya urusetia tidak tersalah halaman (menunggu persetujuan owner).
+3. ~~Butang "Kaunter kehadiran" di halaman Pentadbir~~ **Selesai (PR #21).**
 4. Ciri sijil (eCERT) Batch 2: perincian daripada owner diperlukan. AutoCrat kekal OFF sehingga GO.
 5. Pembersihan cawangan lama (pilihan): cawangan feature yang telah merged masih wujud di remote.
-6. **Pendaftaran ibu bapa V3 (Batch 3+):** pelan diterima owner, belum dibina. Lihat [pelan pendaftaran ibu bapa](GS_V3_PENDAFTARAN_IBU_BAPA_PELAN_2026-11-29.md). Fasa A bergantung pada item 1.
+6. **Pendaftaran ibu bapa V3 (Batch 3+):** pelan diterima owner, belum dibina. Lihat [pelan pendaftaran ibu bapa](GS_V3_PENDAFTARAN_IBU_BAPA_PELAN_2026-11-29.md). Fasa A **selesai 30 Nov**; seterusnya Fasa B (borang).
+7. Ujian `tests/v3/admin-ui.test.js`: 4 ujian gagal sejak 30 Nov kerana data demo guna tarikh relatif ("32 hari dari sekarang") yang kini jatuh pada 2027. Tidak menjejaskan sistem live; perlu dibetulkan.
 
 ## 11. Rollback ringkas
 
