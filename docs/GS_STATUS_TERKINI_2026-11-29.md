@@ -1,6 +1,6 @@
-# Generasi Sunnah 2026: Status Terkini Sistem (29 November 2026, 20:00 MYT)
+# Generasi Sunnah 2026: Status Terkini Sistem (dikemas kini 30 November 2026, 13:30 MYT)
 
-Dokumen ini ialah **ringkasan tunggal keadaan semasa** semua yang telah dibina, dibaiki dan dideploy setakat malam 29 November 2026. Dokumen lain dalam `docs/` kekal sebagai rekod sejarah dan bukti terperinci; jika bercanggah, **dokumen ini yang terkini**.
+Dokumen ini ialah **ringkasan tunggal keadaan semasa** semua yang telah dibina, dibaiki dan dideploy setakat 30 November 2026, 13:30 MYT (nama fail kekal supaya pautan lama tidak putus). Dokumen lain dalam `docs/` kekal sebagai rekod sejarah dan bukti terperinci; jika bercanggah, **dokumen ini yang terkini**.
 
 Repo awam: maklumat rahsia (kunci, token, kata laluan) tidak disimpan di sini. E-mel peribadi urusetia tidak dicatat; rujuk senarai **Urus akses** dalam dashboard Pentadbir.
 
@@ -91,7 +91,7 @@ Push ke GitHub **tidak** men-deploy Apps Script. Setiap perubahan `gas/` perlu d
 
 ---
 
-## 5. Kronologi pembangunan (PR #1–#19)
+## 5. Kronologi pembangunan (PR #1–#25)
 
 | PR | Tarikh (MYT) | Perkara | Status |
 | --- | --- | --- | --- |
@@ -115,6 +115,9 @@ Push ke GitHub **tidak** men-deploy Apps Script. Setiap perubahan `gas/` perlu d
 | #20 | 29 Nov | Dokumentasi pelan pendaftaran ibu bapa | Merged |
 | #21 | 29 Nov | Butang Kaunter kehadiran di halaman Pentadbir | Merged |
 | #22 | 30 Nov | Log masuk Google kaunter + Pentadbir: padankan token dengan nonce sendiri (betulkan "tidak sepadan dengan sesi ini") | Merged `b1a760f`, diuji live |
+| #23 | 30 Nov | Dokumentasi: app OAuth *In production*, notis privasi v2, PR #22, keputusan ibu bapa lama | Merged `e253700` |
+| #24 | 30 Nov | Ujian `admin-ui`: jam pelayar dipin kepada 29 Nov 2026 supaya data demo tidak tamat tempoh | Merged `d8e56ce` (ujian sahaja) |
+| #25 | 30 Nov | Dokumentasi progress 30 Nov + kemas kini hash asas ujian `gs26-compat` selepas PR #22 | PR ini (dokumen + ujian sahaja) |
 
 ---
 
@@ -148,7 +151,7 @@ Semua dengan kelulusan owner pada masa itu. Butiran: [sejarah projek §12](GS_PR
 
 ## 8. Ujian luar talian
 
-`node tests/v3/run-all.js` menjalankan semua suite (GS26 + V3): **15 suite, 275 ujian, semua PASS** pada 29 Nov 20:00 MYT. Ujian ini menggunakan mock (GAS, UrlFetchApp, GIS); ia bukan bukti integrasi, rujuk §7 untuk bukti live.
+`node tests/v3/run-all.js` menjalankan semua suite (GS26 + V3): **16 suite, 284 ujian, semua PASS** pada 30 Nov 13:30 MYT (selepas hash asas `gs26-compat` dikemas kini untuk perubahan PR #22). Ujian ini menggunakan mock (GAS, UrlFetchApp, GIS); ia bukan bukti integrasi, rujuk §7 untuk bukti live.
 
 | Suite | Ujian |
 | --- | --- |
@@ -158,10 +161,11 @@ Semua dengan kelulusan owner pada masa itu. Butiran: [sejarah projek §12](GS_PR
 | checkin-rate-limit | 8 |
 | checkin-reconcile | 16 |
 | numbering | 18 |
+| staff-gis-nonce | 8 |
 | v2-frontend-integration | 23 |
 | v2-release-static | 11 |
 | v3/access-manage | 11 |
-| v3/admin-ui | 22 |
+| v3/admin-ui | 23 |
 | v3/auth-access | 26 |
 | v3/batch-manager | 35 |
 | v3/gs26-compat | 24 |
@@ -187,12 +191,33 @@ Semua dengan kelulusan owner pada masa itu. Butiran: [sejarah projek §12](GS_PR
 1. ~~PR #16 notis privasi → Publish app OAuth~~ **Selesai 30 Nov.**
 2. Ujian tanda hadir sebenar oleh urusetia melalui kaunter Google (Batch 2, 5 Dis).
 3. ~~Butang "Kaunter kehadiran" di halaman Pentadbir~~ **Selesai (PR #21).**
-4. Ciri sijil (eCERT) Batch 2: perincian daripada owner diperlukan. AutoCrat kekal OFF sehingga GO.
+4. **eCERT Batch 2:** keputusan owner 30 Nov: sama seperti Batch 1 (AutoCrat, PDF, e-mel); layak = hadir sekurang-kurangnya satu hari. Risiko: syarat merge job "eCERT Batch 2 GS26" hanya menapis batch, jadi peserta yang tidak hadir langsung juga akan dapat. Laporan kehadiran Batch 2 dibuat 7 Dis; jika ada yang tidak hadir langsung, cadangan lajur `Layak_Sijil` + syarat merge tambahan perlu GO owner. AutoCrat kekal OFF sehingga GO.
 5. Pembersihan cawangan lama (pilihan): cawangan feature yang telah merged masih wujud di remote.
-6. **Pendaftaran ibu bapa V3 (Batch 3+):** pelan diterima owner, belum dibina. Lihat [pelan pendaftaran ibu bapa](GS_V3_PENDAFTARAN_IBU_BAPA_PELAN_2026-11-29.md). Fasa A **selesai 30 Nov**; seterusnya Fasa B (borang).
-7. Ujian `tests/v3/admin-ui.test.js`: 4 ujian gagal sejak 30 Nov kerana data demo guna tarikh relatif ("32 hari dari sekarang") yang kini jatuh pada 2027. Tidak menjejaskan sistem live; perlu dibetulkan.
+6. **Pendaftaran ibu bapa V3 (Batch 3+):** pelan diterima owner, belum dibina. Lihat [pelan pendaftaran ibu bapa](GS_V3_PENDAFTARAN_IBU_BAPA_PELAN_2026-11-29.md). Fasa A **selesai 30 Nov**; Fasa B (borang) **bermula hanya selepas Batch 2 tamat** (selepas 6 Dis) atas keputusan owner, kerana pendaftaran Batch 2 masih guna Google Form.
+7. ~~Ujian `tests/v3/admin-ui.test.js` gagal kerana tarikh relatif~~ **Selesai (PR #24).**
+8. Satu baris Batch 2 dalam `Daftar GS` mempunyai alamat e-mel dalam ruang Nama penuh. Urusetia sedang mendapatkan nama sebenar peserta daripada penjaga (30 Nov). Bila diperoleh, betulkan di `Daftar GS` dan tab `MEMANAH GROUPING - B2`.
+9. Templat sijil Batch 3: menunggu logo GS yang bersih (2027 atau tanpa tahun) dan logo Syafie Legacy resolusi tinggi daripada owner.
 
-## 11. Rollback ringkas
+## 11. Operasi dan keputusan 30 November 2026
+
+| Masa (MYT) | Perkara |
+| --- | --- |
+| Pagi | Semakan kesiapsiagaan Batch 2 (baca sahaja): sesi Batch 2 tertutup, kunci tarikh berfungsi. |
+| ~12:08 | App OAuth **Generasi Sunnah Pentadbir** dipindah ke *In production* (atas permintaan owner). |
+| 12:23 | **Ibu bapa lama:** Batch 3+ wajib Google Sign In untuk semua; ibu bapa lama daftar baharu, rekod Batch 1/2 **tidak** dipadankan (telefon atau e-mel). |
+| 12:29 | **Masa Fasa B:** borang pendaftaran ibu bapa dibina selepas Batch 2 tamat. |
+| Tengah hari | PR #22 (nonce token) diuji live: 2 ADMIN + 1 URUSETIA berjaya log masuk di kaunter dan Pentadbir, termasuk iPad dan telefon. |
+| Tengah hari | **Kuota Batch 2 dinaikkan kepada 100** oleh owner terus dalam spreadsheet; Google Form Batch 2 masih dibuka. |
+| Tengah hari | Panduan kaunter urusetia Batch 2 dan laporan kehadiran Batch 1 disediakan (dokumen kongsi owner, bukan dalam repo kerana mengandungi nama). |
+| Tengah hari | Pelan sijil Batch 2 dipersetujui (lihat §10 item 4). |
+| 12:55 | Templat sijil Batch 3 (A4 potret, tepat 21.0 × 29.7 cm, satu tandatangan di tengah, logo penganjur atas kiri, teks tetap sahaja; owner letak tag sendiri dalam Google Slides) disediakan sebagai PNG 300 dpi dan PDF. Fail disimpan dalam folder projek, bukan repo. |
+| 13:00 | Owner tambah tab senarai Batch 2 automatik (formula `LET`/`FILTER` dari `Daftar GS`, susun ikut jantina dan umur, jadual bilangan umur × jantina). Tab ditulis oleh owner sendiri. |
+| 13:15 | Atas arahan owner ("masuk sheet"), tab baharu **`MEMANAH GROUPING - B2`** dicipta: format sama dengan B1, 12 kumpulan × 7 slot, 80 peserta, setiap kumpulan 4 lelaki dan julat umur seimbang, adik-beradik dipisahkan. Nilai statik; tiada tab lain diusik. Slot kosong dalam kumpulan 1, 4, 9 dan 12 untuk pendaftaran lewat. |
+| 13:19 | **Prosedur grouping:** bila owner berkata "update grouping", peserta Batch 2 baharu dimasukkan ke slot terbaik (atau kumpulan 13+). Kumpulan sedia ada **tidak** disusun semula supaya senarai bercetak kekal sah. |
+
+Tiada perubahan production, deploy GAS, toggle sesi atau check-in ujian pada 30 Nov selain yang tersenarai di atas dan PR #16/#22.
+
+## 12. Rollback ringkas
 
 | Komponen | Cara |
 | --- | --- |
@@ -201,7 +226,7 @@ Semua dengan kelulusan owner pada masa itu. Butiran: [sejarah projek §12](GS_PR
 | V3 Apps Script | Manage deployments → Version 1 (+ `GSV3_ENV=staging`) |
 | Akses seseorang | Urus akses → **Tarik balik** (serta-merta) |
 
-## 12. Dokumen berkaitan
+## 13. Dokumen berkaitan
 
 - [Sejarah projek, milestone dan handover](GS_PROJECT_HISTORY_AND_RELEASE_2026-11-27.md)
 - [Seni bina V3](GS_V3_ARCHITECTURE_2026-11-29.md)

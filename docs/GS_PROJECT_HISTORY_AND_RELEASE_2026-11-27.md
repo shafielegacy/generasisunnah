@@ -262,3 +262,13 @@ Ringkasan penuh dan terkini: **[GS_STATUS_TERKINI_2026-11-29.md](GS_STATUS_TERKI
 - Urusetia ketiga ditambah (OAuth test user + Urus akses) dan berjaya log masuk di telefon.
 - **Menunggu:** PR #16 notis privasi → Publish app OAuth; ujian tanda hadir sebenar melalui kaunter Google pada Batch 2.
 
+## 14. Checkpoint 30 November 2026: OAuth In production, nonce token, persiapan Batch 2
+
+Ringkasan penuh: **[GS_STATUS_TERKINI_2026-11-29.md §11](GS_STATUS_TERKINI_2026-11-29.md)**.
+
+- PR #16 (notis privasi v2) merged; app OAuth **In production** (~12:08 MYT). Urusetia baharu hanya perlu Urus akses.
+- PR #22: ralat "Token log masuk tidak sepadan dengan sesi ini" dibetulkan (token dipadankan dengan nonce sendiri). Diuji live pada semua peranan.
+- PR #24: ujian `admin-ui` dipin kepada tarikh tetap. PR #25: dokumentasi ini + hash asas `gs26-compat`.
+- Keputusan owner: ibu bapa lama daftar baharu tanpa padanan; Fasa B selepas Batch 2; eCERT Batch 2 sama seperti Batch 1, layak jika hadir ≥ 1 hari.
+- Spreadsheet: kuota Batch 2 = 100 (owner); tab `MEMANAH GROUPING - B2` dicipta dengan kelulusan owner (statik).
+- **Menunggu:** ujian tanda hadir sebenar melalui kaunter Google (5 Dis); laporan kehadiran dan keputusan eCERT Batch 2 (7 Dis); Fasa B.
