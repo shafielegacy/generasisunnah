@@ -1,6 +1,6 @@
 # Generasi Sunnah V3: Pelan Pendaftaran Ibu Bapa (29 November 2026)
 
-**Status: PELAN, belum dibina.** Keputusan owner direkod sehingga 29 Nov 2026, 20:38 MYT. Spesifikasi kerja penuh (boleh disunting dan dikomen) ada dalam dokumen Claude "Spesifikasi Pendaftaran Ibu Bapa V3"; fail ini salinan ringkas untuk repo.
+**Status: Fasa A selesai (30 Nov 2026); Fasa B–D belum dibina.** Keputusan owner direkod sehingga 30 Nov 2026, 12:23 MYT. Spesifikasi kerja penuh (boleh disunting dan dikomen) ada dalam dokumen Claude "Spesifikasi Pendaftaran Ibu Bapa V3"; fail ini salinan ringkas untuk repo.
 
 Ibu bapa log masuk dengan akaun Google sendiri, isi borang bernombor, upload slip online banking dan terus dapat **No. Daftar**. Admin sahkan bayaran di halaman Pentadbir, sistem keluarkan **No. Resit**. Selepas program, peserta yang layak dapat **No. Sijil**.
 
@@ -19,6 +19,7 @@ Ibu bapa log masuk dengan akaun Google sendiri, isi borang bernombor, upload sli
 | Sijil | **Wajib dah bayar** (disahkan) dan hadir sekurang-kurangnya sehari |
 | Tak hadir langsung | Tiada sijil, status **Tidak hadir**; admin boleh **Beri sijil (pengecualian)** dengan sebab bertulis dalam log audit |
 | Bayaran balik | Yuran tidak dikembalikan jika tidak hadir; ayat dalam kebenaran penyertaan |
+| Parent lama (Batch 1/2) | Keputusan 30 Nov: daftar baharu dengan Google Sign In seperti parent lain. Rekod Batch 1/2 kekal dalam GS26 dan **tidak dipadankan** (bukan ikut telefon, bukan ikut e-mel). Check-in Batch 2 tidak berubah |
 | Check-in V3 | Sama seperti homepage sekarang: QR poster yang sama + butang bulat Check-in (ikon imbas QR); No. Daftar + 4 digit akhir telefon; tanpa login Google; urusetia boleh tanda hadir manual |
 
 Soalan terbuka (cadangan lalai digunakan sehingga owner memutuskan): diskaun adik-beradik (tiada), siapa sahkan bayaran (Admin sahaja), tahan tempat selepas slip ditolak (48 jam), e-mel kepada ibu bapa (tiada dalam fasa pertama; hanya dengan GO owner).
@@ -73,7 +74,7 @@ JPG/PNG/PDF, ≤ 5 MB selepas pemampatan dalam telefon (sisi terpanjang 1600 px)
 
 ## 8. Keselamatan dan prasyarat
 
-- App Google *Generasi Sunnah Pentadbir* mesti **di-Publish** (sekarang mod Testing). Perlu notis privasi live dahulu (PR #16), dikemas kini untuk data peserta, kesihatan, hubungan kecemasan, slip bank, tempoh simpanan dan cara minta padam (PDPA).
+- App Google *Generasi Sunnah Pentadbir* **In production** sejak 30 Nov 2026. Notis privasi versi 2 live (PR #16) meliputi data peserta, kesihatan, hubungan kecemasan, slip bank, tempoh simpanan (kesihatan 12 bulan; bayaran/kehadiran/sijil 7 tahun; profil penjaga 3 tahun tanpa aktiviti) dan cara minta padam (PDPA).
 - Ibu bapa hanya nampak anak yang didaftar dengan akaun Google mereka (dikunci pada ID Google). Semua semakan di pelayan.
 - Tiada nombor kad pengenalan. Token sesi dalam memori tab sahaja. Had hantaran per akaun. Semua tindakan dalam log audit berantai hash.
 - Data dalam sheet dan folder Drive V3 sahaja; GS26 tidak disentuh.
@@ -82,7 +83,7 @@ JPG/PNG/PDF, ≤ 5 MB selepas pemampatan dalam telefon (sisi terpanjang 1600 px)
 
 | Fasa | Kandungan | Siap bila |
 | --- | --- | --- |
-| A | Notis privasi dikemas kini dan dimerge, URL dalam Branding, Publish app | Akaun Google bukan test user boleh log masuk portal ibu bapa |
+| A | Notis privasi dikemas kini dan dimerge, URL dalam Branding, Publish app | **Selesai 30 Nov** (PR #16, app In production; akaun tanpa geran ditolak pelayan) |
 | B | Borang langkah 1–9, Rekod anak saya, upload slip ke Drive, No. Daftar | Pendaftaran [QA] dari telefon sampai ke sheet V3 dengan slip dan No. Daftar; klik dua kali, pendua dan batch penuh ditolak |
 | C | Semak bayaran, Sah/Tolak dengan sebab, slip baharu, pelepasan 48 jam, No. Resit | Admin sebenar sahkan/tolak pendaftaran [QA]; ibu bapa nampak status dan sebab |
 | D | Kehadiran V3 (check-in ibu bapa seperti homepage + kaunter urusetia), Tidak hadir, pengecualian, No. Sijil | No. Sijil hanya untuk yang layak; cetakan sijil PDF ialah kerja berasingan (perlu GO) |
