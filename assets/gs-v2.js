@@ -251,7 +251,7 @@ function renderRegCta() {
   else if (!q) note = 'Status sedang disemak oleh urusetia.';
   else if (q.status === 'PENUH' || (q.status === 'DIBUKA' && q.remaining <= 0)) note = 'Kuota Batch 2 telah penuh. Terima kasih atas sokongan anda.';
   else if (q.status === 'DITUTUP') note = 'Pendaftaran Batch 2 ditutup.';
-  else if (q.status === 'DIBUKA') { open = true; note = `Masih ada ${q.remaining} tempat. Borang dibuka dalam tab baharu.`; }
+  else if (q.status === 'DIBUKA') { open = true; note = 'Isi borang pendaftaran. Borang dibuka dalam tab baharu.'; }
   else note = 'Status sedang disemak oleh urusetia.';
   n.textContent = note; a.hidden = !open;
 }
