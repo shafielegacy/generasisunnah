@@ -20,6 +20,7 @@ Ibu bapa log masuk dengan akaun Google sendiri, isi borang bernombor, upload sli
 | Tak hadir langsung | Tiada sijil, status **Tidak hadir**; admin boleh **Beri sijil (pengecualian)** dengan sebab bertulis dalam log audit |
 | Bayaran balik | Yuran tidak dikembalikan jika tidak hadir; ayat dalam kebenaran penyertaan |
 | Parent lama (Batch 1/2) | Keputusan 30 Nov: daftar baharu dengan Google Sign In seperti parent lain. Rekod Batch 1/2 kekal dalam GS26 dan **tidak dipadankan** (bukan ikut telefon, bukan ikut e-mel). Check-in Batch 2 tidak berubah |
+| Masa mula Fasa B | Keputusan 30 Nov 12:29 MYT: borang dibina **selepas Batch 2 tamat** (selepas 6 Dis 2026), kerana pendaftaran Batch 2 masih dibuka melalui Google Form. Sistem tidak diusik sebelum itu |
 | Check-in V3 | Sama seperti homepage sekarang: QR poster yang sama + butang bulat Check-in (ikon imbas QR); No. Daftar + 4 digit akhir telefon; tanpa login Google; urusetia boleh tanda hadir manual |
 
 Soalan terbuka (cadangan lalai digunakan sehingga owner memutuskan): diskaun adik-beradik (tiada), siapa sahkan bayaran (Admin sahaja), tahan tempat selepas slip ditolak (48 jam), e-mel kepada ibu bapa (tiada dalam fasa pertama; hanya dengan GO owner).

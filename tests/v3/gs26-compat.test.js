@@ -16,8 +16,10 @@ const BASELINE = {
   'gas/GsNumbering.gs': 'a346711bf87692c98681b6d92f489db07525db16d545478ebaeb92d46b543349',
   'gas/Checkin.html': '206c4cba4e5bd3008c177a2af9997984915df9e8f1c146801694f66906798408',
   // index.html: dikemas kini 29 Nov 18:25 MYT atas pilihan pemilik (pautan Pentadbir + pintasan #/pentadbir; tiada kod V3 dimuat).
-  'index.html': '1b55b933f9c87db21d39aaac1a0e79b49df77d6d9b8076c4e79d3f2c5c288df6',
-  'assets/gs-v2.js': '39994004e5b4dfd1a8326242134ed849aaf885388f2dafd35aef30b0ad7e3103',
+  // index.html + assets/gs-v2.js: dikemas kini 30 Nov (PR #22, merge b1a760f): log masuk Google padankan token
+  // dengan nonce sendiri + cache-bust gs-v2.js. Tiada perubahan data atau GAS.
+  'index.html': 'c4231fc4f763b19464696930e8c90702bc2e9195555b7821197c7b7ef5cd1be4',
+  'assets/gs-v2.js': '9cc92ad8ae5afe1816eea99a3305507ef9a1837536dabd86cc02b4047c4fb6e0',
   'assets/gs-v2.css': 'a34866d9d5efca04e62c1d98e960d40fbafb80a771f060f5fce9545927b62dd7',
   'assets/gs-v3.css': 'd06fd397716199c865124b838cd4d6a8123a374412bc4ab5c238cda48fa9fd15',
   'js/checkin.js': '610a10ac86bdeb155ed54c20eba8c9b4bab18b9a106cee8f103effd7841d9137',
