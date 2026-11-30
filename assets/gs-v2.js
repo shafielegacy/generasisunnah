@@ -240,6 +240,21 @@ async function refreshPublic() {
 }
 
 /* ---------- 8. Utama ---------- */
+/* Butang Daftar Batch 2 (30 Nov 2026, arahan owner): hanya dipaparkan bila papan kuota sahkan Batch 2 DIBUKA dan ada baki. */
+const REG_LAST_DAY = '2026-12-06';
+function renderRegCta() {
+  const a = $('#ctaDaftar'), n = $('#regNote'); if (!a || !n) return;
+  const q = S.quotaLoaded && S.quota ? S.quota.batches.find(b => b.batch === 2) : null;
+  let open = false, note;
+  if (today() > REG_LAST_DAY) note = 'Pendaftaran Batch 2 telah tamat.';
+  else if (!S.quotaLoaded) note = S.quotaFailed ? 'Status kuota tidak dapat dimuat. Rujuk papan kuota atau hubungi urusetia.' : 'Memuat status kuota…';
+  else if (!q) note = 'Status sedang disemak oleh urusetia.';
+  else if (q.status === 'PENUH' || (q.status === 'DIBUKA' && q.remaining <= 0)) note = 'Kuota Batch 2 telah penuh. Terima kasih atas sokongan anda.';
+  else if (q.status === 'DITUTUP') note = 'Pendaftaran Batch 2 ditutup.';
+  else if (q.status === 'DIBUKA') { open = true; note = `Masih ada ${q.remaining} tempat. Borang dibuka dalam tab baharu.`; }
+  else note = 'Status sedang disemak oleh urusetia.';
+  n.textContent = note; a.hidden = !open;
+}
 function renderHome() {
   const s = todaySession(), t = today();
   const dot = $('#heroDot'), cd = $('#heroCountdown');
@@ -273,6 +288,7 @@ function renderHome() {
             : st === 'past' ? el('span', { class: 'badge mute', text: 'Selesai' }) : el('span', { class: 'badge', text: 'Akan datang' }));
       })));
   }
+  renderRegCta();
   const mq = $('#miniQuota'); mq.replaceChildren();
   if (!S.quotaLoaded) { mq.append(el('a', { class: 'mq', href: '#/kuota' }, el('div', {}, el('h3', { text: S.quotaFailed ? 'Data kuota tidak tersedia' : 'Memuat data kuota…' }), el('p', { text: 'Buka papan kuota untuk cuba lagi.' })))); return; }
   for (const q of S.quota.batches) mq.append(el('a', { class: 'mq', href: '#/kuota' }, ring(q.quota ? q.registered / q.quota : 0, 64, 7, pct(q) + '%', '', 'mq-ring'),

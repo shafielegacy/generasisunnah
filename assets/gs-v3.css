@@ -212,3 +212,7 @@ body{background:radial-gradient(900px 600px at 0% 0%,color-mix(in srgb,var(--lav
 .login-card .err.center{text-align:center}
 .staff-who{color:var(--on-hero,#fff);font-size:13px;font-weight:600;opacity:.92;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:640px){.staff-who{max-width:100%;flex-basis:100%}}
+/* Daftar Batch 2 + group WhatsApp (30 Nov 2026) */
+.steps.steps-2{grid-template-columns:repeat(2,1fr)}
+.step .step-cta{margin-top:14px}
+@media (max-width:640px){.steps.steps-2{grid-template-columns:1fr}.step .step-cta{width:100%}}

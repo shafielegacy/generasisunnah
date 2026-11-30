@@ -18,10 +18,12 @@ const BASELINE = {
   // index.html: dikemas kini 29 Nov 18:25 MYT atas pilihan pemilik (pautan Pentadbir + pintasan #/pentadbir; tiada kod V3 dimuat).
   // index.html + assets/gs-v2.js: dikemas kini 30 Nov (PR #22, merge b1a760f): log masuk Google padankan token
   // dengan nonce sendiri + cache-bust gs-v2.js. Tiada perubahan data atau GAS.
-  'index.html': 'c4231fc4f763b19464696930e8c90702bc2e9195555b7821197c7b7ef5cd1be4',
-  'assets/gs-v2.js': '9cc92ad8ae5afe1816eea99a3305507ef9a1837536dabd86cc02b4047c4fb6e0',
+  // index.html + assets/gs-v2.js + assets/gs-v3.css: dikemas kini 30 Nov atas permintaan pemilik: kad
+  // "Daftar Batch 2" (hilang bila kuota penuh / tamat) + "Sertai group WhatsApp". Tiada perubahan GAS atau data.
+  'index.html': '2474a4fd13bfc627a8a7a45fbe6fc7d7164ee6d444afe7a986da1a9b501a3d0c',
+  'assets/gs-v2.js': '9bedb35f83cdcad29ab1265a56689e19181346bd2c10dd284ec089034977fb93',
   'assets/gs-v2.css': 'a34866d9d5efca04e62c1d98e960d40fbafb80a771f060f5fce9545927b62dd7',
-  'assets/gs-v3.css': 'd06fd397716199c865124b838cd4d6a8123a374412bc4ab5c238cda48fa9fd15',
+  'assets/gs-v3.css': 'c0abe7fb42801f5f8e2c2e921c55c4b1420bf78aeee96ccc3bc37b705ee42e17',
   'js/checkin.js': '610a10ac86bdeb155ed54c20eba8c9b4bab18b9a106cee8f103effd7841d9137',
   'js/checkin.css': 'bc1c71530b43d01bdcc7298fb8c8e65de70528e8fac2c43fc48dba420331acbc'
 };
