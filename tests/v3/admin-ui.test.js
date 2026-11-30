@@ -22,9 +22,14 @@ async function test(name, fn) {
 }
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: false }); };
 
+const TEST_NOW = '2026-11-29T10:00:00+08:00'; // tarikh rujukan semua ujian UI
 async function openPage({ mobile, query = '?demo=1', live, env = 'staging' } = {}) {
   const ctx = await browser.newContext(mobile ? { ...devices['iPhone 13'] } : { viewport: { width: 1280, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 });
   const page = await ctx.newPage();
+  // Data demo guna tarikh relatif kepada "hari ini" dan Batch_ID ikut tahun program. Jam pelayar ditetapkan
+  // pada tarikh rujukan supaya ID yang diuji (GS2026-B03, GS2027-B02 ...) tidak berubah bila tahun bertukar.
+  // Ujian "live" (backend Node dipintas) kekal guna jam sebenar supaya masa token sama di kedua-dua belah.
+  if (!live) { await page.clock.install({ time: new Date(TEST_NOW) }); await page.clock.resume(); }
   page.setDefaultTimeout(8000);
   const errors = [], external = [], posts = [];
   page.on('pageerror', e => errors.push('PAGEERR ' + e.message));
