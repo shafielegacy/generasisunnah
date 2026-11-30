@@ -89,7 +89,7 @@ const SESSION_START = '08:00'; // hanya untuk kiraan detik paparan
 const S = {
   pub: null, publicLoaded: false,
   quota: null, quotaLoaded: false,
-  token: '', csrf: '', staffEmail: '', staffRole: '', pendingGoogle: null, gisBusy: false, staffSession: '', snapshot: null, filter: 'all', query: '', staffBusy: false,
+  token: '', csrf: '', staffEmail: '', staffRole: '', pendingGoogle: null, googleAttempts: [], gisBusy: false, staffSession: '', snapshot: null, filter: 'all', query: '', staffBusy: false,
   submitting: false, cooldownUntil: 0,
 };
 // "Hari ini" mengikut pelayan jika status sudah dibaca; jika tidak, tarikh Malaysia daripada jam peranti (paparan sahaja).
@@ -561,6 +561,7 @@ async function prepareGoogleNow() {
     }
     const ttl = Math.max(60, Number(d.expiresIn) || 0) * 1000;
     S.pendingGoogle = { nonce: d.nonce, tabSecret, expiresAt: at + ttl - 30000 };
+    rememberAttempt(S, S.pendingGoogle);
     gisTimer = setTimeout(() => { if (!S.token) prepareGoogle(); }, ttl - 45000); // nonce tamat -> sedia semula
     google.accounts.id.initialize({ client_id: d.clientId, nonce: d.nonce, callback: onCredential, auto_select: false,
       cancel_on_tap_outside: true, context: 'signin', ux_mode: 'popup', itp_support: true, use_fedcm_for_button: false });
@@ -574,12 +575,35 @@ async function prepareGoogleNow() {
     staffLoginErr('Google tidak dapat dimuatkan. Semak sambungan internet dan muat semula halaman.');
   }
 }
+/* Pilih cubaan yang nonce-nya sama dengan token Google. Butang boleh disediakan semula (nonce baharu) semasa
+ * tetingkap Google masih terbuka; tanpa ini, token dengan nonce sebelumnya dihantar bersama nonce terkini dan
+ * ditolak pelayan ("tidak sepadan dengan sesi ini"). Nonce dibaca tanpa sahkan tandatangan, hanya untuk memilih
+ * cubaan; pelayan tetap mengesahkan token, nonce sekali guna dan pengikat tab. */
+function jwtNonce(credential) {
+  try {
+    const p = String(credential).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const n = JSON.parse(atob(p + '='.repeat((4 - p.length % 4) % 4))).nonce;
+    return typeof n === 'string' ? n : '';
+  } catch (_) { return ''; }
+}
+function rememberAttempt(state, attempt) {
+  const now = Date.now();
+  state.googleAttempts = (state.googleAttempts || []).filter(a => a.expiresAt > now).concat(attempt).slice(-5);
+}
+function takeAttempt(state, credential) {
+  const n = jwtNonce(credential), now = Date.now();
+  const list = (state.googleAttempts || []).filter(a => a.expiresAt > now);
+  const attempt = n ? list.find(a => a.nonce === n) : (state.pendingGoogle && state.pendingGoogle.expiresAt > now ? state.pendingGoogle : null);
+  state.googleAttempts = list.filter(a => a !== attempt); // sekali guna
+  if (attempt && state.pendingGoogle === attempt) state.pendingGoogle = null;
+  return attempt || null;
+}
 async function onCredential(resp) {
-  const attempt = S.pendingGoogle;
   if (S.token || S.gisBusy) return;
-  if (!attempt || Date.now() >= attempt.expiresAt) { staffLoginErr('Sesi log masuk tamat. Cuba sekali lagi.'); prepareGoogle(); return; }
   if (!resp || typeof resp.credential !== 'string') { staffLoginErr('Log masuk Google dibatalkan.'); prepareGoogle(); return; }
-  S.pendingGoogle = null; S.gisBusy = true; // nonce sekali guna
+  const attempt = takeAttempt(S, resp.credential);
+  if (!attempt) { staffLoginErr('Sesi log masuk tamat. Butang Google telah disediakan semula; cuba sekali lagi.'); prepareGoogle(); return; }
+  S.gisBusy = true;
   staffLoginErr(''); $('#staffGisWait').hidden = false; $('#staffGisWait').textContent = 'Mengesahkan akaun…';
   const r = await authRpc('v3.authExchange', attempt.nonce, attempt.tabSecret, resp.credential);
   S.gisBusy = false;

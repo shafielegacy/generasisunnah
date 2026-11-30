@@ -18,7 +18,7 @@
   const ENDPOINT_RE = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
   const $ = s => document.querySelector(s);
   const $$ = s => Array.from(document.querySelectorAll(s));
-  const S = { token: '', csrf: '', role: '', email: '', qa: false, batches: [], filter: 'ALL', q: '', pendingGoogle: null, preparing: null, refreshTimer: 0, busy: false, gisReady: false, lastChanged: '' };
+  const S = { token: '', csrf: '', role: '', email: '', qa: false, batches: [], filter: 'ALL', q: '', pendingGoogle: null, googleAttempts: [], preparing: null, refreshTimer: 0, busy: false, gisReady: false, lastChanged: '' };
 
   /* ---------------- Utiliti ---------------- */
   function el(tag, props, ...kids) {
@@ -131,6 +131,7 @@
       }
       const ttl = Math.max(60, Number(r.data.expiresIn) || 0) * 1000;
       S.pendingGoogle = { nonce: r.data.nonce, clientId: r.data.clientId, tabSecret, expiresAt: at + ttl - 30000 };
+      rememberAttempt(S.pendingGoogle);
       // Nonce tamat -> sediakan semula secara automatik supaya butang sentiasa sah.
       S.refreshTimer = setTimeout(() => { if (!S.token) void prepareGoogle(); }, ttl - 45000);
       if (DEMO) { $('#gisWait').hidden = true; $$('[data-demo-id]').forEach(b => { b.disabled = false; }); return; }
@@ -152,12 +153,32 @@
       loginMsg('Google Identity Services tidak dapat dimuatkan. Semak sambungan dan cuba lagi.', 'bad');
     }
   }
+  /* Pilih cubaan ikut nonce dalam token Google (lihat nota sama dalam assets/gs-v2.js). Nonce dibaca tanpa
+   * sahkan tandatangan, hanya untuk memilih cubaan; pelayan tetap mengesahkan semuanya. */
+  function jwtNonce(credential) {
+    try {
+      const p = String(credential).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      const n = JSON.parse(atob(p + '='.repeat((4 - p.length % 4) % 4))).nonce;
+      return typeof n === 'string' ? n : '';
+    } catch (_) { return ''; }
+  }
+  function rememberAttempt(attempt) {
+    const now = Date.now();
+    S.googleAttempts = S.googleAttempts.filter(a => a.expiresAt > now).concat(attempt).slice(-5);
+  }
+  function takeAttempt(credential) {
+    const n = jwtNonce(credential), now = Date.now();
+    const list = S.googleAttempts.filter(a => a.expiresAt > now);
+    const attempt = n ? list.find(a => a.nonce === n) : (S.pendingGoogle && S.pendingGoogle.expiresAt > now ? S.pendingGoogle : null);
+    S.googleAttempts = list.filter(a => a !== attempt); // sekali guna
+    if (attempt && S.pendingGoogle === attempt) S.pendingGoogle = null;
+    return attempt || null;
+  }
   function onCredential(resp) {
-    const attempt = S.pendingGoogle;
     if (S.token || S.busy) return;
-    if (!attempt || Date.now() >= attempt.expiresAt) { loginMsg('Sesi log masuk tamat. Butang Google telah disediakan semula; cuba sekali lagi.', 'bad'); void prepareGoogle(); return; }
     if (typeof resp?.credential !== 'string') { loginMsg('Pengesahan Google dibatalkan.', 'bad'); void prepareGoogle(); return; }
-    S.pendingGoogle = null; // nonce sekali guna
+    const attempt = takeAttempt(resp.credential);
+    if (!attempt) { loginMsg('Sesi log masuk tamat. Butang Google telah disediakan semula; cuba sekali lagi.', 'bad'); void prepareGoogle(); return; }
     void exchange(attempt, resp.credential);
   }
   async function exchange(attempt, credential) {
