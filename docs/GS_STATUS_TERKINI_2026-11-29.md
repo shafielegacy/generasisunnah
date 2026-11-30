@@ -127,7 +127,7 @@ Semua dengan kelulusan owner pada masa itu. Butiran: [sejarah projek §12](GS_PR
 
 1. **Nombor resit beranjak.** `No_Resit`/`No_Sijil` dahulunya ARRAYFORMULA berdasarkan nombor baris; satu baris pendua dipadam dan semua resit di bawahnya beranjak -1. Dibaiki dengan satu baris kosong di **baris 75** (jangan padam tanpa arahan owner), kemudian rekod kehadiran pendua dibetulkan dengan nota.
 2. **Pautan slip/resit tersalah baris.** AutoCrat menulis pautan peserta baris 151 ke baris 150 (kesan baris kosong). Pautan kedua-dua peserta dipulihkan secara manual; backup disimpan.
-3. **Penomboran kekal LIVE PASS (13:43).** 149 pasangan nombor statik, 0 formula di S/T, counter `GSN_LAST_ISSUED = 153`, nombor seterusnya ≥ `GS26_R0154`. Satu trigger `gsnOnFormSubmit`. Jangan ulang freeze atau reset counter.
+3. **Penomboran kekal LIVE PASS (13:43).** 149 pasangan nombor statik, 0 formula di S/T, counter `GSN_LAST_ISSUED = 153`, nombor seterusnya ≥ `GS26_R0154`. Satu trigger `gsnOnFormSubmit` (sejak 30 Nov ditambah 2 trigger `gsqSemakKuota` untuk tutup borang bila penuh). Jangan ulang freeze atau reset counter.
 4. **AutoCrat.** Trigger form slip dan semua flag Form/Time job **OFF** dengan sengaja. Empat job (Slip, Resit, eCERT B1, eCERT B2). **Jangan Run tanpa GO owner**: job eCERT boleh menghantar e-mel kepada semua penjaga sebenar.
 5. **Penyelarasan kehadiran Batch 1 Hari 1** (PR #12): kad dan senarai guna satu sumber; pembetulan owner dalam tab append-only `KEHADIRAN_PEMBETULAN`, `KEHADIRAN_GS` tidak diedit.
 6. **Had cubaan check-in** (PR #11): hanya digit telefon salah dikira; peserta yang sudah direkod nampak "Kehadiran sudah ada".
@@ -214,6 +214,7 @@ Semua dengan kelulusan owner pada masa itu. Butiran: [sejarah projek §12](GS_PR
 | 13:00 | Owner tambah tab senarai Batch 2 automatik (formula `LET`/`FILTER` dari `Daftar GS`, susun ikut jantina dan umur, jadual bilangan umur × jantina). Tab ditulis oleh owner sendiri. |
 | 13:15 | Atas arahan owner ("masuk sheet"), tab baharu **`MEMANAH GROUPING - B2`** dicipta: format sama dengan B1, 12 kumpulan × 7 slot, 80 peserta, setiap kumpulan 4 lelaki dan julat umur seimbang, adik-beradik dipisahkan. Nilai statik; tiada tab lain diusik. Slot kosong dalam kumpulan 1, 4, 9 dan 12 untuk pendaftaran lewat. |
 | 13:19 | **Prosedur grouping:** bila owner berkata "update grouping", peserta Batch 2 baharu dimasukkan ke slot terbaik (atau kumpulan 13+). Kumpulan sedia ada **tidak** disusun semula supaya senarai bercetak kekal sah. |
+| 13:40 | **Borang Google tutup automatik bila Batch 2 penuh** (arahan owner, dipasang dalam projek GS26 `GenerasiSunnah` atas permintaan owner). Fail baharu `gas/GsKuotaAutoTutup.gs`: baca `DASHBOARD KUOTA` B4 (daftar) dan C4 (kuota, 90 pada masa itu); bila B4 ≥ C4, borang berhenti menerima jawapan dengan mesej PENUH. Tidak buka semula secara automatik. Trigger `gsqSemakKuota` (on form submit + setiap 5 minit); trigger `gsnOnFormSubmit` tidak disentuh. Tiada deploy baharu: web app kekal Version 11. Berhenti: jalankan `gsqBuang()`. |
 
 Tiada perubahan production, deploy GAS, toggle sesi atau check-in ujian pada 30 Nov selain yang tersenarai di atas dan PR #16/#22.
 
