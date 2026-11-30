@@ -3,61 +3,202 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Notis Privasi Pentadbir | Generasi Sunnah</title>
-<meta name="robots" content="noindex">
+<title>Notis Privasi | Generasi Sunnah</title>
+<meta name="description" content="Notis privasi Generasi Sunnah: data yang dikumpul semasa log masuk Google, pendaftaran peserta, bayaran, kehadiran dan sijil, serta hak anda di bawah PDPA 2010.">
 <link rel="icon" href="../sl-logo.png">
 <style>
-  :root { --bg:#f6f4fb; --card:#ffffff; --ink:#221d3a; --muted:#5d5878; --line:#e4dff2; --accent:#6d5bd0; }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#16132a; --card:#211d3b; --ink:#efecfb; --muted:#b4aed3; --line:#353057; --accent:#a99cf2; } }
-  :root[data-theme="dark"] { --bg:#16132a; --card:#211d3b; --ink:#efecfb; --muted:#b4aed3; --line:#353057; --accent:#a99cf2; }
+  :root { --bg:#f6f4fb; --card:#ffffff; --ink:#221d3a; --muted:#5d5878; --line:#e4dff2; --accent:#6d5bd0; --soft:#efebfb; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#16132a; --card:#211d3b; --ink:#efecfb; --muted:#b4aed3; --line:#353057; --accent:#a99cf2; --soft:#2a2550; } }
+  :root[data-theme="dark"] { --bg:#16132a; --card:#211d3b; --ink:#efecfb; --muted:#b4aed3; --line:#353057; --accent:#a99cf2; --soft:#2a2550; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
-  main { max-width:720px; margin:0 auto; padding:32px 16px 56px; }
+  main { max-width:760px; margin:0 auto; padding:32px 16px 56px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:28px 24px; }
   .kicker { margin:0 0 4px; color:var(--accent); font-size:13px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
   h1 { margin:0 0 6px; font-size:28px; line-height:1.2; }
-  h2 { margin:26px 0 6px; font-size:18px; }
-  p, li { color:var(--muted); }
+  h2 { margin:30px 0 8px; font-size:19px; line-height:1.3; }
+  h3 { margin:18px 0 4px; font-size:16px; color:var(--ink); }
+  p, li, td { color:var(--muted); }
   ul { padding-left:20px; margin:6px 0; }
+  li { margin:2px 0; }
   a { color:var(--accent); }
+  strong { color:var(--ink); }
   .meta { font-size:14px; }
+  .note { background:var(--soft); border-radius:14px; padding:12px 16px; margin:14px 0; font-size:15px; }
+  .note p { margin:0; }
+  .toc { margin:18px 0 6px; padding:14px 16px 14px 36px; border:1px solid var(--line); border-radius:14px; }
+  .toc li { margin:0; }
+  .table-wrap { overflow-x:auto; margin:8px 0; }
+  table { border-collapse:collapse; width:100%; min-width:460px; font-size:15px; }
+  th, td { text-align:left; vertical-align:top; padding:8px 10px; border-bottom:1px solid var(--line); }
+  th { color:var(--ink); font-size:14px; }
 </style>
 </head>
 <body>
 <main>
   <article class="card">
     <p class="kicker">Generasi Sunnah · Shafie Legacy</p>
-    <h1>Notis Privasi Log Masuk Pentadbir</h1>
-    <p class="meta">Berkuat kuasa 29 November 2026</p>
+    <h1>Notis Privasi</h1>
+    <p class="meta">Versi 2 · Berkuat kuasa 30 November 2026</p>
 
-    <p>Notis ini menerangkan data yang digunakan apabila anda log masuk dengan Google ke halaman
-      <a href="./admin/">Pentadbir (Pengurus Batch V3)</a>. Ia tidak meliputi borang pendaftaran atau check-in peserta.</p>
+    <p>Notis ini menerangkan cara Shafie Legacy, penganjur program Generasi Sunnah, mengumpul, menggunakan, menyimpan dan
+      melindungi data peribadi selaras dengan Akta Perlindungan Data Peribadi 2010 (PDPA). Notis ini disediakan dalam
+      Bahasa Melayu.</p>
 
-    <h2>Data yang diterima daripada Google</h2>
+    <div class="note"><p><strong>Ringkasnya:</strong> kami hanya ambil data yang perlu untuk mendaftar, menjaga keselamatan
+      peserta, mengesahkan bayaran, merekod kehadiran dan mengeluarkan sijil. Data tidak dijual, tidak digunakan untuk iklan,
+      dan ibu bapa hanya boleh melihat rekod anak yang mereka daftarkan sendiri.</p></div>
+
+    <ol class="toc">
+      <li><a href="#skop">Skop notis</a></li>
+      <li><a href="#google">Log masuk dengan Google</a></li>
+      <li><a href="#data">Data pendaftaran peserta</a></li>
+      <li><a href="#kegunaan">Kegunaan data</a></li>
+      <li><a href="#akses">Siapa boleh melihat data</a></li>
+      <li><a href="#simpan">Penyimpanan dan keselamatan</a></li>
+      <li><a href="#tempoh">Tempoh simpanan</a></li>
+      <li><a href="#hak">Hak anda</a></li>
+      <li><a href="#hubungi">Hubungi kami</a></li>
+    </ol>
+
+    <h2 id="skop">1. Skop notis</h2>
+    <p>Notis ini meliputi:</p>
+    <ul>
+      <li>Log masuk Google untuk Admin dan Urusetia (halaman Pentadbir dan kaunter kehadiran).</li>
+      <li>Portal pendaftaran ibu bapa Generasi Sunnah (Batch 3 dan seterusnya), termasuk muat naik slip bayaran.</li>
+      <li>Rekod kehadiran dan sijil peserta.</li>
+    </ul>
+    <p>Portal pendaftaran ibu bapa hanya dibuka selepas diumumkan oleh penganjur. Sehingga itu, bahagian 3 notis ini menerangkan
+      data yang akan dikumpul apabila portal dibuka. Pendaftaran Batch 1 dan Batch 2 tahun 2026 dibuat melalui borang lama dan
+      kekal dalam rekod sedia ada; ia diurus mengikut prinsip yang sama dalam notis ini.</p>
+
+    <h2 id="google">2. Log masuk dengan Google</h2>
+    <p>Apabila anda log masuk dengan Google, kami hanya menerima:</p>
     <ul>
       <li>Alamat e-mel dan status pengesahan e-mel</li>
       <li>Nama paparan akaun Google</li>
       <li>ID akaun Google (pengecam unik akaun)</li>
     </ul>
-    <p>Kami tidak meminta akses kepada Gmail, Drive, kenalan atau data Google anda yang lain.</p>
+    <p>Kami tidak meminta akses kepada Gmail, Drive, kenalan, kalendar atau data Google anda yang lain. Log masuk Google sahaja
+      tidak memberi akses kepada halaman Pentadbir atau kaunter; akses hanya diberi kepada akaun yang telah diluluskan oleh Admin
+      dan disemak di pelayan pada setiap permintaan.</p>
+    <p>Penggunaan dan pemindahan maklumat yang diterima daripada Google API mematuhi
+      <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Dasar Data Pengguna Perkhidmatan Google API</a>,
+      termasuk keperluan Limited Use.</p>
 
-    <h2>Kegunaan data</h2>
+    <h2 id="data">3. Data pendaftaran peserta</h2>
+    <p>Ibu bapa atau penjaga mengisi borang bagi pihak anak. Peserta (kanak-kanak) tidak perlu log masuk.</p>
+
+    <h3>Maklumat penjaga</h3>
     <ul>
-      <li>Mengesahkan bahawa anda ialah Admin atau Urusetia yang telah diluluskan. Log masuk Google sahaja tidak memberi akses.</li>
-      <li>Merekod siapa melakukan sesuatu tindakan (contohnya mencipta atau menutup batch, memberi atau menarik balik akses) dalam log audit.</li>
+      <li>Nama penuh, hubungan dengan peserta dan nombor telefon WhatsApp</li>
+      <li>E-mel dan ID akaun Google yang digunakan untuk log masuk</li>
     </ul>
+    <h3>Maklumat peserta</h3>
+    <ul>
+      <li>Nama penuh, jantina, tarikh lahir (umur dikira daripadanya) dan nama sekolah atau institusi</li>
+    </ul>
+    <h3>Kesihatan dan alahan</h3>
+    <ul>
+      <li>Sama ada peserta mempunyai alahan makanan atau ubat, keadaan kesihatan, ubat yang diambil atau keperluan bantuan khusus,
+        dan butirannya jika ada</li>
+    </ul>
+    <h3>Hubungan kecemasan</h3>
+    <ul>
+      <li>Nama, hubungan dan nombor telefon individu untuk dihubungi ketika kecemasan</li>
+    </ul>
+    <h3>Kebenaran</h3>
+    <ul>
+      <li>Kebenaran penyertaan (wajib), termasuk pengakuan bahawa yuran tidak dikembalikan sekiranya peserta tidak hadir</li>
+      <li>Kebenaran penggunaan gambar dan video (pilihan Ya atau Tidak; memilih Tidak tidak menjejaskan pendaftaran)</li>
+    </ul>
+    <h3>Bayaran</h3>
+    <ul>
+      <li>Slip atau resit perbankan dalam talian (gambar atau PDF)</li>
+      <li>Nama pemegang akaun yang membuat bayaran, tarikh bayaran dan nombor rujukan transaksi</li>
+    </ul>
+    <h3>Rekod program</h3>
+    <ul>
+      <li>No. Daftar, No. Resit dan No. Sijil</li>
+      <li>Status pendaftaran dan bayaran, serta sebab jika slip ditolak</li>
+      <li>Rekod kehadiran setiap hari program (masa dan cara check-in)</li>
+    </ul>
+    <p><strong>Kami tidak mengumpul</strong> nombor kad pengenalan atau MyKid, nombor akaun bank penuh, atau kata laluan.
+      Jangan muat naik dokumen selain slip bayaran.</p>
 
-    <h2>Penyimpanan</h2>
-    <p>Senarai akses dan log audit disimpan dalam Google Sheet milik Shafie Legacy, diproses oleh Google Apps Script milik akaun yang sama.
-      Sesi log masuk adalah sementara dan tamat dengan sendirinya. Log audit disimpan sebagai rekod pentadbiran.</p>
+    <h2 id="kegunaan">4. Kegunaan data</h2>
+    <ul>
+      <li>Memproses pendaftaran dan menempah tempat dalam batch yang dipilih.</li>
+      <li>Menjaga keselamatan peserta semasa program, termasuk aktiviti memanah, dan menghubungi penjaga atau hubungan kecemasan jika perlu.</li>
+      <li>Mengesahkan bayaran dan mengeluarkan No. Resit.</li>
+      <li>Merekod kehadiran dan menentukan kelayakan sijil (bayaran disahkan dan hadir sekurang-kurangnya sehari).</li>
+      <li>Menghubungi penjaga tentang perkara berkaitan pendaftaran dan program.</li>
+      <li>Menggunakan gambar atau video untuk laporan dan hebahan program, hanya jika kebenaran diberi.</li>
+      <li>Merekod siapa melakukan tindakan pentadbiran dalam log audit untuk mengelakkan penyalahgunaan.</li>
+    </ul>
+    <p>Kami memproses data atas dasar persetujuan yang anda berikan semasa mendaftar. Maklumat kesihatan diproses dengan persetujuan
+      jelas anda dan hanya untuk keselamatan peserta. Data tidak digunakan untuk tujuan lain tanpa persetujuan anda.</p>
 
-    <h2>Perkongsian</h2>
-    <p>Data ini tidak dijual, tidak digunakan untuk iklan dan tidak dikongsi dengan pihak ketiga, kecuali Google sebagai penyedia log masuk dan storan.</p>
+    <h2 id="akses">5. Siapa boleh melihat data</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Pihak</th><th>Apa yang boleh dilihat</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Ibu bapa / penjaga</strong></td><td>Hanya rekod anak yang didaftarkan dengan akaun Google mereka sendiri.</td></tr>
+          <tr><td><strong>Admin</strong> yang diluluskan</td><td>Rekod pendaftaran penuh, slip bayaran dan log audit, untuk mengurus pendaftaran dan bayaran.</td></tr>
+          <tr><td><strong>Urusetia</strong> yang diluluskan</td><td>Nama peserta, No. Resit dan status kehadiran di kaunter. Maklumat kesihatan dan hubungan kecemasan hanya apabila perlu untuk keselamatan peserta semasa program.</td></tr>
+          <tr><td><strong>Google</strong></td><td>Sebagai penyedia log masuk, Google Sheets, Google Drive dan Google Apps Script yang menyimpan dan memproses data bagi pihak kami.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Data tidak dijual, tidak disewakan, tidak digunakan untuk iklan dan tidak dikongsi dengan pihak ketiga lain, kecuali jika
+      dikehendaki oleh undang-undang atau dalam kecemasan untuk melindungi keselamatan peserta (contohnya kepada petugas perubatan).</p>
 
-    <h2>Hak anda</h2>
-    <p>Anda boleh meminta akses anda ditarik balik atau bertanya tentang data anda dengan menghubungi
-      <a href="mailto:shafielegacykelasmengaji@gmail.com">shafielegacykelasmengaji@gmail.com</a>.
-      Anda juga boleh membatalkan sambungan aplikasi ini di tetapan akaun Google anda (Keselamatan → Sambungan pihak ketiga).</p>
+    <h2 id="simpan">6. Penyimpanan dan keselamatan</h2>
+    <ul>
+      <li>Rekod pendaftaran disimpan dalam Google Sheet milik Shafie Legacy dan diproses oleh Google Apps Script milik akaun yang sama.</li>
+      <li>Slip bayaran disimpan secara peribadi dalam folder Google Drive milik Shafie Legacy, tanpa pautan awam. Skrip hanya boleh
+        mengakses fail yang ia cipta sendiri.</li>
+      <li>Semua semakan akses dibuat di pelayan. Sesi log masuk adalah sementara, disimpan dalam tab pelayar sahaja dan tamat dengan sendirinya.</li>
+      <li>Tindakan pentadbiran direkod dalam log audit yang dirantai untuk mengesan sebarang perubahan.</li>
+      <li>Data disimpan oleh Google dan mungkin berada di pusat data di luar Malaysia, dengan perlindungan keselamatan Google.</li>
+    </ul>
+    <p>Jika berlaku pelanggaran data yang menjejaskan anda, kami akan memaklumkan anda dan pihak berkuasa yang berkaitan
+      mengikut kehendak undang-undang.</p>
+
+    <h2 id="tempoh">7. Tempoh simpanan</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Data</th><th>Disimpan selama</th></tr></thead>
+        <tbody>
+          <tr><td>Maklumat kesihatan, alahan dan hubungan kecemasan</td><td>Sehingga 12 bulan selepas program tamat, kemudian dipadam.</td></tr>
+          <tr><td>Rekod pendaftaran, bayaran, slip, No. Resit dan log audit</td><td>7 tahun selepas program, sebagai rekod kewangan dan pentadbiran.</td></tr>
+          <tr><td>Rekod kehadiran dan No. Sijil</td><td>7 tahun, supaya sijil boleh disahkan.</td></tr>
+          <tr><td>Maklumat penjaga yang disimpan untuk pendaftaran akan datang</td><td>Sehingga anda minta dipadam, atau 3 tahun tanpa sebarang pendaftaran baharu.</td></tr>
+          <tr><td>Pendaftaran yang dibatalkan sebelum bayaran disahkan</td><td>Sehingga 12 bulan, kemudian dipadam.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="hak">8. Hak anda</h2>
+    <ul>
+      <li><strong>Akses:</strong> meminta salinan data anda atau anak anda.</li>
+      <li><strong>Pembetulan:</strong> meminta data yang salah atau tidak lengkap dibetulkan.</li>
+      <li><strong>Tarik balik kebenaran:</strong> termasuk kebenaran gambar dan video pada bila-bila masa. Penarikan balik kebenaran
+        penyertaan bermakna peserta tidak lagi boleh menyertai program.</li>
+      <li><strong>Pemadaman:</strong> meminta data dipadam apabila tidak lagi diperlukan, tertakluk kepada rekod yang wajib disimpan
+        (contohnya rekod bayaran).</li>
+      <li><strong>Sambungan Google:</strong> membatalkan sambungan aplikasi ini di tetapan akaun Google anda
+        (Keselamatan → Sambungan pihak ketiga). Ini tidak memadam rekod pendaftaran; hubungi kami untuk itu.</li>
+    </ul>
+    <p>Kami akan membalas permintaan dalam tempoh 21 hari. Kami mungkin meminta anda mengesahkan identiti terlebih dahulu,
+      contohnya dengan menghubungi kami daripada akaun Google yang digunakan semasa mendaftar.</p>
+
+    <h2 id="hubungi">9. Hubungi kami</h2>
+    <p>Shafie Legacy (penganjur Generasi Sunnah)<br>
+      E-mel: <a href="mailto:shafielegacykelasmengaji@gmail.com">shafielegacykelasmengaji@gmail.com</a></p>
+    <p>Kami mungkin mengemas kini notis ini. Tarikh berkuat kuasa di atas akan ditukar, dan perubahan besar akan dimaklumkan
+      di halaman pendaftaran sebelum ia digunakan.</p>
 
     <p class="meta"><a href="../">← Kembali ke laman utama Generasi Sunnah</a></p>
   </article>
