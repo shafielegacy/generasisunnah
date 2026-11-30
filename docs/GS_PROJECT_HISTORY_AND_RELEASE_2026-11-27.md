@@ -270,5 +270,6 @@ Ringkasan penuh: **[GS_STATUS_TERKINI_2026-11-29.md §11](GS_STATUS_TERKINI_2026
 - PR #22: ralat "Token log masuk tidak sepadan dengan sesi ini" dibetulkan (token dipadankan dengan nonce sendiri). Diuji live pada semua peranan.
 - PR #24: ujian `admin-ui` dipin kepada tarikh tetap. PR #25: dokumentasi ini + hash asas `gs26-compat`.
 - Keputusan owner: ibu bapa lama daftar baharu tanpa padanan; Fasa B selepas Batch 2; eCERT Batch 2 sama seperti Batch 1, layak jika hadir ≥ 1 hari.
-- Spreadsheet: kuota Batch 2 = 100 (owner); tab `MEMANAH GROUPING - B2` dicipta dengan kelulusan owner (statik).
+- Spreadsheet: kuota Batch 2 = 90 (owner, tukar dari 100); tab `MEMANAH GROUPING - B2` dicipta dengan kelulusan owner (statik).
+- PR #26: borang Google tutup sendiri bila Batch 2 capai kuota (`gas/GsKuotaAutoTutup.gs` dalam projek GS26, trigger `gsqSemakKuota`, tiada deploy baharu). Mesej pengesahan borang kini ada jemputan ke group WhatsApp rasmi.
 - **Menunggu:** ujian tanda hadir sebenar melalui kaunter Google (5 Dis); laporan kehadiran dan keputusan eCERT Batch 2 (7 Dis); Fasa B.

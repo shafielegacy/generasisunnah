@@ -29,7 +29,7 @@ const BASELINE = {
 };
 for (const [f, h] of Object.entries(BASELINE)) test('production tidak berubah: ' + f, () => assert.equal(sha(f), h));
 test('tiada fail V3 di dalam gas/ (projek GAS production) dan index.html tidak memuat V3', () => {
-  assert.deepEqual(fs.readdirSync(path.join(ROOT, 'gas')).sort(), ['Checkin.html', 'Code.gs', 'GsNumbering.gs']);
+  assert.deepEqual(fs.readdirSync(path.join(ROOT, 'gas')).sort(), ['Checkin.html', 'Code.gs', 'GsKuotaAutoTutup.gs', 'GsNumbering.gs']);
   const html = read('index.html');
   assert(!/gsv3/i.test(html), 'tiada kod/nama V3 dalam homepage');
   assert(!/<(script|link|iframe)[^>]+(src|href)="[^"]*v3\//i.test(html), 'homepage TIDAK memuat skrip/gaya/iframe V3');
