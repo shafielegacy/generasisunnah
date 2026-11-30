@@ -1,6 +1,6 @@
-# Generasi Sunnah 2026: Status Terkini Sistem (dikemas kini 30 November 2026, 13:30 MYT)
+# Generasi Sunnah 2026: Status Terkini Sistem (dikemas kini 30 November 2026, 13:50 MYT)
 
-Dokumen ini ialah **ringkasan tunggal keadaan semasa** semua yang telah dibina, dibaiki dan dideploy setakat 30 November 2026, 13:30 MYT (nama fail kekal supaya pautan lama tidak putus). Dokumen lain dalam `docs/` kekal sebagai rekod sejarah dan bukti terperinci; jika bercanggah, **dokumen ini yang terkini**.
+Dokumen ini ialah **ringkasan tunggal keadaan semasa** semua yang telah dibina, dibaiki dan dideploy setakat 30 November 2026, 13:50 MYT (nama fail kekal supaya pautan lama tidak putus). Dokumen lain dalam `docs/` kekal sebagai rekod sejarah dan bukti terperinci; jika bercanggah, **dokumen ini yang terkini**.
 
 Repo awam: maklumat rahsia (kunci, token, kata laluan) tidak disimpan di sini. E-mel peribadi urusetia tidak dicatat; rujuk senarai **Urus akses** dalam dashboard Pentadbir.
 
@@ -91,7 +91,7 @@ Push ke GitHub **tidak** men-deploy Apps Script. Setiap perubahan `gas/` perlu d
 
 ---
 
-## 5. Kronologi pembangunan (PR #1–#25)
+## 5. Kronologi pembangunan (PR #1–#26)
 
 | PR | Tarikh (MYT) | Perkara | Status |
 | --- | --- | --- | --- |
@@ -117,7 +117,8 @@ Push ke GitHub **tidak** men-deploy Apps Script. Setiap perubahan `gas/` perlu d
 | #22 | 30 Nov | Log masuk Google kaunter + Pentadbir: padankan token dengan nonce sendiri (betulkan "tidak sepadan dengan sesi ini") | Merged `b1a760f`, diuji live |
 | #23 | 30 Nov | Dokumentasi: app OAuth *In production*, notis privasi v2, PR #22, keputusan ibu bapa lama | Merged `e253700` |
 | #24 | 30 Nov | Ujian `admin-ui`: jam pelayar dipin kepada 29 Nov 2026 supaya data demo tidak tamat tempoh | Merged `d8e56ce` (ujian sahaja) |
-| #25 | 30 Nov | Dokumentasi progress 30 Nov + kemas kini hash asas ujian `gs26-compat` selepas PR #22 | PR ini (dokumen + ujian sahaja) |
+| #25 | 30 Nov | Dokumentasi progress 30 Nov + kemas kini hash asas ujian `gs26-compat` selepas PR #22 | Merged `329018f` |
+| #26 | 30 Nov | GS26: tutup borang Google automatik bila Batch 2 penuh (`gas/GsKuotaAutoTutup.gs`, trigger `gsqSemakKuota`) + dokumentasi | Dipasang dalam editor GS26 13:40; tiada deploy baharu |
 
 ---
 
@@ -151,7 +152,7 @@ Semua dengan kelulusan owner pada masa itu. Butiran: [sejarah projek §12](GS_PR
 
 ## 8. Ujian luar talian
 
-`node tests/v3/run-all.js` menjalankan semua suite (GS26 + V3): **16 suite, 284 ujian, semua PASS** pada 30 Nov 13:30 MYT (selepas hash asas `gs26-compat` dikemas kini untuk perubahan PR #22). Ujian ini menggunakan mock (GAS, UrlFetchApp, GIS); ia bukan bukti integrasi, rujuk §7 untuk bukti live.
+`node tests/v3/run-all.js` menjalankan semua suite (GS26 + V3): **17 suite, 293 ujian, semua PASS** pada 30 Nov 13:50 MYT (selepas hash asas `gs26-compat` dikemas kini untuk perubahan PR #22). Ujian ini menggunakan mock (GAS, UrlFetchApp, GIS); ia bukan bukti integrasi, rujuk §7 untuk bukti live.
 
 | Suite | Ujian |
 | --- | --- |
@@ -160,6 +161,7 @@ Semua dengan kelulusan owner pada masa itu. Butiran: [sejarah projek §12](GS_PR
 | checkin-google-auth | 10 |
 | checkin-rate-limit | 8 |
 | checkin-reconcile | 16 |
+| gs-kuota-autotutup | 9 |
 | numbering | 18 |
 | staff-gis-nonce | 8 |
 | v2-frontend-integration | 23 |
@@ -207,7 +209,7 @@ Semua dengan kelulusan owner pada masa itu. Butiran: [sejarah projek §12](GS_PR
 | 12:23 | **Ibu bapa lama:** Batch 3+ wajib Google Sign In untuk semua; ibu bapa lama daftar baharu, rekod Batch 1/2 **tidak** dipadankan (telefon atau e-mel). |
 | 12:29 | **Masa Fasa B:** borang pendaftaran ibu bapa dibina selepas Batch 2 tamat. |
 | Tengah hari | PR #22 (nonce token) diuji live: 2 ADMIN + 1 URUSETIA berjaya log masuk di kaunter dan Pentadbir, termasuk iPad dan telefon. |
-| Tengah hari | **Kuota Batch 2 dinaikkan kepada 100** oleh owner terus dalam spreadsheet; Google Form Batch 2 masih dibuka. |
+| Tengah hari | **Kuota Batch 2 dinaikkan kepada 100** oleh owner terus dalam spreadsheet (kemudian ditetapkan **90** oleh owner, ~13:35); Google Form Batch 2 masih dibuka. |
 | Tengah hari | Panduan kaunter urusetia Batch 2 dan laporan kehadiran Batch 1 disediakan (dokumen kongsi owner, bukan dalam repo kerana mengandungi nama). |
 | Tengah hari | Pelan sijil Batch 2 dipersetujui (lihat §10 item 4). |
 | 12:55 | Templat sijil Batch 3 (A4 potret, tepat 21.0 × 29.7 cm, satu tandatangan di tengah, logo penganjur atas kiri, teks tetap sahaja; owner letak tag sendiri dalam Google Slides) disediakan sebagai PNG 300 dpi dan PDF. Fail disimpan dalam folder projek, bukan repo. |
@@ -215,6 +217,7 @@ Semua dengan kelulusan owner pada masa itu. Butiran: [sejarah projek §12](GS_PR
 | 13:15 | Atas arahan owner ("masuk sheet"), tab baharu **`MEMANAH GROUPING - B2`** dicipta: format sama dengan B1, 12 kumpulan × 7 slot, 80 peserta, setiap kumpulan 4 lelaki dan julat umur seimbang, adik-beradik dipisahkan. Nilai statik; tiada tab lain diusik. Slot kosong dalam kumpulan 1, 4, 9 dan 12 untuk pendaftaran lewat. |
 | 13:19 | **Prosedur grouping:** bila owner berkata "update grouping", peserta Batch 2 baharu dimasukkan ke slot terbaik (atau kumpulan 13+). Kumpulan sedia ada **tidak** disusun semula supaya senarai bercetak kekal sah. |
 | 13:40 | **Borang Google tutup automatik bila Batch 2 penuh** (arahan owner, dipasang dalam projek GS26 `GenerasiSunnah` atas permintaan owner). Fail baharu `gas/GsKuotaAutoTutup.gs`: baca `DASHBOARD KUOTA` B4 (daftar) dan C4 (kuota, 90 pada masa itu); bila B4 ≥ C4, borang berhenti menerima jawapan dengan mesej PENUH. Tidak buka semula secara automatik. Trigger `gsqSemakKuota` (on form submit + setiap 5 minit); trigger `gsnOnFormSubmit` tidak disentuh. Tiada deploy baharu: web app kekal Version 11. Berhenti: jalankan `gsqBuang()`. |
+| 13:44 | **Mesej pengesahan Google Form** (skrin selepas ibu bapa tekan Hantar) ditambah satu baris jemputan ke group WhatsApp rasmi PROGRAM GENERASI SUNNAH 2026 (arahan owner). Pautan jemputan sengaja tidak dicatat dalam repo awam ini; rujuk tetapan borang. Ayat asal tidak diubah. |
 
 Tiada perubahan production, deploy GAS, toggle sesi atau check-in ujian pada 30 Nov selain yang tersenarai di atas dan PR #16/#22.
 
