@@ -20,8 +20,9 @@ const BASELINE = {
   // dengan nonce sendiri + cache-bust gs-v2.js. Tiada perubahan data atau GAS.
   // index.html + assets/gs-v2.js + assets/gs-v3.css: dikemas kini 30 Nov atas permintaan pemilik: kad
   // "Daftar Batch 2" (hilang bila kuota penuh / tamat) + "Sertai group WhatsApp". Tiada perubahan GAS atau data.
-  'index.html': '2474a4fd13bfc627a8a7a45fbe6fc7d7164ee6d444afe7a986da1a9b501a3d0c',
-  'assets/gs-v2.js': '9bedb35f83cdcad29ab1265a56689e19181346bd2c10dd284ec089034977fb93',
+  // Susulan 30 Nov 14:33: baki tempat dibuang dari nota kad Daftar (permintaan pemilik) + cache-bust daftar-2.
+  'index.html': 'c3cc4b0960ac7b5d5e28a2d8ca500bed384e9a7040c2a01ccc82762e04b83b4f',
+  'assets/gs-v2.js': '57d9ca4439d649f531ed44de8a274d9809b4a35b479effe2a3ee4d61dfa5829c',
   'assets/gs-v2.css': 'a34866d9d5efca04e62c1d98e960d40fbafb80a771f060f5fce9545927b62dd7',
   'assets/gs-v3.css': 'c0abe7fb42801f5f8e2c2e921c55c4b1420bf78aeee96ccc3bc37b705ee42e17',
   'js/checkin.js': '610a10ac86bdeb155ed54c20eba8c9b4bab18b9a106cee8f103effd7841d9137',
