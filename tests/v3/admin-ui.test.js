@@ -157,7 +157,7 @@ const outcomeText = page => page.textContent('#outcome');
     await page.click('#formSubmit');
     assert.equal(await page.isVisible('#formErr'), true);
     assert.match(await page.textContent('[data-err="name"]'), /wajib/);
-    assert.match(await page.textContent('[data-err="quota"]'), /1–1000/);
+    assert.match(await page.textContent('[data-err="quota"]'), /1–999/);
     await shot(page, 'desktop-03-borang-ralat');
   });
 
@@ -350,7 +350,7 @@ const outcomeText = page => page.textContent('#outcome');
   await test('probe QA (demo ?qa=1): tepat kuota berjaya, selebihnya kuota penuh; demo TIDAK mendakwa PASS tanpa pertindihan sebenar', async () => {
     const q = await openPage({ query: '?demo=1&qa=1' });
     await q.page.click('[data-demo-id="admin"]'); await waitDash(q.page);
-    const qa = q.page.locator('.bm-card', { hasText: '[QA]' });
+    const qa = q.page.locator('.bm-card', { hasText: 'ujian serentak' });
     await qa.locator('[data-act="qa"]').click();
     await q.page.waitForSelector('#qaDlg[open]');
     await q.page.fill('#qaN', '7'); await q.page.click('#qaRun');
@@ -378,7 +378,7 @@ const outcomeText = page => page.textContent('#outcome');
       sha256B64Url: s => b64(crypto.createHash('sha256').update(String(s), 'ascii').digest()),
       // "tokeninfo" ujian: hanya token daripada GIS palsu ujian ini (kid=ui-test) diterima
       verifyIdToken: t => { seen.push(t); const [h, p] = t.split('.'); if (JSON.parse(Buffer.from(h, 'base64url')).kid !== 'ui-test') throw g.GsV3Error('AUTH', 'tandatangan'); return JSON.parse(Buffer.from(p, 'base64url')); },
-      now: () => Date.now()
+      now: () => Date.now(), lock: g.gsv3MemoryLock_()
     };
     const store = g.gsv3MemoryStore_({ BATCHES: g.gsv3LegacyBatchRecords_() });
     store.insert('ROLE_GRANTS', { grantId: 'GRT-UI', email: 'admin.live@contoh.test', role: 'ADMIN', status: 'ACTIVE' });

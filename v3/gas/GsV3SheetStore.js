@@ -24,7 +24,8 @@ function gsv3SheetStore_(spreadsheet) {
     if (typeof v === 'number') return v;
     const s = String(v);
     // Cegah suntikan formula daripada input pengguna.
-    return /^[=+\-@]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s) && !/^\+\d{8,15}$/.test(s) ? "'" + s : s;
+    // r3: termasuk tab/CR di hadapan (OWASP CSV injection) dan ruang sebelum aksara formula.
+    return /^[\s]*[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s) && !/^\+\d{8,15}$/.test(s) ? "'" + s : s;
   };
   const fromRow = function (d, row) {
     const o = {};

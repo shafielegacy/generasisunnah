@@ -153,11 +153,11 @@ test('gsv3Config_: GSV3_ENV mesti production/staging; ID GS26 ditolak dalam KEDU
   const cfg = mainCtx({ GSV3_ENV: 'staging', GSV3_SPREADSHEET_ID: STAGING_ID, GSV3_BOOTSTRAP_ADMINS: ' A@x.test , b@y.test' }, ss).gsv3Config_();
   assert.deepEqual(Array.from(cfg.bootstrapAdmins), ['a@x.test', 'b@y.test']); assert.equal(cfg.clientId, '');
 });
-test('gsv3SetupStaging pada spreadsheet tiruan: 15 tab, header tepat, format teks, legasi disemai, idempoten', () => {
+test('gsv3SetupStaging pada spreadsheet tiruan: 16 tab, header tepat, format teks, legasi disemai, idempoten', () => {
   const ss = mockSpreadsheet(STAGING_ID);
   const c = mainCtx({ GSV3_ENV: 'staging', GSV3_SPREADSHEET_ID: STAGING_ID }, ss);
   c.gsv3SetupStaging(); c.gsv3SetupStaging();
-  assert.equal(Object.keys(ss.sheets).length, 15);
+  assert.equal(Object.keys(ss.sheets).length, 16);
   for (const t of Object.values(vm.runInContext('GSV3_TABLES', g))) { assert.deepEqual([...ss.sheets[t.sheet].rows[0]], [...t.columns]); assert.equal(ss.sheets[t.sheet].fmt, '@'); }
   assert.equal(ss.sheets.V3_BATCHES.rows.length, 3); assert.equal(ss.sheets.V3_ATTENDANCE_SESSIONS.rows.length, 5);
   const store = c.gsv3SheetStore_(ss);
@@ -184,8 +184,12 @@ test('perkhidmatan penuh di atas stor Sheets tiruan (cipta -> buka -> daftar)', 
     registrationOpensAt: '2027-01-11T09:00', registrationClosesAt: '2027-06-01T09:00', quota: 2, feeMyr: '85.50' }, 'req-sheets-000001');
   const o = g.gsv3SvcSetStatus_(c, b.batchId, 'OPEN', 1, b.batchId);
   c.at('2027-01-12T09:00');
-  const p = Object.assign({}, c, { actor: { email: 'ibu@contoh.test', role: 'PARENT', sub: '4040404040' } });
-  g.gsv3SvcSubmitRegistration_(p, b.batchId, { participantName: 'Anak Sheets', birthDate: '2015-02-02', gender: 'P', guardianName: 'Ibu', phone: '0198765432' }, 'idem-sheets-00001');
+  const p = Object.assign({}, c, { actor: { email: 'ibu@contoh.test', role: 'PARENT', sub: '4040404040' }, slips: g.gsv3MemorySlips_(), parent: { enabled: true, qaOnly: false } });
+  const pl = require('./_parent.js').payload(b.batchId, 7, { payment: { paidOn: '2027-01-11' } });
+  const r = g.gsv3SvcRegSubmit_(p, pl, 'idem-sheets-00001');
+  assert.equal(r.registrationNo, 'GS27-B01-D001');
+  const row = ss.sheets.V3_REGISTRATIONS.rows.find(x => x[0] === r.registrationId), hdr = ss.sheets.V3_REGISTRATIONS.rows[0];
+  assert.equal(row[hdr.indexOf('emergencyPhone')], '+60198765432'); assert.equal(String(row[hdr.indexOf('consentParticipation')]), 'TRUE');
   const v = g.gsv3SvcGetBatch_(c, b.batchId);
   assert.equal(o.version, 2); assert.equal(v.feeSen, 8550); assert.equal(v.stats.active, 1); assert.equal(v.programmeType, 'OVERNIGHT_CAMP');
 });

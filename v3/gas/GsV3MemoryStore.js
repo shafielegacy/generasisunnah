@@ -63,3 +63,38 @@ function gsv3MemoryLock_() {
     } };
   return lock;
 }
+
+/**
+ * r3: storan slip tiruan (ujian luar talian + demo). Meniru semantik gsv3DriveStorage_: idempoten ikut opId,
+ * semakan peribadi (gagal tertutup), baca kandungan. opts.public = true meniru folder yang dikongsi secara awam;
+ * opts.failPut = n meniru kegagalan rangkaian SELEPAS fail ditulis (n kali).
+ */
+function gsv3MemorySlips_(opts) {
+  opts = opts || {};
+  const files = {};
+  let seq = 0;
+  const slips = {
+    kind: 'memory', puts: 0, creates: 0, reads: 0, files: files,
+    put: function (file) {
+      slips.puts++;
+      if (opts.public) throw GsV3Error('STORAGE_NOT_PRIVATE', 'Storan slip (folder) tidak peribadi. Pendaftaran tidak disimpan. Admin perlu membuang perkongsian folder.');
+      const existing = Object.keys(files).map(function (k) { return files[k]; }).find(function (f) { return f.opId === file.opId; });
+      let rec = existing;
+      if (!rec) {
+        rec = { fileId: 'FILE' + String(++seq).padStart(8, '0') + 'xyz', opId: file.opId, name: file.name, mime: file.mime, base64: file.base64, sha: file.sha, batchId: file.batchId };
+        files[rec.fileId] = rec; slips.creates++;
+      }
+      if (opts.failPut > 0) { opts.failPut--; throw new Error('rangkaian terputus selepas fail ditulis'); }
+      return { fileId: rec.fileId, reused: !!existing };
+    },
+    read: function (fileId) {
+      slips.reads++;
+      const f = files[fileId];
+      if (!f) throw GsV3Error('NOT_FOUND', 'Fail slip tidak dijumpai dalam storan.');
+      return { mime: f.mime, base64: f.base64 };
+    },
+    setPublic: function (v) { opts.public = !!v; },
+    failNextPut: function (n) { opts.failPut = n || 1; }
+  };
+  return slips;
+}

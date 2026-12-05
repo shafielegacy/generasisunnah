@@ -17,7 +17,7 @@
  *
  * Tiada client secret diperlukan atau disimpan di mana-mana (Script Properties hanya menyimpan client ID awam).
  * Main semula (replay) ID token ditolak kerana nonce telah dipadam selepas penggunaan pertama.
- * Portal PARENT DIMATIKAN dalam fasa ini (GSV3_FEATURES.parentPortal = false, tiada suis runtime).
+ * Portal PARENT: production DIMATIKAN dalam kod (GSV3_FEATURES.parentPortal = false). r3: hanya staging QA (lihat gsv3ParentEnabled_).
  *
  * env = { config:{clientId, bootstrapAdmins[]}, cache:{get,put,remove}, randomHex(n), sha256Hex(s),
  *         sha256B64Url(s), verifyIdToken(jwt)->claims (disahkan Google), now()->ms }
@@ -31,8 +31,24 @@ const GSV3_AUTH = Object.freeze({
   portals: ['STAFF', 'PARENT'],
   beginPerMinute: 30
 });
-/** Ciri yang dikunci dalam kod (bukan Script Properties) supaya tidak boleh dihidupkan secara tidak sengaja. */
-const GSV3_FEATURES = Object.freeze({ parentPortal: false });
+/**
+ * Ciri yang dikunci dalam kod (bukan Script Properties) supaya tidak boleh dihidupkan secara tidak sengaja.
+ * r3: parentPortal (PRODUCTION) kekal false. Portal ibu bapa hanya boleh hidup dalam persekitaran STAGING/QA
+ * yang terasing: GSV3_ENV=staging DAN Script Property GSV3_PARENT_PORTAL=qa, dan hanya untuk batch "[QA] ...".
+ * Melepaskan ke production memerlukan perubahan kod + OWNER GO (bukan suis runtime).
+ */
+const GSV3_FEATURES = Object.freeze({ parentPortal: false, parentPortalStagingQa: true });
+/** Portal ibu bapa hidup? Gagal tertutup: hanya staging + suis QA eksplisit. Production SENTIASA false. */
+function gsv3ParentEnabled_(config) {
+  if (!config) return false;
+  if (config.env === 'production') return GSV3_FEATURES.parentPortal === true;
+  return config.env === 'staging' && config.parentPortalQa === true && GSV3_FEATURES.parentPortalStagingQa === true;
+}
+/** Konfigurasi portal ibu bapa untuk servis: dalam staging, HANYA batch [QA]. */
+function gsv3ParentCfg_(config) {
+  const enabled = gsv3ParentEnabled_(config);
+  return { enabled: enabled, qaOnly: enabled && !(config.env === 'production' && GSV3_FEATURES.parentPortal === true) };
+}
 
 function gsv3AuthConfigured_(env) {
   const c = env && env.config;
@@ -59,7 +75,7 @@ function gsv3AuthBegin_(env, challenge, portal) {
   const c = gsv3AuthConfigured_(env);
   if (typeof challenge !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(challenge)) throw GsV3Error('VALIDATION', 'Cabaran pengesahan tidak sah.');
   if (GSV3_AUTH.portals.indexOf(portal) < 0) throw GsV3Error('VALIDATION', 'Portal tidak sah.');
-  if (portal === 'PARENT' && !GSV3_FEATURES.parentPortal) throw GsV3Error('FEATURE_DISABLED', 'Portal penjaga belum dibuka.');
+  if (portal === 'PARENT' && !gsv3ParentEnabled_(c)) throw GsV3Error('FEATURE_DISABLED', 'Portal penjaga belum dibuka.');
   gsv3RateLimit_(env, 'BEGIN', GSV3_AUTH.beginPerMinute);
   const nonce = env.randomHex(32);
   env.cache.put('GSV3_NONCE_' + env.sha256Hex(nonce), JSON.stringify({ challenge: challenge, portal: portal, exp: env.now() + GSV3_AUTH.nonceTtlSec * 1000 }), GSV3_AUTH.nonceTtlSec);
@@ -92,7 +108,8 @@ function gsv3VerifyGoogleClaims_(env, claims, clientId, nowMs, expectedNonce) {
  */
 function gsv3ResolveRole_(env, store, portal, identity) {
   if (portal === 'PARENT') {
-    if (!GSV3_FEATURES.parentPortal) throw GsV3Error('FEATURE_DISABLED', 'Portal penjaga belum dibuka.');
+    if (!gsv3ParentEnabled_(env && env.config)) throw GsV3Error('FEATURE_DISABLED', 'Portal penjaga belum dibuka.');
+    // Mana-mana akaun Google yang e-melnya disahkan boleh menjadi PARENT; ia hanya nampak rekod miliknya (dikunci pada sub).
     return { role: 'PARENT' };
   }
   const grants = store.list('ROLE_GRANTS').filter(function (g) {
@@ -107,6 +124,31 @@ function gsv3ResolveRole_(env, store, portal, identity) {
   throw GsV3Error('FORBIDDEN', 'Akaun ini tidak diluluskan untuk akses pentadbir/urusetia. Log masuk Google sahaja tidak memberi akses.');
 }
 
+/**
+ * r3: penggunaan nonce ATOMIK. CacheService get/remove BUKAN atomik: dua permintaan serentak boleh membaca nonce yang
+ * sama sebelum ia dipadam. Oleh itu penggunaan dibuat di bawah kunci skrip (LockService) — permintaan disirikan —
+ * dan penanda "_USED" ditulis sebelum nonce dipadam, jadi permintaan kedua sentiasa melihat nonce telah digunakan.
+ * Tanpa kunci (env.lock tiada) -> gagal tertutup: log masuk ditolak.
+ */
+function gsv3ConsumeNonce_(env, key) {
+  if (!env.lock || typeof env.lock.withLock !== 'function') throw GsV3Error('NOT_CONFIGURED', 'Kunci pelayan tiada. Log masuk ditolak.');
+  return env.lock.withLock(function () {
+    const used = env.cache.get(key + '_USED');
+    const raw = env.cache.get(key);
+    if (used || !raw) { env.cache.remove(key); return null; }
+    env.cache.put(key + '_USED', '1', GSV3_AUTH.nonceTtlSec);
+    env.cache.remove(key);
+    return raw;
+  });
+}
+/** Had kadar per akaun (sub) untuk tindakan ibu bapa/admin yang mahal. Kasar (CacheService), gagal tertutup pada had. */
+function gsv3RateLimitActor_(env, bucket, sub, limit, windowSec) {
+  const key = 'GSV3_RLA_' + bucket + '_' + env.sha256Hex(String(sub)).slice(0, 24) + '_' + Math.floor(env.now() / (windowSec * 1000));
+  const n = Number(env.cache.get(key) || 0);
+  if (n >= limit) throw GsV3Error('RATE_LIMIT', 'Terlalu banyak cubaan. Tunggu beberapa minit dan cuba lagi.');
+  env.cache.put(key, String(n + 1), windowSec + 60);
+}
+
 /** Langkah 4–6: sahkan ID token, identiti dan peranan, cipta sesi. */
 function gsv3AuthExchange_(env, store, nonce, tabSecret, credential) {
   const c = gsv3AuthConfigured_(env);
@@ -114,9 +156,7 @@ function gsv3AuthExchange_(env, store, nonce, tabSecret, credential) {
   if (typeof tabSecret !== 'string' || !/^[A-Za-z0-9._~-]{43,128}$/.test(tabSecret)) throw GsV3Error('AUTH', 'Pengikat tab tidak sah.');
   if (typeof credential !== 'string' || credential.length > 4096 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(credential))
     throw GsV3Error('AUTH', 'Token Google tidak sah.');
-  const key = 'GSV3_NONCE_' + env.sha256Hex(nonce);
-  const raw = env.cache.get(key);
-  env.cache.remove(key); // sekali guna, walaupun langkah seterusnya gagal
+  const raw = gsv3ConsumeNonce_(env, 'GSV3_NONCE_' + env.sha256Hex(nonce)); // sekali guna, walaupun langkah seterusnya gagal
   if (!raw) throw GsV3Error('AUTH', 'Sesi pengesahan tamat atau telah digunakan. Cuba log masuk semula.');
   const pending = JSON.parse(raw);
   if (!(pending.exp > env.now())) throw GsV3Error('AUTH', 'Sesi pengesahan tamat. Cuba log masuk semula.');
@@ -155,7 +195,7 @@ function gsv3SessionRead_(env, store, token, opts) {
     if (typeof opts.csrf !== 'string' || !/^[a-f0-9]{32}$/.test(opts.csrf) || !gsv3SafeEqual_(env, env.sha256Hex(opts.csrf), s.csrf))
       throw GsV3Error('CSRF', 'Token keselamatan tidak sah. Muat semula halaman dan log masuk semula.');
   }
-  if (s.role === 'PARENT' && !GSV3_FEATURES.parentPortal) { env.cache.remove(key); throw GsV3Error('AUTH', 'Portal penjaga belum dibuka.'); }
+  if (s.role === 'PARENT' && !gsv3ParentEnabled_(env.config)) { env.cache.remove(key); throw GsV3Error('AUTH', 'Portal penjaga belum dibuka.'); }
   if (s.role === 'ADMIN' || s.role === 'URUSETIA') {
     let again = null;
     try { again = gsv3ResolveRole_(env, store, 'STAFF', { email: s.email, sub: s.sub }); } catch (_) { again = null; }

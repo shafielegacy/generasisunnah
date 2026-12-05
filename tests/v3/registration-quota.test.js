@@ -1,30 +1,28 @@
 'use strict';
 // Pendaftaran: tetingkap tarikh, had kuota, penghantaran berganda, tempahan kuota serentak (simulasi), yuran.
-// Data tiruan sahaja. Tiada panggilan Google.
+// r3: menggunakan aliran pendaftaran ibu bapa penuh (gsv3SvcRegSubmit_) dengan slip tiruan. Data rekaan sahaja. Tiada panggilan Google.
 const assert = require('node:assert/strict');
-const { loadV3, makeCtx, test, done, throwsCode } = require('./_load.js');
+const { loadV3, test, done, throwsCode } = require('./_load.js');
+const P = require('./_parent.js');
 const g = loadV3();
-
-const ADMIN = { email: 'admin@contoh.test', role: 'ADMIN', sub: '100000000000000000001' };
-const parent = n => ({ email: 'penjaga' + n + '@contoh.test', role: 'PARENT', sub: String(200000000000000000000n + BigInt(n)) });
+const parent = P.parent;
+function world(opts) {
+  const w = P.world(g, opts);
+  return Object.assign(w, { b: w.b });
+}
+const submit = (w, n, over, idem) => w.submit(n, over && !over.child && !over.guardian ? childOver(over) : over, idem);
+/** Bentuk lama {participantName, birthDate, gender, phone} -> bahagian borang r3. */
+function childOver(o) {
+  const out = {};
+  if (o.participantName !== undefined || o.birthDate !== undefined || o.gender !== undefined) out.child = {};
+  if (o.participantName !== undefined) out.child.fullName = o.participantName;
+  if (o.birthDate !== undefined) out.child.birthDate = o.birthDate;
+  if (o.gender !== undefined) out.child.gender = o.gender;
+  if (o.phone !== undefined) out.guardian = { phone: o.phone };
+  return out;
+}
 let k = 0;
 const key = () => 'idem-key-' + String(++k).padStart(10, '0');
-const form = (n, over) => Object.assign({ participantName: 'Peserta Ujian ' + n, birthDate: '2015-0' + (1 + n % 9) + '-1' + (n % 10),
-  gender: n % 2 ? 'L' : 'P', guardianName: 'Penjaga Ujian ' + n, phone: '012-3456' + String(n % 1000).padStart(3, '0') }, over || {});
-
-/** Satu stor dikongsi + jam dikongsi; pelakon berbeza untuk setiap permintaan. */
-function world(opts) {
-  opts = opts || {};
-  const admin = makeCtx(g, { actor: ADMIN, now: '2027-01-10T09:00' });
-  const b0 = g.gsv3SvcCreateBatch_(admin, { name: 'Batch Ujian Kuota', programmeYear: 2027, programmeType: opts.type || 'DAY_PROGRAMME',
-    startAt: '2027-03-06T08:00', endAt: '2027-03-07T17:00', registrationOpensAt: '2027-01-15T09:00', registrationClosesAt: '2027-03-01T23:59',
-    quota: opts.quota || 5, feeMyr: opts.fee || '100' }, 'req-world-' + String(++k).padStart(8, '0'));
-  const b = g.gsv3SvcSetStatus_(admin, b0.batchId, 'OPEN', 1, b0.batchId);
-  admin.at(opts.at || '2027-01-20T10:00');
-  const as = actor => Object.assign({}, admin, { actor });
-  return { admin, b, as, store: admin.store, lock: admin.lock };
-}
-const submit = (w, n, over, idem) => g.gsv3SvcSubmitRegistration_(w.as(parent(n)), w.b.batchId, form(n, over), idem || key());
 
 /* ---------- Tetingkap tarikh pendaftaran ---------- */
 test('sebelum tarikh buka -> REG_CLOSED; dalam tetingkap -> diterima; selepas tutup -> REG_CLOSED', () => {
@@ -39,14 +37,15 @@ test('batch DRAF, DITUTUP dan rekod legasi GS26 tidak menerima pendaftaran', () 
   assert.equal(closed.registrationState, 'DITUTUP'); throwsCode(() => submit(w, 1), 'REG_CLOSED');
   const d = g.gsv3SvcCreateBatch_(w.admin, { name: 'Draf', programmeYear: 2027, programmeType: 'DAY_PROGRAMME', startAt: '2027-05-01T08:00', endAt: '2027-05-01T17:00',
     registrationOpensAt: '2027-01-01T09:00', registrationClosesAt: '2027-04-01T09:00', quota: 5, feeMyr: '1' }, 'req-draft-00000001');
-  throwsCode(() => g.gsv3SvcSubmitRegistration_(w.as(parent(9)), d.batchId, form(9), key()), 'REG_CLOSED');
+  const qa = Object.assign({}, w.as(parent(9)), { parent: { enabled: true, qaOnly: false } });
+  throwsCode(() => g.gsv3SvcRegSubmit_(qa, P.payload(d.batchId, 9), key()), 'REG_CLOSED');
   g.gsv3LegacyBatchRecords_().forEach(r => w.store.insert('BATCHES', r));
-  throwsCode(() => g.gsv3SvcSubmitRegistration_(w.as(parent(9)), 'GS2026-B02', form(9), key()), 'READ_ONLY');
+  throwsCode(() => g.gsv3SvcRegSubmit_(qa, P.payload('GS2026-B02', 9), key()), 'READ_ONLY');
 });
 test('borang tidak sah ditolak sebelum tempat ditempah', () => {
   const w = world();
   const e = throwsCode(() => submit(w, 1, { phone: '12345', birthDate: '2015-02-30', gender: 'X' }), 'VALIDATION');
-  assert.deepEqual(Object.keys(e.gsv3Fields).sort(), ['birthDate', 'gender', 'phone']);
+  assert.deepEqual(Object.keys(e.gsv3Fields).sort(), ['child.birthDate', 'child.gender', 'guardian.phone']);
   assert.equal(w.store.list('QUOTA_RESERVATIONS').length, 0);
 });
 
@@ -67,7 +66,7 @@ test('pembatalan membebaskan tempat', () => {
 });
 test('tempahan HELD dikira; selepas 15 minit tamat dan dibebaskan', () => {
   const w = world({ quota: 1 });
-  const h = g.gsv3SvcReserveSeat_(w.as(parent(1)), w.b.batchId, key());
+  const h = g.gsv3SvcParentHold_(w.as(parent(1)), w.b.batchId, key());
   throwsCode(() => submit(w, 2), 'QUOTA_FULL');
   w.admin.clock.t += 15 * 60 * 1000;
   assert.equal(submit(w, 2).status, 'PENDING_PAYMENT');
@@ -89,10 +88,11 @@ test('yuran ditukar selepas pendaftaran: perlu pengesahan, pendaftaran lama keka
   assert.equal(Number(w.store.get('REGISTRATIONS', r.registrationId).feeSenAtRegistration), 10000);
   assert.equal(Number(w.store.get('REGISTRATIONS', r2.registrationId).feeSenAtRegistration), 15000);
   assert.equal(Number(w.store.list('PAYMENTS').find(p => p.registrationId === r.registrationId).amountSen), 10000);
+  assert.equal(r.feeSen, 10000); assert.equal(r2.feeSen, 15000);
 });
 test('jenis program tidak boleh ditukar selepas ada pendaftaran', () => {
-  const w = world({ type: 'OVERNIGHT_CAMP' }); submit(w, 1);
-  const e = throwsCode(() => g.gsv3SvcUpdateBatch_(w.admin, w.b.batchId, { programmeType: 'DAY_PROGRAMME' }, 2, w.b.batchId), 'VALIDATION');
+  const w = world(); submit(w, 1);
+  const e = throwsCode(() => g.gsv3SvcUpdateBatch_(w.admin, w.b.batchId, { programmeType: 'OVERNIGHT_CAMP' }, 2, w.b.batchId), 'VALIDATION');
   assert(e.gsv3Fields.programmeType);
 });
 
@@ -100,7 +100,8 @@ test('jenis program tidak boleh ditukar selepas ada pendaftaran', () => {
 test('kunci idempotensi sama (klik berganda / cuba semula rangkaian) -> satu pendaftaran, satu tempat', () => {
   const w = world({ quota: 3 }); const id = key();
   const a = submit(w, 1, {}, id), b = submit(w, 1, {}, id), c = submit(w, 1, {}, id);
-  assert.equal(a.registrationId, b.registrationId); assert.equal(c.duplicateSubmission, true);
+  assert.equal(a.registrationId, b.registrationId); assert.equal(c.duplicateSubmission, true); assert.equal(a.registrationNo, c.registrationNo);
+  assert.equal(w.slips.creates, 1, 'satu fail slip sahaja');
   assert.equal(w.store.list('REGISTRATIONS').length, 1); assert.equal(w.store.list('PAYMENTS').length, 1);
   assert.equal(g.gsv3SvcGetBatch_(w.admin, w.b.batchId).stats.used, 1);
 });
@@ -109,6 +110,7 @@ test('peserta sama (variasi ejaan BIN/B., huruf) dengan kunci berbeza -> DUPLICA
   submit(w, 1, { participantName: 'Muhammad bin Ali', birthDate: '2015-05-05' });
   throwsCode(() => submit(w, 2, { participantName: 'MUHAMMAD  B. ALI', birthDate: '2015-05-05' }), 'DUPLICATE');
   assert.equal(submit(w, 3, { participantName: 'Muhammad bin Ali', birthDate: '2016-05-05' }).status, 'PENDING_PAYMENT', 'tarikh lahir berbeza = peserta lain');
+  assert.equal(w.store.list('QUOTA_RESERVATIONS').filter(h => h.status === 'HELD').length, 0, 'pendua ditolak SEBELUM tempat ditempah');
 });
 test('kunci idempotensi milik penjaga lain tidak boleh digunakan semula', () => {
   const w = world(); const id = key(); submit(w, 1, {}, id);
@@ -141,7 +143,7 @@ test('300 permintaan dalam susunan rawak (pendua, cuba semula, tamat tempoh) tid
   for (let i = reqs.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [reqs[i], reqs[j]] = [reqs[j], reqs[i]]; }
   const outcome = { ok: 0, dup: 0, full: 0, held: 0 };
   for (const r of reqs) {
-    if (rnd() < 0.1) { try { g.gsv3SvcReserveSeat_(w.as(parent(9000 + r.n)), w.b.batchId, 'idem-hold-' + String(r.n).padStart(9, '0') + Math.floor(rnd() * 1e6)); outcome.held++; } catch (e) { if (e.gsv3Code !== 'QUOTA_FULL') throw e; } }
+    if (rnd() < 0.1) { try { g.gsv3SvcParentHold_(w.as(parent(9000 + r.n)), w.b.batchId, 'idem-hold-' + String(r.n).padStart(9, '0') + Math.floor(rnd() * 1e6)); outcome.held++; } catch (e) { if (e.gsv3Code !== 'QUOTA_FULL') throw e; } }
     if (rnd() < 0.05) w.admin.clock.t += 16 * 60 * 1000; // tempahan lama tamat
     try { const x = submit(w, r.n, {}, r.idem); x.duplicateSubmission ? outcome.dup++ : outcome.ok++; }
     catch (e) { if (e.gsv3Code === 'QUOTA_FULL' || e.gsv3Code === 'REG_CLOSED') outcome.full++; else throw e; }
