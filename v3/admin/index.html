@@ -13,13 +13,13 @@
   <!-- Identiti visual sedia ada (V2 + V3 Clay Lavender). Fail-fail ini TIDAK diubah. -->
   <link rel="stylesheet" href="../../assets/gs-v2.css?v=20261127-v2live-1">
   <link rel="stylesheet" href="../../assets/gs-v3.css?v=20261128-v3clay-1">
-  <link rel="stylesheet" href="./gsv3-admin.css?v=20261205-r3-1">
+  <link rel="stylesheet" href="./gsv3-admin.css?v=20261205-r3-2">
   <script src="./gsv3-config.js?v=20261129-v3bm-2"></script>
   <!-- Logik domain dikongsi dengan backend GAS: pengesahan klien = pengesahan pelayan. -->
-  <script src="../gas/GsV3Schema.js?v=20261205-r3-1"></script>
-  <script src="../gas/GsV3Domain.js?v=20261205-r3-1"></script>
-  <script src="../gas/GsV3ParentDomain.js?v=20261205-r3-1"></script>
-  <script defer src="./gsv3-admin.js?v=20261205-r3-1"></script>
+  <script src="../gas/GsV3Schema.js?v=20261205-r3-2"></script>
+  <script src="../gas/GsV3Domain.js?v=20261205-r3-2"></script>
+  <script src="../gas/GsV3ParentDomain.js?v=20261205-r3-2"></script>
+  <script defer src="./gsv3-admin.js?v=20261205-r3-2"></script>
 </head>
 <body class="bm">
   <a class="skip" href="#main">Langkau ke kandungan</a>
@@ -92,6 +92,14 @@
           <button type="button" class="icon-btn" id="outcomeClose" aria-label="Tutup makluman"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </div>
         <div class="kpi-row" id="kpis"></div>
+        <section class="bm-portal" id="portalBox" hidden aria-labelledby="portalTitle">
+          <div class="bm-portal-text">
+            <p class="kicker">Admin sahaja · /v3/daftar/</p>
+            <h2 id="portalTitle">Pendaftaran ibu bapa (Google)</h2>
+            <p class="bm-portal-state"><span class="badge" id="portalBadge">Menyemak…</span> <span id="portalNote" class="help"></span></p>
+          </div>
+          <button type="button" class="btn btn-3d" id="portalBtn" hidden></button>
+        </section>
         <div class="bm-readonly" id="readonlyNote" hidden role="note">Akaun Urusetia: paparan baca sahaja. Hanya Admin boleh mencipta, menyunting atau menukar status batch.</div>
         <div class="bm-toolbar">
           <div class="chips" role="radiogroup" aria-label="Tapis status batch" id="filters"></div>

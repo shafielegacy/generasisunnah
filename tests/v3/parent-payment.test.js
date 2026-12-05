@@ -392,6 +392,7 @@ function seedBatch(wr, name) {
   const b = g.gsv3SvcCreateBatch_(admin, { name: name || '[QA] Batch RPC', programmeYear: 2027, programmeType: 'DAY_PROGRAMME', startAt: '2027-03-06T08:00', endAt: '2027-03-06T17:00',
     registrationOpensAt: '2027-01-15T09:00', registrationClosesAt: '2027-03-01T23:59', quota: 3, feeMyr: '120' }, 'req-rpc-seed-' + crypto.randomBytes(4).toString('hex'));
   g.gsv3SvcSetStatus_(admin, b.batchId, 'OPEN', 1, b.batchId);
+  wr.store.setMeta('PARENT_REG_OPEN', '1');
   return b.batchId;
 }
 test('konfigurasi: production TIDAK PERNAH menghidupkan portal (walaupun GSV3_PARENT_PORTAL=qa); staging tanpa suis -> mati; staging+qa -> QA sahaja', () => {
@@ -565,4 +566,59 @@ function sheetsWorld() {
   for (const t of Object.values(vm.runInContext('GSV3_TABLES', g))) mk(t.sheet).rows.push(t.columns.slice());
   return ss;
 }
+
+/* ---------------- r3.1: suis Buka/Tutup pendaftaran (Pentadbir) ---------------- */
+test('suis pendaftaran: lalai TUTUP (gagal tertutup) -> senarai batch kosong, tahan & hantar baharu REG_CLOSED', () => {
+  const W = P.world(g, { portalOpen: false });
+  assert.deepEqual(Array.from(g.gsv3SvcPublicBatches_(W.as(P.parent(1)))), []);
+  throwsCode(() => g.gsv3SvcParentHold_(W.as(P.parent(1)), W.b.batchId, 'idem-hold-closed-0001'), 'REG_CLOSED');
+  throwsCode(() => W.submit(1), 'REG_CLOSED');
+  const st = g.gsv3SvcPortalStatus_(W.as(null));
+  assert.equal(st.allowed, true); assert.equal(st.open, false);
+  assert.equal(W.store.list('REGISTRATIONS').length, 0);
+});
+test('suis pendaftaran: ADMIN sahaja, wajib taip BUKA/TUTUP, idempoten, diaudit; URUSETIA/PARENT FORBIDDEN', () => {
+  const W = P.world(g, { portalOpen: false });
+  throwsCode(() => g.gsv3SvcPortalSet_(W.as({ email: 'u@contoh.test', role: 'URUSETIA', sub: '5555555' }), true, 'BUKA'), 'FORBIDDEN');
+  throwsCode(() => g.gsv3SvcPortalSet_(W.as(P.parent(3)), true, 'BUKA'), 'FORBIDDEN');
+  throwsCode(() => g.gsv3SvcPortalSet_(W.admin, true, 'TUTUP'), 'CONFIRM_REQUIRED');
+  throwsCode(() => g.gsv3SvcPortalSet_(W.admin, 'ya', 'BUKA'), 'VALIDATION');
+  const a = g.gsv3SvcPortalSet_(W.admin, true, 'buka');
+  assert.equal(a.open, true); assert.equal(a.duplicate, false);
+  assert.equal(g.gsv3SvcPortalSet_(W.admin, true, 'BUKA').duplicate, true);
+  assert.ok(W.store.list('AUDIT_LOG').some(e => e.action === 'PORTAL_OPEN' && e.actorEmail === W.admin.actor.email));
+  assert.equal(g.gsv3SvcPublicBatches_(W.as(P.parent(1))).length, 1);
+  assert.match(W.submit(1).registrationNo, /-D001$/);
+});
+test('suis pendaftaran: ditutup selepas pendaftaran -> rekod, profil, muat naik semula slip ditolak & keputusan admin kekal berfungsi', () => {
+  const W = P.world(g);
+  const r = W.submit(1);
+  const reg = W.store.get('REGISTRATIONS', r.registrationId);
+  g.gsv3SvcPayReject_(W.admin, reg.registrationId, reg.currentPaymentId, 'Slip kabur (rekaan).');
+  g.gsv3SvcPortalSet_(W.admin, false, 'TUTUP');
+  assert.ok(W.store.list('AUDIT_LOG').some(e => e.action === 'PORTAL_CLOSE'));
+  const me = W.as(P.parent(1));
+  assert.equal(g.gsv3SvcMyRecords_(me).participants.length, 1);
+  const up = g.gsv3SvcSlipReupload_(me, reg.registrationId, { payment: { payerName: 'Pemegang Akaun Rekaan', paidOn: '2027-01-10', reference: 'REF-BARU-1' }, slip: P.slip('jpg', 2048, 77) }, 'idem-reup-closed-0001');
+  assert.equal(up.status, 'PENDING_PAYMENT');
+  const cur = W.store.get('REGISTRATIONS', reg.registrationId).currentPaymentId;
+  assert.match(g.gsv3SvcPayApprove_(W.admin, reg.registrationId, cur).receiptNo, /-R001$/);
+  throwsCode(() => W.submit(2), 'REG_CLOSED');
+});
+test('suis pendaftaran: production (portal dikunci kod) -> status allowed:false, set FEATURE_DISABLED; RPC awam tanpa data peribadi', () => {
+  const W = P.world(g);
+  const prodCtx = Object.assign({}, W.admin, { parent: g.gsv3ParentCfg_({ env: 'production', parentPortalQa: true }) });
+  throwsCode(() => g.gsv3SvcPortalSet_(prodCtx, true, 'BUKA'), 'FEATURE_DISABLED');
+  const st = g.gsv3SvcPortalStatus_(Object.assign({}, prodCtx, { actor: null }));
+  assert.equal(st.allowed, false); assert.equal(st.open, false);
+  const prod = rpcWorld({ env: 'production', parentPortalQa: true });
+  const r = prod.rpc('v3.portalStatus', []);
+  assert.equal(r.ok, true); assert.deepEqual(Object.keys(r.data).sort(), ['allowed', 'changedAt', 'open', 'qaOnly']);
+  assert.equal(r.data.allowed, false);
+  const wr = rpcWorld(); seedBatch(wr);
+  const s = wr.login('pemilik@contoh.test', '1000000001', 'STAFF');
+  assert.equal(wr.rpc('v3.portalSet', [s.data.token, s.data.csrf, false, 'TUTUP']).ok, true);
+  assert.equal(wr.rpc('v3.portalStatus', []).data.open, false);
+  assert.equal(wr.rpc('v3.portalSet', [s.data.token, 'f'.repeat(32), true, 'BUKA']).code, 'CSRF');
+});
 done('parent registration + payment admin tests passed; GOOGLE/DRIVE MOCKED, NO NETWORK, FICTITIOUS DATA.');

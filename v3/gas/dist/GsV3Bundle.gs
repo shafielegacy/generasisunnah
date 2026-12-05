@@ -1,6 +1,6 @@
 /* Generasi Sunnah V3 STAGING — himpunan pelayan (dijana, JANGAN sunting terus; sunting v3/gas/*.js).
  * Tampal ke: spreadsheet "GS V3 STAGING" > Extensions > Apps Script (projek TERIKAT). BUKAN projek GS26.
- * Kandungan sha256/16: e9c50a2e1631ca91
+ * Kandungan sha256/16: 5924f7964107613f
  */
 // ===== GsV3Schema.js =====
 /**
@@ -209,7 +209,9 @@ const GSV3_PERMISSIONS = Object.freeze({
   'payment.read': ['ADMIN'],
   'payment.slip': ['ADMIN'],
   'payment.decide': ['ADMIN'],
-  'ops.recover': ['ADMIN']
+  'ops.recover': ['ADMIN'],
+  // r3.1: suis global Buka/Tutup pendaftaran ibu bapa (Pentadbir).
+  'portal.toggle': ['ADMIN']
 });
 
 /** Ralat domain dengan kod mesin + mesej BM + ralat medan pilihan. */
@@ -1246,6 +1248,7 @@ function gsv3ParentRegView_(ctx, reg, batch) {
 /* ----------------------------- Senarai batch dibuka (awam) ----------------------------- */
 function gsv3SvcPublicBatches_(ctx) {
   gsv3ParentReady_(ctx);
+  if (!gsv3PortalOpen_(ctx)) return [];
   const now = ctx.now();
   const regs = ctx.store.list('REGISTRATIONS'), holds = ctx.store.list('QUOTA_RESERVATIONS');
   return ctx.store.list('BATCHES').filter(function (b) {
@@ -1296,6 +1299,7 @@ function gsv3SvcParentHold_(ctx, batchId, key) {
   gsv3GuardianOf_(ctx); // sahkan sub
   return ctx.lock.withLock(function () {
     gsv3SweepUnlocked_(ctx);
+    gsv3PortalOpenOrThrow_(ctx);
     const batch = gsv3ParentBatch_(ctx, batchId), now = ctx.now(), sub = String(ctx.actor.sub);
     // Satu tempahan aktif sahaja bagi setiap akaun bagi setiap batch (elak seorang memonopoli tempat).
     const existing = ctx.store.list('QUOTA_RESERVATIONS').find(function (h) {
@@ -1354,6 +1358,7 @@ function gsv3SvcRegSubmit_(ctx, payload, key) {
       return { op: gsv3OpSave_(ctx, op, refs) };
     }
     gsv3SweepUnlocked_(ctx);
+    gsv3PortalOpenOrThrow_(ctx); // penghantaran BAHARU sahaja; cuba semula operasi sedia ada dibenarkan selesai
     const batch = gsv3ParentBatch_(ctx, payload.batchId);
     const g = gsv3GuardianOf_(ctx);
     const owned = gsv3OwnedParticipantIds_(ctx, g);
@@ -1738,6 +1743,42 @@ function gsv3SvcOpsAbandon_(ctx, opId, confirm) {
   });
 }
 
+/* ----------------------------- r3.1: Suis Buka/Tutup pendaftaran ibu bapa (ADMIN) ----------------------------- */
+/** Lalai TUTUP (gagal tertutup). Hanya bermakna jika portal dibenarkan oleh konfigurasi/kod (ctx.parent.enabled). */
+const GSV3_PORTAL_META = 'PARENT_REG_OPEN';
+function gsv3PortalOpen_(ctx) {
+  return !!(ctx.parent && ctx.parent.enabled === true) && String(ctx.store.getMeta(GSV3_PORTAL_META) || '') === '1';
+}
+function gsv3PortalOpenOrThrow_(ctx) {
+  if (!gsv3PortalOpen_(ctx)) throw GsV3Error('REG_CLOSED', 'Pendaftaran ibu bapa ditutup buat masa ini. Rekod sedia ada masih boleh dilihat.');
+}
+/** Status awam (tiada data peribadi): dibenarkan oleh kod/konfigurasi? dibuka oleh admin? */
+function gsv3SvcPortalStatus_(ctx) {
+  const allowed = !!(ctx.parent && ctx.parent.enabled === true);
+  return { allowed: allowed, open: allowed && gsv3PortalOpen_(ctx), qaOnly: !!(ctx.parent && ctx.parent.qaOnly),
+    changedAt: allowed ? String(ctx.store.getMeta('PARENT_REG_CHANGED_AT') || '') : '' };
+}
+/** ADMIN: buka/tutup pendaftaran. Pengesahan: taip BUKA atau TUTUP. Idempoten; diaudit. */
+function gsv3SvcPortalSet_(ctx, open, confirm) {
+  gsv3Require_(ctx.actor, 'portal.toggle');
+  if (typeof open !== 'boolean') throw GsV3Error('VALIDATION', 'Nilai suis tidak sah.');
+  if (!ctx.parent || ctx.parent.enabled !== true)
+    throw GsV3Error('FEATURE_DISABLED', 'Portal ibu bapa masih dikunci untuk persekitaran ini (menunggu ujian Google sebenar dan kelulusan pemilik).');
+  const word = open ? 'BUKA' : 'TUTUP';
+  if (String(confirm || '').trim().toUpperCase() !== word) throw GsV3Error('CONFIRM_REQUIRED', 'Taip ' + word + ' untuk mengesahkan.');
+  return ctx.lock.withLock(function () {
+    const was = String(ctx.store.getMeta(GSV3_PORTAL_META) || '') === '1';
+    if (was === open) return { open: open, duplicate: true };
+    const stamp = gsv3Now_(ctx);
+    gsv3Commit_(ctx, open ? 'PORTAL_OPEN' : 'PORTAL_CLOSE', 'PORTAL', 'PARENT', { open: was }, { open: open }, function () {
+      ctx.store.setMeta(GSV3_PORTAL_META, open ? '1' : '0');
+      ctx.store.setMeta('PARENT_REG_CHANGED_AT', stamp);
+      ctx.store.setMeta('PARENT_REG_CHANGED_BY', ctx.actor.email);
+    });
+    return { open: open, duplicate: false, changedAt: stamp };
+  });
+}
+
 // ===== GsV3Auth.js =====
 /**
  * Generasi Sunnah V3 — Google Sign-In (pengerasan 29 Nov 2026, menggantikan aliran code + "PKCE" r1).
@@ -1991,7 +2032,10 @@ const GSV3_ACTIONS = Object.freeze({
   'v3.payApprove': [4, 'mutate'],
   'v3.payReject': [5, 'mutate'],
   'v3.opsList': [1, 'session'],
-  'v3.opsAbandon': [4, 'mutate']
+  'v3.opsAbandon': [4, 'mutate'],
+  // r3.1: suis pendaftaran ibu bapa. Status = awam (tiada data peribadi); tetapan = ADMIN.
+  'v3.portalStatus': [0, 'public'],
+  'v3.portalSet': [4, 'mutate']
 });
 
 const GSV3_PARENT_ACTIONS = Object.freeze(['v3.publicBatches', 'v3.parentProfile', 'v3.myRecords', 'v3.parentHold', 'v3.regSubmit', 'v3.slipReupload',
@@ -2061,6 +2105,8 @@ function gsv3HandleRpc_(input, deps) {
       case 'v3.payReject': data = gsv3SvcPayReject_(ctx, args[2], args[3], args[4]); break;
       case 'v3.opsList': data = gsv3SvcOpsList_(ctx); break;
       case 'v3.opsAbandon': data = gsv3SvcOpsAbandon_(ctx, args[2], args[3]); break;
+      case 'v3.portalStatus': data = gsv3SvcPortalStatus_(ctx); break;
+      case 'v3.portalSet': data = gsv3SvcPortalSet_(ctx, args[2], args[3]); break;
     }
     return { ok: true, data: data };
   } catch (err) {
@@ -2570,7 +2616,15 @@ function gsv3QaSelfTestCore_(deps, opts) {
   const t0 = deps.now();
   const result = { schema: GSV3_SCHEMA_VERSION, tag: tag, startedAt: gsv3FormatMyt_(t0), checks: checks, verdict: 'GAGAL' };
   const batchIds = [];
+  const wasOpen = String(deps.store.getMeta('PARENT_REG_OPEN') || '') === '1';
   try {
+    // 0) Suis Pentadbir: tutup -> tahan ditolak; buka -> dibenarkan (keadaan asal dipulihkan di akhir).
+    if (wasOpen) gsv3SvcPortalSet_(ctxAs(admin), false, 'TUTUP');
+    const b0 = mkBatch('[QA] Ujian suis r3 ' + tag, 2); batchIds.push(b0.batchId);
+    let closedCode = '';
+    try { gsv3SvcParentHold_(ctxAs(parentActor(9)), b0.batchId, key('qaclosed')); } catch (e) { closedCode = e.gsv3Code || String(e); }
+    gsv3SvcPortalSet_(ctxAs(admin), true, 'BUKA');
+    check('suis pendaftaran: TUTUP menolak, BUKA membenarkan', closedCode === 'REG_CLOSED' && gsv3SvcPortalStatus_(ctxAs(null)).open === true, closedCode);
     // 1) Daftar sebenar: Sheets + Drive (drive.file) + nombor kekal.
     const b1 = mkBatch('[QA] Ujian kendiri r3 ' + tag, 5); batchIds.push(b1.batchId);
     const p1 = ctxAs(parentActor(1));
@@ -2631,6 +2685,7 @@ function gsv3QaSelfTestCore_(deps, opts) {
   } catch (e) {
     check('ralat tidak dijangka', false, (e && (e.gsv3Code ? e.gsv3Code + ': ' : '') + e.message) || String(e));
   } finally {
+    try { if (!wasOpen) gsv3SvcPortalSet_(ctxAs(admin), false, 'TUTUP'); } catch (_) { /* biar */ }
     // Tutup batch ujian (rekod kekal untuk audit; tiada pemadaman).
     batchIds.forEach(function (id) {
       try { const b = deps.store.get('BATCHES', id); gsv3SvcSetStatus_(ctxAs(admin), id, 'CLOSED', b.version, id); } catch (_) { /* biar */ }

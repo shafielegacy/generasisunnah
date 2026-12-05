@@ -187,3 +187,20 @@ Memerlukan OWNER: spreadsheet QA + skrip terikat, Script Properties, persetujuan
 3. Akaun Google ujian (ibu bapa) untuk QA.
 4. Ujian konkurensi pada GAS sebenar.
 5. **OWNER GO akhir** untuk merge, deploy production dan membuka pendaftaran sebenar.
+
+---
+
+## 9. r3.1 (5 Dis 2026, malam): pautan homepage + suis Buka/Tutup pendaftaran
+
+- **Homepage:** dua tambahan sahaja.
+  - Nav desktop "Daftar baharu".
+  - Kad "Pendaftaran ibu bapa dengan Google" di Utama, yang memaut ke `./v3/daftar/`.
+  - Tabbar mudah alih, butang Check-in, `gs-v2.js` dan aliran check-in/urusetia tidak diubah. Ini dibuktikan oleh `tests/v3/homepage-daftar.test.js`, yang membuang kedua-dua tambahan lalu membandingkan baki fail dengan `main` bait demi bait.
+- **Suis Pentadbir (ADMIN):** panel "Pendaftaran ibu bapa (Google)" dengan butang Buka/Tutup. Pengesahan dibuat dengan menaip BUKA atau TUTUP, dan setiap tukaran direkod dalam audit (`PORTAL_OPEN`/`PORTAL_CLOSE`).
+  - Nilai disimpan dalam META `PARENT_REG_OPEN`, dengan lalai **TUTUP** (gagal tertutup).
+  - Semasa ditutup, senarai batch kosong dan permintaan baharu `parentHold`/`regSubmit` menerima `REG_CLOSED`.
+  - Semasa ditutup, Rekod Anak Saya, muat naik semula slip yang ditolak, Semak bayaran, dan cubaan semula penghantaran yang sedang diproses tetap berfungsi.
+- **Tindakan RPC baharu:**
+  - `v3.portalStatus` (awam): memulangkan `{allowed, open, qaOnly, changedAt}`, tanpa data peribadi.
+  - `v3.portalSet` (ADMIN, CSRF).
+- **Production:** suis hanya berkesan apabila portal dibenarkan oleh kod (`GSV3_FEATURES.parentPortal`), yang **kekal false** sehingga ujian Google sebenar lulus dan pemilik memberi GO. Sebelum itu, panel Pentadbir memaparkan "Dikunci" (atau "Belum tersedia" selagi GAS masih Version 2), dan `/v3/daftar/` memaparkan "belum dibuka".

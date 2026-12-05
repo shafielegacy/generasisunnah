@@ -53,6 +53,7 @@ function world(g, opts) {
     startAt: '2027-03-06T08:00', endAt: '2027-03-07T17:00', registrationOpensAt: '2027-01-15T09:00', registrationClosesAt: '2027-03-01T23:59',
     quota: opts.quota || 5, feeMyr: opts.fee || '100' }, 'req-world-' + Math.random().toString(36).slice(2, 12).padEnd(10, '0'));
   const b = g.gsv3SvcSetStatus_(admin, b0.batchId, 'OPEN', 1, b0.batchId);
+  if (opts.portalOpen !== false) admin.store.setMeta('PARENT_REG_OPEN', '1'); // r3.1: suis admin (lalai TUTUP)
   admin.at(opts.at || '2027-01-20T10:00');
   const as = actor => Object.assign({}, admin, { actor });
   let k = 0;

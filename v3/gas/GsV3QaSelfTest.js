@@ -67,7 +67,15 @@ function gsv3QaSelfTestCore_(deps, opts) {
   const t0 = deps.now();
   const result = { schema: GSV3_SCHEMA_VERSION, tag: tag, startedAt: gsv3FormatMyt_(t0), checks: checks, verdict: 'GAGAL' };
   const batchIds = [];
+  const wasOpen = String(deps.store.getMeta('PARENT_REG_OPEN') || '') === '1';
   try {
+    // 0) Suis Pentadbir: tutup -> tahan ditolak; buka -> dibenarkan (keadaan asal dipulihkan di akhir).
+    if (wasOpen) gsv3SvcPortalSet_(ctxAs(admin), false, 'TUTUP');
+    const b0 = mkBatch('[QA] Ujian suis r3 ' + tag, 2); batchIds.push(b0.batchId);
+    let closedCode = '';
+    try { gsv3SvcParentHold_(ctxAs(parentActor(9)), b0.batchId, key('qaclosed')); } catch (e) { closedCode = e.gsv3Code || String(e); }
+    gsv3SvcPortalSet_(ctxAs(admin), true, 'BUKA');
+    check('suis pendaftaran: TUTUP menolak, BUKA membenarkan', closedCode === 'REG_CLOSED' && gsv3SvcPortalStatus_(ctxAs(null)).open === true, closedCode);
     // 1) Daftar sebenar: Sheets + Drive (drive.file) + nombor kekal.
     const b1 = mkBatch('[QA] Ujian kendiri r3 ' + tag, 5); batchIds.push(b1.batchId);
     const p1 = ctxAs(parentActor(1));
@@ -128,6 +136,7 @@ function gsv3QaSelfTestCore_(deps, opts) {
   } catch (e) {
     check('ralat tidak dijangka', false, (e && (e.gsv3Code ? e.gsv3Code + ': ' : '') + e.message) || String(e));
   } finally {
+    try { if (!wasOpen) gsv3SvcPortalSet_(ctxAs(admin), false, 'TUTUP'); } catch (_) { /* biar */ }
     // Tutup batch ujian (rekod kekal untuk audit; tiada pemadaman).
     batchIds.forEach(function (id) {
       try { const b = deps.store.get('BATCHES', id); gsv3SvcSetStatus_(ctxAs(admin), id, 'CLOSED', b.version, id); } catch (_) { /* biar */ }

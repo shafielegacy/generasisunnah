@@ -161,6 +161,30 @@ const noOverflow = page => page.evaluate(() => document.documentElement.scrollWi
     await ctx.close();
   });
 
+  await test('Suis pendaftaran ibu bapa (ADMIN): DIBUKA -> taip TUTUP -> DITUTUP; diaudit; URUSETIA tiada panel', async () => {
+    const { ctx, page, errors } = await openPage();
+    await loginAs(page, 'admin');
+    await page.waitForFunction(() => document.querySelector('#portalBadge').textContent === 'DIBUKA');
+    await shot(page, 'admin-portal-01-open');
+    await page.click('#portalBtn');
+    await page.waitForSelector('#confirmDlg[open]');
+    assert.equal(await page.isDisabled('#cOk'), true);
+    await page.fill('#cInput', 'BUKA'); assert.equal(await page.isDisabled('#cOk'), true, 'perkataan salah');
+    await page.fill('#cInput', 'tutup'); assert.equal(await page.isDisabled('#cOk'), false);
+    await shot(page, 'admin-portal-02-confirm');
+    await page.click('#cOk');
+    await page.waitForFunction(() => document.querySelector('#portalBadge').textContent === 'DITUTUP');
+    assert.match(await page.locator('#portalBtn').innerText(), /Buka pendaftaran/);
+    assert.equal(await page.evaluate(() => window.__calls.filter(a => a === 'v3.portalSet').length), 1);
+    await shot(page, 'admin-portal-03-closed');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+    const u = await openPage();
+    await loginAs(u.page, 'urusetia');
+    assert.equal(await u.page.locator('#portalBox').isVisible(), false);
+    await u.ctx.close();
+  });
+
   await browser.close(); server.close();
   console.log(`\n${count} lulus, ${failed} gagal`);
   process.exitCode = failed ? 1 : 0;

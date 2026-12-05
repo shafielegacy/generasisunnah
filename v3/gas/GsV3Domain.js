@@ -43,7 +43,9 @@ const GSV3_PERMISSIONS = Object.freeze({
   'payment.read': ['ADMIN'],
   'payment.slip': ['ADMIN'],
   'payment.decide': ['ADMIN'],
-  'ops.recover': ['ADMIN']
+  'ops.recover': ['ADMIN'],
+  // r3.1: suis global Buka/Tutup pendaftaran ibu bapa (Pentadbir).
+  'portal.toggle': ['ADMIN']
 });
 
 /** Ralat domain dengan kod mesin + mesej BM + ralat medan pilihan. */

@@ -22,7 +22,7 @@ test('teras ujian kendiri: semua semakan PASS dengan backend memori (fetchAll â†
   assert.ok(r.checks.length >= 10);
   // Batch ujian ditutup di akhir; bernama [QA].
   const bs = d.store.list('BATCHES').filter(b => b.name.startsWith('[QA] Ujian'));
-  assert.equal(bs.length, 2); assert.ok(bs.every(b => b.status === 'CLOSED'));
+  assert.equal(bs.length, 3); assert.ok(bs.every(b => b.status === 'CLOSED'));
 });
 test('tanpa URL /exec: semakan konkurensi ditanda GAGAL (bukan PASS palsu)', () => {
   const r = g.gsv3QaSelfTestCore_(deps(), { admin: 'admin@contoh.test', fetchAll: null });

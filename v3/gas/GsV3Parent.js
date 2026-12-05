@@ -106,6 +106,7 @@ function gsv3ParentRegView_(ctx, reg, batch) {
 /* ----------------------------- Senarai batch dibuka (awam) ----------------------------- */
 function gsv3SvcPublicBatches_(ctx) {
   gsv3ParentReady_(ctx);
+  if (!gsv3PortalOpen_(ctx)) return [];
   const now = ctx.now();
   const regs = ctx.store.list('REGISTRATIONS'), holds = ctx.store.list('QUOTA_RESERVATIONS');
   return ctx.store.list('BATCHES').filter(function (b) {
@@ -156,6 +157,7 @@ function gsv3SvcParentHold_(ctx, batchId, key) {
   gsv3GuardianOf_(ctx); // sahkan sub
   return ctx.lock.withLock(function () {
     gsv3SweepUnlocked_(ctx);
+    gsv3PortalOpenOrThrow_(ctx);
     const batch = gsv3ParentBatch_(ctx, batchId), now = ctx.now(), sub = String(ctx.actor.sub);
     // Satu tempahan aktif sahaja bagi setiap akaun bagi setiap batch (elak seorang memonopoli tempat).
     const existing = ctx.store.list('QUOTA_RESERVATIONS').find(function (h) {
@@ -214,6 +216,7 @@ function gsv3SvcRegSubmit_(ctx, payload, key) {
       return { op: gsv3OpSave_(ctx, op, refs) };
     }
     gsv3SweepUnlocked_(ctx);
+    gsv3PortalOpenOrThrow_(ctx); // penghantaran BAHARU sahaja; cuba semula operasi sedia ada dibenarkan selesai
     const batch = gsv3ParentBatch_(ctx, payload.batchId);
     const g = gsv3GuardianOf_(ctx);
     const owned = gsv3OwnedParticipantIds_(ctx, g);
@@ -595,5 +598,41 @@ function gsv3SvcOpsAbandon_(ctx, opId, confirm) {
       gsv3OpSave_(ctx, op, r, 'ABANDONED');
     });
     return { opId: opId, stage: 'ABANDONED', duplicate: false };
+  });
+}
+
+/* ----------------------------- r3.1: Suis Buka/Tutup pendaftaran ibu bapa (ADMIN) ----------------------------- */
+/** Lalai TUTUP (gagal tertutup). Hanya bermakna jika portal dibenarkan oleh konfigurasi/kod (ctx.parent.enabled). */
+const GSV3_PORTAL_META = 'PARENT_REG_OPEN';
+function gsv3PortalOpen_(ctx) {
+  return !!(ctx.parent && ctx.parent.enabled === true) && String(ctx.store.getMeta(GSV3_PORTAL_META) || '') === '1';
+}
+function gsv3PortalOpenOrThrow_(ctx) {
+  if (!gsv3PortalOpen_(ctx)) throw GsV3Error('REG_CLOSED', 'Pendaftaran ibu bapa ditutup buat masa ini. Rekod sedia ada masih boleh dilihat.');
+}
+/** Status awam (tiada data peribadi): dibenarkan oleh kod/konfigurasi? dibuka oleh admin? */
+function gsv3SvcPortalStatus_(ctx) {
+  const allowed = !!(ctx.parent && ctx.parent.enabled === true);
+  return { allowed: allowed, open: allowed && gsv3PortalOpen_(ctx), qaOnly: !!(ctx.parent && ctx.parent.qaOnly),
+    changedAt: allowed ? String(ctx.store.getMeta('PARENT_REG_CHANGED_AT') || '') : '' };
+}
+/** ADMIN: buka/tutup pendaftaran. Pengesahan: taip BUKA atau TUTUP. Idempoten; diaudit. */
+function gsv3SvcPortalSet_(ctx, open, confirm) {
+  gsv3Require_(ctx.actor, 'portal.toggle');
+  if (typeof open !== 'boolean') throw GsV3Error('VALIDATION', 'Nilai suis tidak sah.');
+  if (!ctx.parent || ctx.parent.enabled !== true)
+    throw GsV3Error('FEATURE_DISABLED', 'Portal ibu bapa masih dikunci untuk persekitaran ini (menunggu ujian Google sebenar dan kelulusan pemilik).');
+  const word = open ? 'BUKA' : 'TUTUP';
+  if (String(confirm || '').trim().toUpperCase() !== word) throw GsV3Error('CONFIRM_REQUIRED', 'Taip ' + word + ' untuk mengesahkan.');
+  return ctx.lock.withLock(function () {
+    const was = String(ctx.store.getMeta(GSV3_PORTAL_META) || '') === '1';
+    if (was === open) return { open: open, duplicate: true };
+    const stamp = gsv3Now_(ctx);
+    gsv3Commit_(ctx, open ? 'PORTAL_OPEN' : 'PORTAL_CLOSE', 'PORTAL', 'PARENT', { open: was }, { open: open }, function () {
+      ctx.store.setMeta(GSV3_PORTAL_META, open ? '1' : '0');
+      ctx.store.setMeta('PARENT_REG_CHANGED_AT', stamp);
+      ctx.store.setMeta('PARENT_REG_CHANGED_BY', ctx.actor.email);
+    });
+    return { open: open, duplicate: false, changedAt: stamp };
   });
 }

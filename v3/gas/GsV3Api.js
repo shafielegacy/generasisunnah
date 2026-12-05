@@ -35,7 +35,10 @@ const GSV3_ACTIONS = Object.freeze({
   'v3.payApprove': [4, 'mutate'],
   'v3.payReject': [5, 'mutate'],
   'v3.opsList': [1, 'session'],
-  'v3.opsAbandon': [4, 'mutate']
+  'v3.opsAbandon': [4, 'mutate'],
+  // r3.1: suis pendaftaran ibu bapa. Status = awam (tiada data peribadi); tetapan = ADMIN.
+  'v3.portalStatus': [0, 'public'],
+  'v3.portalSet': [4, 'mutate']
 });
 
 const GSV3_PARENT_ACTIONS = Object.freeze(['v3.publicBatches', 'v3.parentProfile', 'v3.myRecords', 'v3.parentHold', 'v3.regSubmit', 'v3.slipReupload',
@@ -105,6 +108,8 @@ function gsv3HandleRpc_(input, deps) {
       case 'v3.payReject': data = gsv3SvcPayReject_(ctx, args[2], args[3], args[4]); break;
       case 'v3.opsList': data = gsv3SvcOpsList_(ctx); break;
       case 'v3.opsAbandon': data = gsv3SvcOpsAbandon_(ctx, args[2], args[3]); break;
+      case 'v3.portalStatus': data = gsv3SvcPortalStatus_(ctx); break;
+      case 'v3.portalSet': data = gsv3SvcPortalSet_(ctx, args[2], args[3]); break;
     }
     return { ok: true, data: data };
   } catch (err) {

@@ -21,10 +21,11 @@ const BASELINE = {
   // index.html + assets/gs-v2.js + assets/gs-v3.css: dikemas kini 30 Nov atas permintaan pemilik: kad
   // "Daftar Batch 2" (hilang bila kuota penuh / tamat) + "Sertai group WhatsApp". Tiada perubahan GAS atau data.
   // Susulan 30 Nov 14:33: baki tempat dibuang dari nota kad Daftar (permintaan pemilik) + cache-bust daftar-2.
-  'index.html': 'c3cc4b0960ac7b5d5e28a2d8ca500bed384e9a7040c2a01ccc82762e04b83b4f',
+  // 5 Dis 2026: pautan Daftar baharu (tambahan sahaja; lihat tests/v3/homepage-daftar.test.js untuk bukti tiada perubahan lain)
+  'index.html': '77db7282b89616b19cfb6a6657001fab367092c8c52f144555f035022d26f971',
   'assets/gs-v2.js': '57d9ca4439d649f531ed44de8a274d9809b4a35b479effe2a3ee4d61dfa5829c',
   'assets/gs-v2.css': 'a34866d9d5efca04e62c1d98e960d40fbafb80a771f060f5fce9545927b62dd7',
-  'assets/gs-v3.css': 'c0abe7fb42801f5f8e2c2e921c55c4b1420bf78aeee96ccc3bc37b705ee42e17',
+  'assets/gs-v3.css': '698c5abdc99aa2b2e89503a018fc51db33db0dfd33d921676d90ab5651a1738f',
   'js/checkin.js': '610a10ac86bdeb155ed54c20eba8c9b4bab18b9a106cee8f103effd7841d9137',
   'js/checkin.css': 'bc1c71530b43d01bdcc7298fb8c8e65de70528e8fac2c43fc48dba420331acbc'
 };
@@ -34,6 +35,7 @@ test('tiada fail V3 di dalam gas/ (projek GAS production) dan index.html tidak m
   const html = read('index.html');
   assert(!/gsv3/i.test(html), 'tiada kod/nama V3 dalam homepage');
   assert(!/<(script|link|iframe)[^>]+(src|href)="[^"]*v3\//i.test(html), 'homepage TIDAK memuat skrip/gaya/iframe V3');
+  assert.equal((html.match(/v3\/daftar\/"/g) || []).length, 2, 'hanya dua pautan biasa ke ./v3/daftar/ (nav + kad)');
   const links = html.match(/v3\/admin[^"']*/g) || [];
   assert(links.length >= 2 && links.every(l => l === 'v3/admin/'), 'hanya pautan ke ./v3/admin/: ' + links.join(','));
   assert(html.includes('class="nav-admin">Pentadbir</a>'), 'butang Pentadbir dalam menu');
@@ -183,6 +185,7 @@ test('perkhidmatan penuh di atas stor Sheets tiruan (cipta -> buka -> daftar)', 
   const b = g.gsv3SvcCreateBatch_(c, { name: 'Batch Sheets', programmeYear: 2027, programmeType: 'OVERNIGHT_CAMP', startAt: '2027-06-05T08:00', endAt: '2027-06-06T12:00',
     registrationOpensAt: '2027-01-11T09:00', registrationClosesAt: '2027-06-01T09:00', quota: 2, feeMyr: '85.50' }, 'req-sheets-000001');
   const o = g.gsv3SvcSetStatus_(c, b.batchId, 'OPEN', 1, b.batchId);
+  c.store.setMeta('PARENT_REG_OPEN', '1');
   c.at('2027-01-12T09:00');
   const p = Object.assign({}, c, { actor: { email: 'ibu@contoh.test', role: 'PARENT', sub: '4040404040' }, slips: g.gsv3MemorySlips_(), parent: { enabled: true, qaOnly: false } });
   const pl = require('./_parent.js').payload(b.batchId, 7, { payment: { paidOn: '2027-01-11' } });
