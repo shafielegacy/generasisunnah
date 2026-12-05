@@ -93,6 +93,7 @@
     const bq = QA && mk(4, { name: '[QA] Batch ujian serentak', programmeType: 'DAY_PROGRAMME', startAt: at(60, '08:00'), endAt: at(60, '12:00'),
       registrationOpensAt: at(-1, '09:00'), registrationClosesAt: at(50, '23:59'), quota: 3, feeMyr: '0', description: 'Batch ujian QA staging sahaja. Bukan program sebenar.' });
     const open = b => gsv3SvcSetStatus_(admin, b.batchId, 'OPEN', b.version, b.batchId);
+    gsv3SvcPortalSet_(admin, true, 'BUKA'); // r3.1: demo bermula dengan pendaftaran ibu bapa DIBUKA
     const o1 = open(b1), o3 = open(b3); if (bq) open(bq);
     void b2;
     /* Slip tiruan kecil (JPEG sah minimum: SOI ... EOI) — BUKAN slip sebenar. */

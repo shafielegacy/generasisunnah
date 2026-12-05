@@ -324,7 +324,7 @@
     const r = await rpc('v3.publicBatches');
     if (!r.ok) { box.replaceChildren(el('p', { class: 'pr-empty', text: r.error || 'Senarai batch gagal dimuatkan.' }), el('button', { type: 'button', class: 'btn btn-outline', text: 'Cuba lagi', onclick: () => loadBatches() })); return; }
     S.batches = r.data;
-    if (!r.data.length) { box.replaceChildren(el('p', { class: 'pr-empty', text: 'Tiada batch dibuka sekarang. Sila semak semula kemudian.' })); return; }
+    if (!r.data.length) { box.replaceChildren(el('p', { class: 'pr-empty', text: S.portal && S.portal.allowed && !S.portal.open ? 'Pendaftaran ibu bapa ditutup buat masa ini. Rekod anak anda masih boleh dilihat di langkah 10.' : 'Tiada batch dibuka sekarang. Sila semak semula kemudian.' })); return; }
     box.replaceChildren(...r.data.map(b => {
       const can = b.registrationState === 'DIBUKA' || (S.hold && S.hold.batchId === b.batchId);
       const left = el('span', { class: 'pr-left' + (b.remaining === 0 ? ' none' : b.remaining <= 5 ? ' low' : ''), text: b.remaining === 0 ? 'Penuh' : b.remaining + ' tempat berbaki' });
@@ -520,6 +520,7 @@
       $('#envChip').hidden = false; $('#envChip').textContent = 'DEMO'; $('#envChip').classList.add('demo');
       $('#envRibbon').classList.add('demo'); $('#envText').textContent = 'MOD DEMO · data rekaan sahaja · tiada sambungan Google';
       $('#demoIds').hidden = false;
+      $$('[data-demo-id]').forEach(b => { b.disabled = true; }); // diaktifkan selepas nonce pelayan sedia
       $$('[data-demo-id]').forEach(btn => btn.addEventListener('click', () => {
         const a = S.pendingGoogle; if (!a) return;
         loginMsg('Membuka pengesahan Google (tiruan)…');
@@ -548,11 +549,24 @@
     window.addEventListener('beforeunload', e => { if (S.token && S.step >= 3 && S.step <= 9) { e.preventDefault(); e.returnValue = ''; } });
     syncWhen();
     void go(1);
-    if (DEMO || ENDPOINT) void prepareGoogle();
+    if (DEMO || ENDPOINT) void checkPortal().then(ok => { if (ok) void prepareGoogle(); });
+  }
+  /** r3.1: status suis Pentadbir (awam). Dikunci -> tiada log masuk; ditutup -> log masuk untuk lihat rekod sahaja. */
+  async function checkPortal() {
+    const r = await rpc('v3.portalStatus');
+    S.portal = r.ok ? r.data : null;
+    const n = $('#configNote');
+    if (!r.ok || !r.data.allowed) {
+      n.hidden = false; n.textContent = 'Pendaftaran dalam talian belum dibuka. Sila ikuti makluman rasmi Generasi Sunnah.';
+      $('#gisWait').textContent = 'Pendaftaran belum dibuka.'; $('#demoIds').hidden = true;
+      return false;
+    }
+    if (!r.data.open) { n.hidden = false; n.textContent = 'Pendaftaran baharu ditutup buat masa ini. Ibu bapa yang sudah mendaftar boleh log masuk untuk melihat rekod dan menghantar semula slip yang ditolak.'; }
+    return true;
   }
   function loadScripts(list) {
     return list.reduce((p, src) => p.then(() => new Promise((res, rej) => {
-      const s = el('script', { src: src + '?v=20261205-r3-1' }); s.onload = res; s.onerror = () => rej(new Error(src)); document.head.append(s);
+      const s = el('script', { src: src + '?v=20261205-r3-2' }); s.onload = res; s.onerror = () => rej(new Error(src)); document.head.append(s);
     })), Promise.resolve());
   }
   if (DEMO) loadScripts(['../gas/GsV3MemoryStore.js', '../gas/GsV3Service.js', '../gas/GsV3Parent.js', '../gas/GsV3Auth.js', '../gas/GsV3Api.js', '../admin/gsv3-demo.js'])

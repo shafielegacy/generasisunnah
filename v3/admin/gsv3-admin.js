@@ -208,9 +208,11 @@
     $('#userAvatar').textContent = (sess.email || '?').slice(0, 1).toUpperCase();
     $('#newBtn').hidden = S.role !== 'ADMIN';
     $('#accessBtn').hidden = S.role !== 'ADMIN';
+    $('#portalBox').hidden = S.role !== 'ADMIN';
     $('#readonlyNote').hidden = S.role !== 'URUSETIA';
     loginMsg('');
     void refresh();
+    if (S.role === 'ADMIN') void loadPortal(); // selepas senarai batch (susunan permintaan kekal)
   }
   function leave(message) {
     Object.assign(S, { token: '', csrf: '', role: '', email: '', qa: false, batches: [] });
@@ -715,6 +717,48 @@
     void loadOps(); void loadPay();
   }
 
+
+  /* ---------------- r3.1: Suis Buka/Tutup pendaftaran ibu bapa (ADMIN) ---------------- */
+  const PORTAL = { status: null };
+  async function loadPortal() {
+    const badge = $('#portalBadge'), note = $('#portalNote'), btn = $('#portalBtn');
+    const r = await rpc('v3.portalStatus');
+    btn.hidden = true;
+    if (!r.ok) {
+      PORTAL.status = null;
+      badge.className = 'badge mute'; badge.textContent = 'Belum tersedia';
+      note.textContent = r.code === 'VALIDATION' ? 'Backend V3 belum dikemas kini untuk suis ini.' : (r.error || 'Status tidak dapat dibaca.');
+      return;
+    }
+    const s = PORTAL.status = r.data;
+    if (!s.allowed) {
+      badge.className = 'badge mute'; badge.textContent = 'Dikunci';
+      note.textContent = 'Portal ibu bapa masih dikunci untuk persekitaran ini (menunggu ujian Google sebenar dan kelulusan pemilik).';
+      return;
+    }
+    badge.className = 'badge ' + (s.open ? 'ok' : 'warn'); badge.textContent = s.open ? 'DIBUKA' : 'DITUTUP';
+    note.textContent = (s.open ? 'Ibu bapa boleh mendaftar untuk batch yang berstatus Dibuka.' : 'Ibu bapa hanya boleh melihat rekod; tiada pendaftaran baharu.')
+      + (s.qaOnly ? ' Mod QA: batch [QA] sahaja.' : '') + (s.changedAt ? ' Dikemas kini ' + fmtDate(s.changedAt) + '.' : '');
+    btn.hidden = false;
+    btn.className = 'btn btn-3d ' + (s.open ? 'btn-danger' : 'btn-primary');
+    btn.textContent = s.open ? 'Tutup pendaftaran' : 'Buka pendaftaran';
+  }
+  async function togglePortal() {
+    const s = PORTAL.status; if (!s || !s.allowed || S.busy) return;
+    const open = !s.open, word = open ? 'BUKA' : 'TUTUP';
+    const confirm = await confirmSensitive({ title: open ? 'Buka pendaftaran ibu bapa?' : 'Tutup pendaftaran ibu bapa?', batchId: word, okLabel: open ? 'Buka pendaftaran' : 'Tutup pendaftaran', danger: !open,
+      body: [open ? 'Ibu bapa boleh log masuk dengan Google dan mendaftar untuk batch yang berstatus Dibuka (kuota setiap batch kekal terpakai).'
+        : 'Pendaftaran baharu dihentikan serta-merta. Rekod sedia ada, muat naik semula slip yang ditolak dan Semak bayaran kekal berfungsi.'] });
+    if (!confirm) return;
+    S.busy = true; busy($('#portalBtn'), true);
+    const r = await mutate('v3.portalSet', open, confirm);
+    S.busy = false; busy($('#portalBtn'), false);
+    if (uncertain(r)) { void loadPortal(); return; }
+    if (!r.ok) { report('Suis pendaftaran tidak ditukar', r.error, 'bad'); void loadPortal(); return; }
+    report(open ? 'Pendaftaran ibu bapa DIBUKA' : 'Pendaftaran ibu bapa DITUTUP', 'Direkod dalam log audit', open ? 'ok' : 'warn');
+    void loadPortal();
+  }
+
   /* ---------------- Mula ---------------- */
   function init() {
     if (!DEMO && CFG.env === 'production') { $('#envRibbon').hidden = true; }
@@ -741,6 +785,7 @@
     $('#newBtn').addEventListener('click', () => openForm());
     $('#accessBtn').addEventListener('click', openAccess);
     $('#accessForm').addEventListener('submit', addAccess);
+    $('#portalBtn').addEventListener('click', togglePortal);
     $('#payDlg').addEventListener('close', () => { if (P.slipUrl) { URL.revokeObjectURL(P.slipUrl); P.slipUrl = ''; } });
     $('#search').addEventListener('input', e => { S.q = e.target.value; render(); });
     $('#batchForm').addEventListener('submit', submitForm);
@@ -750,7 +795,7 @@
   /** Mod demo: muat backend tiruan (fail GAS yang sama + gsv3-demo.js) secara berurutan. */
   function loadScripts(list) {
     return list.reduce((p, src) => p.then(() => new Promise((res, rej) => {
-      const s = el('script', { src: src + '?v=20261205-r3-1' }); s.onload = res; s.onerror = () => rej(new Error(src)); document.head.append(s);
+      const s = el('script', { src: src + '?v=20261205-r3-2' }); s.onload = res; s.onerror = () => rej(new Error(src)); document.head.append(s);
     })), Promise.resolve());
   }
   if (DEMO) loadScripts(['../gas/GsV3MemoryStore.js', '../gas/GsV3Service.js', '../gas/GsV3Parent.js', '../gas/GsV3Auth.js', '../gas/GsV3Api.js', './gsv3-demo.js'])

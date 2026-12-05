@@ -295,6 +295,7 @@ test('servis: penjaga hanya melihat peserta yang dipaut kepada Google sub mereka
   const ctx = makeCtx(g, { now: '2027-01-10T09:00' });
   const b = g.gsv3SvcCreateBatch_(ctx, input(), 'req-svc-00000007');
   g.gsv3SvcSetStatus_(ctx, b.batchId, 'OPEN', 1, b.batchId);
+  ctx.store.setMeta('PARENT_REG_OPEN', '1');
   ctx.at('2027-01-12T09:00');
   const slips = g.gsv3MemorySlips_();
   const as = (email, sub) => Object.assign({}, ctx, { actor: { email, sub, role: 'PARENT' }, slips, parent: { enabled: true, qaOnly: false } });

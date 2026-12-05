@@ -190,6 +190,8 @@ function setup(quota) {
   if (!c.ok) throw new Error('batchCreate ' + c.error);
   const o = g.gsv3HandleRpc_({ action: 'v3.batchStatus', args: [admin.token, admin.csrf, c.data.batchId, 'OPEN', c.data.version, c.data.batchId], requestId: 'rq-setup-open-00001' }, deps);
   if (!o.ok) throw new Error('open ' + o.error + ' ' + JSON.stringify(o));
+  const ps = g.gsv3HandleRpc_({ action: 'v3.portalSet', args: [admin.token, admin.csrf, true, 'BUKA'], requestId: 'rq-setup-portal-0001' }, deps);
+  if (!ps.ok) throw new Error('portalSet ' + ps.error);
   return { dir, deps, admin, batchId: c.data.batchId, stats };
 }
 
