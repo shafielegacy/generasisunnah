@@ -219,5 +219,12 @@ body{background:radial-gradient(900px 600px at 0% 0%,color-mix(in srgb,var(--lav
 
 /* 5 Dis 2026: pautan pendaftaran baharu (/v3/daftar/) — tambahan sahaja, tiada gaya sedia ada diubah */
 .steps.steps-1{grid-template-columns:1fr}
-.nav-desktop a.nav-daftar{color:var(--lav-700);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--lav-500) 45%,transparent)}
-.nav-desktop a.nav-daftar:hover{background:var(--lav-100)}
+.nav-desktop a.nav-daftar{color:var(--accent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 45%,transparent)}
+.nav-desktop a.nav-daftar:hover{background:var(--accent-soft)}
+/* Susunan nav desktop: setiap label satu baris, jarak sekata, muat 861–1920 px (CSS sahaja; tiada perubahan logik) */
+.nav-desktop{flex-wrap:nowrap;align-items:center;gap:2px;min-width:0}
+.nav-desktop a{white-space:nowrap;line-height:1.2}
+.brand-text strong{white-space:nowrap}
+@media (max-width:1180px){.topbar-inner{gap:12px}.nav-desktop a{padding:8px 10px}}
+@media (max-width:1040px){.nav-desktop a{padding:7px 8px;font-size:13px}.brand-text small{display:none}}
+@media (min-width:861px) and (max-width:960px){.topbar .clock-chip{display:none}}

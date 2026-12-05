@@ -9,7 +9,9 @@ const { chromium, devices } = require('playwright');
 const ROOT = path.join(__dirname, '..', '..');
 const SHOTS = process.env.SHOTS || '';
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const mainOf = f => execSync('git show origin/main:' + f + ' 2>/dev/null || git show main:' + f, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 24 });
+// Asas tetap = main sebelum sebarang perubahan homepage V3 (merge PR #29, 78d2bd7), supaya semakan bait demi bait kekal bermakna selepas merge.
+const BASE = process.env.HOMEPAGE_BASE || '78d2bd7b67b20f374ee15d00e5b02b33b17be68b';
+const mainOf = f => execSync('git show ' + BASE + ':' + f, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 24 });
 let count = 0, failed = 0;
 async function test(name, fn) {
   try { await fn(); count++; console.log('PASS ' + name); }
@@ -22,7 +24,7 @@ const CARD_RE = /        <section aria-labelledby="h-daftar-baharu" id="daftarBa
   await test('statik: index.html = main + nav + kad sahaja (selain versi gs-v3.css); skrip/tabbar/check-in tidak berubah', () => {
     const now = read('index.html'), old = mainOf('index.html');
     assert.ok(now.includes(NAV)); assert.ok(CARD_RE.test(now));
-    const stripped = now.replace(NAV, '').replace(CARD_RE, '').replace('gs-v3.css?v=20261205-daftar-3', 'gs-v3.css?v=20261130-daftar-2');
+    const stripped = now.replace(NAV, '').replace(CARD_RE, '').replace('gs-v3.css?v=20261205-nav-4', 'gs-v3.css?v=20261130-daftar-2');
     assert.equal(stripped, old, 'tiada perubahan lain dalam homepage');
     const tabbar = s => s.match(/<nav class="tabbar"[\s\S]*?<\/nav>/)[0];
     assert.equal(tabbar(now), tabbar(old), 'tabbar mudah alih (termasuk butang Check-in tab-fab) sama bait demi bait');
