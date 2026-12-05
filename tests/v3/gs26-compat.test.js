@@ -22,10 +22,10 @@ const BASELINE = {
   // "Daftar Batch 2" (hilang bila kuota penuh / tamat) + "Sertai group WhatsApp". Tiada perubahan GAS atau data.
   // Susulan 30 Nov 14:33: baki tempat dibuang dari nota kad Daftar (permintaan pemilik) + cache-bust daftar-2.
   // 5 Dis 2026: pautan Daftar baharu (tambahan sahaja; lihat tests/v3/homepage-daftar.test.js untuk bukti tiada perubahan lain)
-  'index.html': '77db7282b89616b19cfb6a6657001fab367092c8c52f144555f035022d26f971',
+  'index.html': '5820eb1d624bf4a6f207965bdd5354993710959aadfb36e6d12aa68c46a35bfc',
   'assets/gs-v2.js': '57d9ca4439d649f531ed44de8a274d9809b4a35b479effe2a3ee4d61dfa5829c',
   'assets/gs-v2.css': 'a34866d9d5efca04e62c1d98e960d40fbafb80a771f060f5fce9545927b62dd7',
-  'assets/gs-v3.css': '698c5abdc99aa2b2e89503a018fc51db33db0dfd33d921676d90ab5651a1738f',
+  'assets/gs-v3.css': '1b95aa0f22e4590873c52d4d837800b788fd8ce285bdd41cdb1a24ba76fc3946',
   'js/checkin.js': '610a10ac86bdeb155ed54c20eba8c9b4bab18b9a106cee8f103effd7841d9137',
   'js/checkin.css': 'bc1c71530b43d01bdcc7298fb8c8e65de70528e8fac2c43fc48dba420331acbc'
 };
