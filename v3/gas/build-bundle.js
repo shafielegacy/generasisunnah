@@ -3,7 +3,7 @@
 // spreadsheet V3 staging. Jalankan: node v3/gas/build-bundle.js  (ujian memastikan dist sentiasa terkini)
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
 const DIR = __dirname;
-const FILES = ['GsV3Schema.js', 'GsV3Domain.js', 'GsV3ParentDomain.js', 'GsV3Service.js', 'GsV3Parent.js', 'GsV3Auth.js', 'GsV3Api.js', 'GsV3SheetStore.js', 'GsV3Drive.js', 'GsV3Main.js'];
+const FILES = ['GsV3Schema.js', 'GsV3Domain.js', 'GsV3ParentDomain.js', 'GsV3Service.js', 'GsV3Parent.js', 'GsV3Auth.js', 'GsV3Api.js', 'GsV3SheetStore.js', 'GsV3Drive.js', 'GsV3Main.js', 'GsV3QaSelfTest.js'];
 function build() {
   const parts = FILES.map(f => '// ===== ' + f + ' =====\n' + fs.readFileSync(path.join(DIR, f), 'utf8').trimEnd() + '\n');
   const body = parts.join('\n');
