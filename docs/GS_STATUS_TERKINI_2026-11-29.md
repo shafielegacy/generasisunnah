@@ -248,3 +248,29 @@ Tiada perubahan production, deploy GAS, toggle sesi atau check-in ujian pada 30 
 - Portal ibu bapa **dikunci MATI untuk production dalam kod**; hanya hidup di staging dengan `GSV3_PARENT_PORTAL=qa` dan batch `[QA]`.
 - Ujian: semua suite PASS (automatik, pelayar mock, konkurensi berbilang proses Node). **Ujian Google sebenar belum dijalankan** (perlu log masuk OWNER + persetujuan `drive.file`).
 - Butiran, audit keselamatan, laporan QA, deployment & rollback: [GS_V3_PARENT_REGISTRATION_R3_2026-12-05.md](GS_V3_PARENT_REGISTRATION_R3_2026-12-05.md).
+
+## Kemas kini 5 Dis 2026, malam (~22:00 MYT): kerja V3 DIPARKIR hingga Batch 2 hari 2 selesai
+
+Keputusan Burn: simpan dulu sampai selesai Batch 2 hari ke-2 (6 Dis). Keutamaan esok = check-in berjalan seperti biasa.
+
+**Yang LIVE (frontend sahaja, GitHub Pages):**
+- PR #29 (78d2bd7): portal ibu bapa `/v3/daftar/` + UI admin Semak bayaran. Portal **dikunci MATI** (`GSV3_FEATURES.parentPortal=false`), halaman menunjukkan "Pendaftaran belum dibuka".
+- PR #30 (39e4a28): pautan "Daftar baharu" di nav desktop + kad Utama; suis Buka/Tutup pendaftaran di Pentadbir (hanya berfungsi selepas GAS r3 dideploy).
+- PR #31 (116e16e): nav desktop satu baris, jarak sekata (CSS sahaja).
+- PR #32: kontras label langkah aktif di `/v3/daftar/` (CSS sahaja) + dokumen ini.
+- Check-in, tabbar mudah alih, GS26 Batch 1/2, eCERT/AutoCrat: **tidak diubah** (ujian regresi lulus).
+
+**TIDAK dideploy:** GAS V3 production kekal **Version 2** (kod pra-r3). Log masuk urusetia kaunter bergantung padanya untuk 6 Dis.
+
+**Belum selesai (selepas 6 Dis, perlu OWNER):**
+1. Cipta sheet/skrip/deployment QA; jalankan `gsv3QaSelfTestR3`.
+2. Persetujuan skop `drive.file` (tetapkan projek GCP sebelum slip pertama).
+3. QA Google sebenar hujung ke hujung dengan akaun ibu bapa ujian.
+4. Ujian konkurensi GAS sebenar (setakat ini hanya proses Node berbilang).
+5. `gsv3MigrateSchemaR3` pada sheet production, kemudian deploy GAS r3 (versi baharu, URL sama).
+6. **Final OWNER GO** untuk membuka `parentPortal` dan suis Buka.
+Tiada e-mel sebenar kepada ibu bapa tanpa GO berasingan.
+
+**Rollback:** `rollback/pre-v3-r3-20261205` (8c7bbc8, sebelum PR #29). Lain-lain: `rollback/pre-v3-20261129`, `rollback/pre-homepage-pentadbir-20261129`, `rollback/pre-ui-v3-20261128`, `rollback/pre-ui-v2-20261127`. GAS: kekal Version 2 (tiada perubahan untuk dirollback).
+
+**Pelan sambung (7 Dis ke atas):** semak check-in Batch 2 selesai → langkah 1–6 di atas mengikut [GS_V3_PARENT_REGISTRATION_R3_2026-12-05.md](GS_V3_PARENT_REGISTRATION_R3_2026-12-05.md) §6–§9.
