@@ -104,7 +104,7 @@ function world(bootstrap) {
     cache: { get: k => { const v = cache.get(k); return v && v.exp > clock.t ? v.v : null; }, put: (k, v, ttl) => cache.set(k, { v, exp: clock.t + ttl * 1000 }), remove: k => cache.delete(k) },
     randomHex: n => crypto.randomBytes(n).toString('hex'), sha256Hex,
     sha256B64Url: s => b64url(crypto.createHash('sha256').update(String(s), 'ascii').digest()),
-    verifyIdToken: t => { if (!issued.has(t)) throw g.GsV3Error('AUTH', 'x'); return issued.get(t); }, now: () => clock.t
+    verifyIdToken: t => { if (!issued.has(t)) throw g.GsV3Error('AUTH', 'x'); return issued.get(t); }, now: () => clock.t, lock: g.gsv3MemoryLock_()
   };
   let n = 0;
   const deps = { env, store: g.gsv3MemoryStore_(), lock: g.gsv3MemoryLock_(), now: () => clock.t, newId: p => p + '-' + (++n), sha256Hex };

@@ -23,7 +23,7 @@ function makeEnv(opts) {
     sha256Hex,
     sha256B64Url: s => b64url(crypto.createHash('sha256').update(String(s), 'ascii').digest()),
     verifyIdToken: t => { env.verifications++; if (!issued.has(t)) throw g.GsV3Error('AUTH', 'Google menolak token log masuk.'); return JSON.parse(JSON.stringify(issued.get(t))); },
-    now: () => clock.t, verifications: 0
+    now: () => clock.t, verifications: 0, lock: g.gsv3MemoryLock_()
   };
   return { env, cache, clock, issued };
 }
@@ -222,8 +222,15 @@ test('RPC: semua tindakan portal penjaga ditolak FEATURE_DISABLED sebelum sebara
   const { rpc, deps } = rpcWorld();
   let reads = 0; const list = deps.store.list; deps.store.list = t => { reads++; return list(t); };
   assert.equal(rpc('v3.publicBatches').code, 'FEATURE_DISABLED');
-  assert.equal(rpc('v3.registrationSubmit', 'f'.repeat(64), 'a'.repeat(32), 'GS2027-B01', {}, 'idem-0000000000001').code, 'FEATURE_DISABLED');
+  assert.equal(rpc('v3.regSubmit', 'f'.repeat(64), 'a'.repeat(32), {}, 'idem-0000000000001').code, 'FEATURE_DISABLED');
   assert.equal(rpc('v3.myRecords', 'f'.repeat(64), '').code, 'FEATURE_DISABLED');
+  // r3: semua tindakan ibu bapa + Payment Administration juga gagal tertutup apabila portal dimatikan (production).
+  for (const [a, args] of [['v3.parentProfile', ['f'.repeat(64)]], ['v3.parentHold', ['f'.repeat(64), 'a'.repeat(32), 'GS2027-B01', 'idem-0000000000002']],
+    ['v3.slipReupload', ['f'.repeat(64), 'a'.repeat(32), 'REG-1234', {}, 'idem-0000000000003']], ['v3.payList', ['f'.repeat(64), 'GS2027-B01']],
+    ['v3.payDetail', ['f'.repeat(64), 'REG-1234']], ['v3.slipView', ['f'.repeat(64), 'PAY-1234']], ['v3.payApprove', ['f'.repeat(64), 'a'.repeat(32), 'REG-1234', 'PAY-1234']],
+    ['v3.payReject', ['f'.repeat(64), 'a'.repeat(32), 'REG-1234', 'PAY-1234', 'sebab ujian']], ['v3.opsList', ['f'.repeat(64)]], ['v3.opsAbandon', ['f'.repeat(64), 'a'.repeat(32), 'OP-X', 'OP-X']]])
+    assert.equal(rpc(a, ...args).code, 'FEATURE_DISABLED', a);
+  assert.equal(rpc('v3.registrationSubmit', 'f'.repeat(64), 'a'.repeat(32), 'GS2027-B01', {}, 'idem-0000000000001').code, 'VALIDATION', 'tindakan r2 lama dibuang');
   assert.equal(rpc('v3.authBegin', 'a'.repeat(43), 'PARENT').code, 'FEATURE_DISABLED');
   assert.equal(reads, 0);
 });
@@ -289,13 +296,14 @@ test('servis: penjaga hanya melihat peserta yang dipaut kepada Google sub mereka
   const b = g.gsv3SvcCreateBatch_(ctx, input(), 'req-svc-00000007');
   g.gsv3SvcSetStatus_(ctx, b.batchId, 'OPEN', 1, b.batchId);
   ctx.at('2027-01-12T09:00');
-  const as = (email, sub) => Object.assign({}, ctx, { actor: { email, sub, role: 'PARENT' } });
+  const slips = g.gsv3MemorySlips_();
+  const as = (email, sub) => Object.assign({}, ctx, { actor: { email, sub, role: 'PARENT' }, slips, parent: { enabled: true, qaOnly: false } });
   const A = as('ibu.a@contoh.test', '3030303030'), B = as('ibu.b@contoh.test', '3131313131');
-  const f = n => ({ participantName: 'Anak ' + n, birthDate: '2016-01-0' + n, gender: 'L', guardianName: 'Penjaga ' + n, phone: '0123456789' });
-  g.gsv3SvcSubmitRegistration_(A, b.batchId, f(1), 'idem-svc-a-000001');
-  g.gsv3SvcSubmitRegistration_(B, b.batchId, f(2), 'idem-svc-b-000001');
+  const P = require('./_parent.js');
+  g.gsv3SvcRegSubmit_(A, P.payload(b.batchId, 1, { child: { fullName: 'Anak Satu' }, payment: { paidOn: '2027-01-11' } }), 'idem-svc-a-000001');
+  g.gsv3SvcRegSubmit_(B, P.payload(b.batchId, 2, { child: { fullName: 'Anak Dua' }, payment: { paidOn: '2027-01-11' } }), 'idem-svc-b-000001');
   const mineA = g.gsv3SvcMyRecords_(A, null).participants;
-  assert.equal(mineA.length, 1); assert.equal(mineA[0].fullName, 'Anak 1');
+  assert.equal(mineA.length, 1); assert.equal(mineA[0].fullName, 'Anak Satu');
   const otherId = g.gsv3SvcMyRecords_(B, null).participants[0].participantId;
   throwsCode(() => g.gsv3SvcMyRecords_(A, otherId), 'FORBIDDEN');
   assert.equal(g.gsv3SvcMyRecords_(as('ibu.a@contoh.test', '3939393939'), null).participants.length, 0, 'e-mel sama, sub lain');

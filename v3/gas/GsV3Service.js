@@ -253,10 +253,12 @@ function gsv3SvcDeleteBatch_(ctx, batchId, version, confirm) {
  * Kiraan = aktif (CONFIRMED + PENDING_PAYMENT) + HELD belum tamat < kuota.
  * Tempahan tamat tempoh dikeluarkan (RELEASED) sebelum dikira.
  */
-function gsv3ReserveSeatUnlocked_(ctx, batch, key) {
+function gsv3ReserveSeatUnlocked_(ctx, batch, key, holderSub) {
   const now = ctx.now();
   const holds = ctx.store.list('QUOTA_RESERVATIONS');
   const mine = holds.find(function (h) { return h.batchId === batch.batchId && h.idempotencyKey === key; });
+  // r3: tempahan diikat pada pelaku (googleSub). Kunci milik pelaku lain tidak boleh digunakan semula.
+  if (mine && String(mine.holderSub || '') !== String(holderSub || '')) throw GsV3Error('CONFLICT', 'Kunci permintaan telah digunakan.');
   if (mine && (mine.status === 'CONVERTED' || (mine.status === 'HELD' && gsv3ParseMyt_(String(mine.expiresAt)) > now)))
     return { reservation: mine, reused: true };
   holds.forEach(function (h) {
@@ -269,108 +271,12 @@ function gsv3ReserveSeatUnlocked_(ctx, batch, key) {
   if (state !== 'DIBUKA') throw GsV3Error('REG_CLOSED', 'Pendaftaran batch ini tidak dibuka sekarang.');
   if (mine) throw GsV3Error('CONFLICT', 'Tempahan ini telah tamat tempoh. Mulakan pendaftaran baharu.');
   const rec = { reservationId: ctx.newId('RSV'), batchId: batch.batchId, idempotencyKey: key, status: 'HELD',
-    expiresAt: gsv3FormatMyt_(now + GSV3_LIMITS.reservationTtlMs), registrationId: '', createdAt: gsv3Now_(ctx), updatedAt: gsv3Now_(ctx) };
+    expiresAt: gsv3FormatMyt_(now + GSV3_LIMITS.reservationTtlMs), registrationId: '', createdAt: gsv3Now_(ctx), updatedAt: gsv3Now_(ctx), holderSub: holderSub || '' };
   ctx.store.insert('QUOTA_RESERVATIONS', rec);
   return { reservation: rec, reused: false };
 }
-function gsv3SvcReserveSeat_(ctx, batchId, key) {
-  gsv3Require_(ctx.actor, 'registration.submit');
-  if (!gsv3ValidRequestId_(key)) throw GsV3Error('VALIDATION', 'Kunci idempotensi tidak sah.');
-  return ctx.lock.withLock(function () {
-    const r = gsv3ReserveSeatUnlocked_(ctx, gsv3ActiveBatch_(ctx, batchId), key);
-    return { reservationId: r.reservation.reservationId, expiresAt: r.reservation.expiresAt, reused: r.reused };
-  });
-}
-
-/** Penjaga dikenal pasti oleh googleSub yang disahkan pelayan, bukan e-mel daripada pelayar. */
-function gsv3GuardianFor_(ctx, create, form) {
-  const sub = ctx.actor.sub;
-  if (!/^\d{5,64}$/.test(String(sub || ''))) throw GsV3Error('AUTH', 'Identiti Google tidak sah.');
-  let g = ctx.store.list('GUARDIANS').find(function (x) { return x.googleSub === sub; });
-  if (!g && create) {
-    g = { guardianId: ctx.newId('GRD'), googleSub: sub, email: ctx.actor.email, emailVerified: true,
-      fullName: form.guardianName, phoneE164: form.phoneE164, status: 'ACTIVE', createdAt: gsv3Now_(ctx), updatedAt: gsv3Now_(ctx) };
-    ctx.store.insert('GUARDIANS', g);
-  }
-  return g || null;
-}
-
-/**
- * Hantar pendaftaran (penjaga). Idempoten: idempotencyKey yang sama memulangkan pendaftaran sama.
- * Pendua: peserta yang sama (nama ternormal + tarikh lahir) pada batch yang sama ditolak.
- */
-function gsv3SvcSubmitRegistration_(ctx, batchId, form, key) {
-  gsv3Require_(ctx.actor, 'registration.submit');
-  if (!gsv3ValidRequestId_(key)) throw GsV3Error('VALIDATION', 'Kunci idempotensi tidak sah.');
-  const res = gsv3ValidateRegistrationForm_(form);
-  if (gsv3HasErrors_(res.errors)) throw GsV3Error('VALIDATION', 'Semak semula borang.', res.errors);
-  const f = res.value;
-  return ctx.lock.withLock(function () {
-    const prior = ctx.store.list('REGISTRATIONS').find(function (r) { return r.idempotencyKey === key; });
-    if (prior) {
-      const g0 = gsv3GuardianFor_(ctx, false);
-      if (!g0 || prior.guardianId !== g0.guardianId) throw GsV3Error('CONFLICT', 'Kunci permintaan telah digunakan.');
-      return { registrationId: prior.registrationId, status: prior.status, duplicateSubmission: true };
-    }
-    const batch = gsv3ActiveBatch_(ctx, batchId);
-    if (batch.source === 'LEGACY_GS26') throw GsV3Error('READ_ONLY', 'Pendaftaran GS26 diurus oleh borang asal.');
-    const nameKey = gsv3NameKey_(f.participantName);
-    const participants = ctx.store.list('PARTICIPANTS').filter(function (p) { return p.nameKey === nameKey && p.birthDate === f.birthDate; });
-    const ids = participants.map(function (p) { return p.participantId; });
-    const dup = ctx.store.list('REGISTRATIONS').some(function (r) {
-      return r.batchId === batchId && r.status !== 'CANCELLED' && ids.indexOf(r.participantId) >= 0;
-    });
-    if (dup) throw GsV3Error('DUPLICATE', 'Peserta ini sudah berdaftar untuk batch ini.');
-
-    const hold = gsv3ReserveSeatUnlocked_(ctx, batch, key).reservation; // menolak jika penuh/ditutup
-    const guardian = gsv3GuardianFor_(ctx, true, f);
-    const stamp = gsv3Now_(ctx);
-    const participant = { participantId: ctx.newId('PRT'), fullName: f.participantName, nameKey: nameKey, birthDate: f.birthDate,
-      gender: f.gender, medicalNotes: '', createdAt: stamp, createdBy: 'guardian:' + guardian.guardianId, updatedAt: stamp };
-    ctx.store.insert('PARTICIPANTS', participant);
-    ctx.store.insert('GUARDIAN_LINKS', { linkId: ctx.newId('LNK'), guardianId: guardian.guardianId, participantId: participant.participantId,
-      relationship: 'PENJAGA', status: 'VERIFIED', method: 'SELF_REGISTERED_GOOGLE', verifiedAt: stamp, verifiedBy: 'system', revokedAt: '', revokedBy: '' });
-    const reg = { registrationId: ctx.newId('REG'), batchId: batchId, participantId: participant.participantId, guardianId: guardian.guardianId,
-      status: 'PENDING_PAYMENT', receiptNo: '', feeSenAtRegistration: Number(batch.feeSen), reservationId: hold.reservationId,
-      idempotencyKey: key, createdAt: stamp, updatedAt: stamp, cancelledAt: '', cancelledBy: '', legacyRef: '' };
-    ctx.store.insert('REGISTRATIONS', reg);
-    ctx.store.update('QUOTA_RESERVATIONS', hold.reservationId, Object.assign({}, hold, { status: 'CONVERTED', registrationId: reg.registrationId, updatedAt: stamp }));
-    ctx.store.insert('PAYMENTS', { paymentId: ctx.newId('PAY'), registrationId: reg.registrationId, amountSen: Number(batch.feeSen), currency: 'MYR',
-      method: '', proofFileId: '', status: 'PENDING', verifiedAt: '', verifiedBy: '', createdAt: stamp, updatedAt: stamp });
-    gsv3Audit_(ctx, 'REGISTRATION_SUBMIT', 'REGISTRATION', reg.registrationId, null, { batchId: batchId, guardianId: guardian.guardianId });
-    return { registrationId: reg.registrationId, status: reg.status, duplicateSubmission: false };
-  });
-}
-
-/** Penjaga hanya melihat rekod peserta yang dipaut VERIFIED kepada identiti Google mereka. */
-function gsv3SvcMyRecords_(ctx, participantId) {
-  gsv3Require_(ctx.actor, 'registration.mine');
-  const g = gsv3GuardianFor_(ctx, false);
-  if (!g) return { participants: [] };
-  const linked = ctx.store.list('GUARDIAN_LINKS').filter(function (l) { return l.guardianId === g.guardianId && l.status === 'VERIFIED'; })
-    .map(function (l) { return l.participantId; });
-  if (participantId !== undefined && participantId !== null && linked.indexOf(participantId) < 0)
-    throw GsV3Error('FORBIDDEN', 'Rekod peserta ini tidak dipaut kepada akaun anda.');
-  const want = participantId ? [participantId] : linked;
-  const regs = ctx.store.list('REGISTRATIONS');
-  return { participants: ctx.store.list('PARTICIPANTS').filter(function (p) { return want.indexOf(p.participantId) >= 0; }).map(function (p) {
-    return { participantId: p.participantId, fullName: p.fullName,
-      registrations: regs.filter(function (r) { return r.participantId === p.participantId; })
-        .map(function (r) { return { registrationId: r.registrationId, batchId: r.batchId, status: r.status, feeSen: Number(r.feeSenAtRegistration) }; }) };
-  }) };
-}
-
-/** Senarai awam batch yang dibuka (tiada data peribadi). */
-function gsv3SvcPublicBatches_(ctx) {
-  const now = ctx.now();
-  const regs = ctx.store.list('REGISTRATIONS'), holds = ctx.store.list('QUOTA_RESERVATIONS');
-  return ctx.store.list('BATCHES').filter(function (b) { return !b.deletedAt && b.source === 'V3' && b.status === 'OPEN'; }).map(function (b) {
-    const s = gsv3BatchStats_(b.batchId, regs, holds, now);
-    return { batchId: b.batchId, name: b.name, programmeType: b.programmeType, startAt: b.startAt, endAt: b.endAt,
-      registrationOpensAt: b.registrationOpensAt, registrationClosesAt: b.registrationClosesAt, feeSen: Number(b.feeSen),
-      remaining: Math.max(0, Number(b.quota) - s.used), registrationState: gsv3RegistrationState_(b, s, now) };
-  });
-}
+/* r3: pendaftaran ibu bapa, Rekod Anak Saya, senarai batch dibuka dan Payment Administration kini dalam GsV3Parent.js
+ * (menggantikan versi asas r2; tiada laluan pendaftaran selari). */
 
 /**
  * QA STAGING SAHAJA: tempah satu tempat dalam batch ujian berlabel "[QA]" untuk membuktikan penyirian
@@ -390,7 +296,7 @@ function gsv3SvcQaReserve_(ctx, batchId, key, qaEnabled) {
     lockedAt = ctx.now();
     const batch = gsv3ActiveBatch_(ctx, batchId);
     if (batch.source !== 'V3' || String(batch.name).indexOf('[QA]') !== 0) throw GsV3Error('FORBIDDEN', 'Probe QA hanya untuk batch berlabel [QA].');
-    const res = gsv3ReserveSeatUnlocked_(ctx, batch, key);
+    const res = gsv3ReserveSeatUnlocked_(ctx, batch, key, 'qa:' + ctx.actor.sub);
     if (!res.reused) gsv3Audit_(ctx, 'QA_RESERVE', 'BATCH', batchId, null, { reservationId: res.reservation.reservationId });
     return res;
   }); } catch (e) {

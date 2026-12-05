@@ -13,7 +13,7 @@
  *  - Sejarah GS26 (Batch 1/2) diwakili sebagai rekod LEGACY baca-sahaja yang menunjuk
  *    kepada sumber asal; tiada migrasi data live dalam fasa ini.
  */
-const GSV3_SCHEMA_VERSION = 'gsv3-schema-2026-11-29-r2';
+const GSV3_SCHEMA_VERSION = 'gsv3-schema-2026-12-05-r3';
 
 const GSV3_TABLES = Object.freeze({
   PROGRAMMES: {
@@ -29,11 +29,12 @@ const GSV3_TABLES = Object.freeze({
   GUARDIANS: {
     sheet: 'V3_GUARDIANS', key: 'guardianId',
     // googleSub ialah pengecam Google yang stabil (iss+sub); e-mel BUKAN kebenaran akses.
-    columns: ['guardianId', 'googleSub', 'email', 'emailVerified', 'fullName', 'phoneE164', 'status', 'createdAt', 'updatedAt']
+    // r3: lajur BARU hanya ditambah di HUJUNG (gsv3MigrateSchemaR3); susunan lama tidak berubah.
+    columns: ['guardianId', 'googleSub', 'email', 'emailVerified', 'fullName', 'phoneE164', 'status', 'createdAt', 'updatedAt', 'relationship']
   },
   PARTICIPANTS: {
     sheet: 'V3_PARTICIPANTS', key: 'participantId',
-    columns: ['participantId', 'fullName', 'nameKey', 'birthDate', 'gender', 'medicalNotes', 'createdAt', 'createdBy', 'updatedAt']
+    columns: ['participantId', 'fullName', 'nameKey', 'birthDate', 'gender', 'medicalNotes', 'createdAt', 'createdBy', 'updatedAt', 'school']
   },
   GUARDIAN_LINKS: {
     sheet: 'V3_GUARDIAN_LINKS', key: 'linkId',
@@ -43,15 +44,27 @@ const GSV3_TABLES = Object.freeze({
   REGISTRATIONS: {
     sheet: 'V3_REGISTRATIONS', key: 'registrationId',
     columns: ['registrationId', 'batchId', 'participantId', 'guardianId', 'status', 'receiptNo', 'feeSenAtRegistration',
-      'reservationId', 'idempotencyKey', 'createdAt', 'updatedAt', 'cancelledAt', 'cancelledBy', 'legacyRef']
+      'reservationId', 'idempotencyKey', 'createdAt', 'updatedAt', 'cancelledAt', 'cancelledBy', 'legacyRef',
+      // r3: borang ibu bapa (snapshot setiap pendaftaran; data kesihatan disimpan di sini, bukan pada profil peserta)
+      'registrationNo', 'requestHash', 'school', 'allergyHas', 'allergyDetails', 'healthHas', 'healthDetails',
+      'emergencyName', 'emergencyRelationship', 'emergencyPhone', 'consentParticipation', 'consentMedia', 'consentAt',
+      'rejectReason', 'rejectDeadline', 'confirmedAt', 'confirmedBy', 'currentPaymentId', 'version']
   },
   QUOTA_RESERVATIONS: {
     sheet: 'V3_QUOTA_RESERVATIONS', key: 'reservationId',
-    columns: ['reservationId', 'batchId', 'idempotencyKey', 'status', 'expiresAt', 'registrationId', 'createdAt', 'updatedAt']
+    columns: ['reservationId', 'batchId', 'idempotencyKey', 'status', 'expiresAt', 'registrationId', 'createdAt', 'updatedAt', 'holderSub']
   },
   PAYMENTS: {
     sheet: 'V3_PAYMENTS', key: 'paymentId',
-    columns: ['paymentId', 'registrationId', 'amountSen', 'currency', 'method', 'proofFileId', 'status', 'verifiedAt', 'verifiedBy', 'createdAt', 'updatedAt']
+    // Satu baris = SATU cubaan slip. Slip lama tidak dipadam (audit). proofFileId TIDAK PERNAH dihantar ke pelayar.
+    columns: ['paymentId', 'registrationId', 'amountSen', 'currency', 'method', 'proofFileId', 'status', 'verifiedAt', 'verifiedBy', 'createdAt', 'updatedAt',
+      'attemptNo', 'payerName', 'paidOn', 'transactionRef', 'transactionRefKey', 'proofMime', 'proofBytes', 'proofSha256',
+      'receiptNo', 'rejectedAt', 'rejectedBy', 'rejectReason']
+  },
+  OPERATIONS: {
+    sheet: 'V3_OPERATIONS', key: 'opId',
+    // Jurnal operasi berbilang langkah (Sheets + Drive). Membolehkan sambung semula selepas kegagalan separa.
+    columns: ['opId', 'kind', 'actorSub', 'requestHash', 'stage', 'refsJson', 'createdAt', 'updatedAt']
   },
   ATTENDANCE_SESSIONS: {
     sheet: 'V3_ATTENDANCE_SESSIONS', key: 'sessionId',
@@ -91,13 +104,14 @@ const GSV3_ENUMS = Object.freeze({
   programmeType: ['DAY_PROGRAMME', 'OVERNIGHT_CAMP'],
   batchStatus: ['DRAFT', 'OPEN', 'CLOSED', 'COMPLETED', 'ARCHIVED'],
   batchSource: ['V3', 'LEGACY_GS26'],
-  registrationStatus: ['PENDING_PAYMENT', 'CONFIRMED', 'CANCELLED'],
+  registrationStatus: ['PENDING_PAYMENT', 'PAYMENT_REJECTED', 'CONFIRMED', 'CANCELLED'],
   reservationStatus: ['HELD', 'CONVERTED', 'RELEASED'],
   paymentStatus: ['PENDING', 'VERIFIED', 'REJECTED', 'REFUNDED'],
   linkStatus: ['PENDING', 'VERIFIED', 'REVOKED'],
   grantStatus: ['ACTIVE', 'REVOKED'],
   role: ['ADMIN', 'URUSETIA', 'PARENT'],
-  certificateStatus: ['DRAFT', 'ISSUED', 'REVOKED']
+  certificateStatus: ['DRAFT', 'ISSUED', 'REVOKED'],
+  opStage: ['ALLOCATED', 'STORED', 'COMMITTED', 'FAILED', 'ABANDONED']
 });
 
 /** Tab GS26 production yang TIDAK BOLEH wujud dalam spreadsheet V3 staging (pengesan salah sasaran). */

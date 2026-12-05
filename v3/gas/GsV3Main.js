@@ -17,6 +17,9 @@
  *                            diperlukan kerana aliran ID token GIS disahkan melalui tokeninfo Google.
  *   GSV3_BOOTSTRAP_ADMINS    e-mel ADMIN awal, dipisah koma (pilihan; selebihnya melalui V3_ROLE_GRANTS)
  *   GSV3_QA_MODE             '1' untuk membenarkan probe serentak [QA] (ADMIN sahaja). Kosongkan selepas ujian.
+ *   GSV3_PARENT_PORTAL       r3: 'qa' menghidupkan portal ibu bapa + Semak bayaran HANYA jika GSV3_ENV=staging, dan HANYA
+ *                            untuk batch "[QA] ...". Diabaikan sepenuhnya dalam production (dikunci dalam kod).
+ *   GSV3_SLIP_ROOT_FOLDER / GSV3_SLIP_FOLDER_<Batch_ID>  dicipta automatik oleh skrip (drive.file); jangan isi manual.
  * Jika GSV3_OAUTH_CLIENT_SECRET wujud daripada versi r1, ia diabaikan dan boleh dipadam.
  */
 function gsv3Config_() {
@@ -30,6 +33,8 @@ function gsv3Config_() {
     env: env, spreadsheetId: sheetId,
     clientId: String(p.getProperty('GSV3_OAUTH_CLIENT_ID') || '').trim(),
     qaMode: String(p.getProperty('GSV3_QA_MODE') || '') === '1',
+    // r3: hanya bermakna dalam staging; gsv3ParentEnabled_ mengabaikannya dalam production.
+    parentPortalQa: env === 'staging' && String(p.getProperty('GSV3_PARENT_PORTAL') || '') === 'qa',
     bootstrapAdmins: String(p.getProperty('GSV3_BOOTSTRAP_ADMINS') || '').split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean)
   };
 }
@@ -77,8 +82,31 @@ function gsv3GasEnv_(config) {
       if (code !== 200) throw GsV3Error('AUTH', 'Google menolak token log masuk. Cuba sekali lagi.');
       try { return JSON.parse(res.getContentText()); } catch (_) { throw GsV3Error('AUTH', 'Jawapan pengesahan Google tidak sah.'); }
     },
-    now: function () { return Date.now(); }
+    now: function () { return Date.now(); },
+    // r3: penggunaan nonce sekali guna di bawah LockService (CacheService get/remove tidak atomik).
+    lock: gsv3GasLock_()
   };
+}
+
+/** r3: storan slip Drive peribadi (drive.file, REST v3). Dicipta hanya apabila portal ibu bapa hidup. */
+function gsv3GasSlips_() {
+  const props = PropertiesService.getScriptProperties();
+  return gsv3DriveStorage_({
+    token: function () { return ScriptApp.getOAuthToken(); },
+    props: { get: function (k) { return props.getProperty(k); }, set: function (k, v) { props.setProperty(k, v); } },
+    http: { fetch: function (url, opts) {
+      const o = Object.assign({}, opts);
+      if (Array.isArray(o.payload)) o.payload = Utilities.newBlob(o.payload, o.contentType);
+      const r = UrlFetchApp.fetch(url, o);
+      const code = r.getResponseCode();
+      return { code: code, text: /alt=media/.test(url) ? '' : r.getContentText(), bytes: /alt=media/.test(url) && code === 200 ? r.getContent() : null };
+    } },
+    b64: {
+      decode: function (s) { return Utilities.base64Decode(s); },
+      encode: function (bytes) { return Utilities.base64Encode(bytes); },
+      bytesOf: function (str) { return Utilities.newBlob(str).getBytes(); }
+    }
+  });
 }
 
 function gsv3GasLock_() {
@@ -99,6 +127,7 @@ function gsv3GasDeps_() {
     now: function () { return Date.now(); },
     sha256Hex: function (s) { return gsv3HexOf_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8)); },
     qaMode: config.qaMode,
+    slips: gsv3ParentEnabled_(config) ? gsv3GasSlips_() : null,
     newId: function (prefix) { return prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 20).toUpperCase(); },
     logError: function (e) { console.error('GSV3 ' + (e && e.stack || e)); }
   };
@@ -108,9 +137,12 @@ function doPost(e) {
   const out = function (o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); };
   try {
     const raw = e && e.postData && String(e.postData.contents || '');
-    if (!raw || raw.length > 16384) return out({ ok: false, code: 'VALIDATION', error: 'Permintaan tidak sah.' });
+    // r3: had 16 KB kekal untuk semua tindakan; hanya tindakan slip (GSV3_BIG_ACTIONS) dibenarkan sehingga ~7 MB.
+    if (!raw || raw.length > GSV3_BIG_BODY) return out({ ok: false, code: 'VALIDATION', error: 'Permintaan tidak sah.' });
+    if (raw.length > 16384 && !/^\{"action":"v3\.(regSubmit|slipReupload)"/.test(raw)) return out({ ok: false, code: 'VALIDATION', error: 'Permintaan terlalu besar.' });
     let input;
     try { input = JSON.parse(raw); } catch (_) { return out({ ok: false, code: 'VALIDATION', error: 'JSON tidak sah.' }); }
+    if (input && typeof input === 'object' && !Array.isArray(input)) input.bodyLength = raw.length;
     return out(gsv3HandleRpc_(input, gsv3GasDeps_()));
   } catch (err) {
     if (gsv3IsError_(err)) return out({ ok: false, code: err.gsv3Code, error: String(err.message).slice(0, 240) });
@@ -121,7 +153,7 @@ function doPost(e) {
 
 function doGet() {
   let status;
-  try { const c = gsv3Config_(); status = { ok: true, service: 'gsv3', env: c.env, schema: GSV3_SCHEMA_VERSION, googleConfigured: /\.apps\.googleusercontent\.com$/.test(c.clientId), parentPortal: GSV3_FEATURES.parentPortal, qaMode: c.qaMode }; }
+  try { const c = gsv3Config_(); status = { ok: true, service: 'gsv3', env: c.env, schema: GSV3_SCHEMA_VERSION, googleConfigured: /\.apps\.googleusercontent\.com$/.test(c.clientId), parentPortal: gsv3ParentEnabled_(c), parentPortalProduction: GSV3_FEATURES.parentPortal, qaMode: c.qaMode }; }
   catch (e) { status = { ok: false, service: 'gsv3', error: e.message }; }
   return ContentService.createTextOutput(JSON.stringify(status)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -152,4 +184,49 @@ function gsv3SetupStaging() {
   if (!store.getMeta('BATCH_SEQ_2026')) store.setMeta('BATCH_SEQ_2026', 2); // GS2026-B01/B02 = GS26 legasi
   if (!store.getMeta('SCHEMA_VERSION')) store.setMeta('SCHEMA_VERSION', GSV3_SCHEMA_VERSION);
   return 'V3 staging sedia. Tab baharu: ' + (created.join(', ') || 'tiada') + '. Tiada data GS26 disentuh.';
+}
+
+/**
+ * r3: MIGRASI SKEMA (jalankan SEKALI dari editor selepas menampal bundle r3, SEBELUM deploy versi baharu).
+ * Hanya MENAMBAH lajur baharu di hujung header dan mencipta tab baharu (V3_OPERATIONS). Tidak memadam, menyusun
+ * semula atau menulis data sedia ada. Gagal tertutup jika header sedia ada bukan awalan tepat skema r3.
+ * Serasi ke belakang: kod r2 hanya membaca lajur awal, jadi rollback ke versi deployment lama selamat.
+ */
+function gsv3MigrateSchemaR3() {
+  const config = gsv3Config_();
+  const ss = gsv3OpenBoundSpreadsheet_(config);
+  gsv3AssertNotProductionSheet_(ss);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) throw new Error('Sistem sibuk; cuba lagi.');
+  try { return gsv3MigrateSpreadsheet_(ss); } finally { lock.releaseLock(); }
+}
+function gsv3MigrateSpreadsheet_(ss) {
+  const report = [];
+  Object.keys(GSV3_TABLES).forEach(function (t) {
+    const d = GSV3_TABLES[t];
+    let sh = ss.getSheetByName(d.sheet);
+    if (!sh) {
+      sh = ss.insertSheet(d.sheet);
+      sh.getRange(1, 1, Math.max(sh.getMaxRows(), 2), d.columns.length).setNumberFormat('@');
+      sh.getRange(1, 1, 1, d.columns.length).setValues([d.columns]).setFontWeight('bold');
+      sh.setFrozenRows(1);
+      report.push(d.sheet + ': tab baharu');
+      return;
+    }
+    const width = Math.max(sh.getLastColumn(), 1);
+    const head = sh.getRange(1, 1, 1, width).getValues()[0].map(String).filter(function (h, i, a) { return h !== '' || a.slice(i).some(function (x) { return x !== ''; }); });
+    for (let i = 0; i < head.length; i++) {
+      if (head[i] !== d.columns[i]) throw new Error('Header ' + d.sheet + ' lajur ' + (i + 1) + ' = "' + head[i] + '" tidak sepadan dengan skema r3 ("' + d.columns[i] + '"). Migrasi dihentikan; tiada perubahan pada tab ini.');
+    }
+    if (head.length < d.columns.length) {
+      const add = d.columns.slice(head.length);
+      if (sh.getMaxColumns() < d.columns.length) sh.insertColumnsAfter(sh.getMaxColumns(), d.columns.length - sh.getMaxColumns());
+      sh.getRange(1, head.length + 1, Math.max(sh.getMaxRows(), 2), add.length).setNumberFormat('@');
+      sh.getRange(1, head.length + 1, 1, add.length).setValues([add]).setFontWeight('bold');
+      report.push(d.sheet + ': +' + add.join(','));
+    }
+  });
+  const store = gsv3SheetStore_(ss);
+  store.setMeta('SCHEMA_VERSION', GSV3_SCHEMA_VERSION);
+  return 'Migrasi r3 selesai. ' + (report.join(' | ') || 'Tiada perubahan diperlukan.');
 }

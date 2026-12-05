@@ -72,9 +72,9 @@ test('yuran tidak sah: negatif, 3 perpuluhan, 1e3, teks, >RM10k, NaN, Infinity, 
 test('yuran 0.1+0.2 tidak menghasilkan ralat titik terapung', () => { assert.equal(g.gsv3ParseFeeSen_(String(0.1 + 0.2).slice(0, 4)), 30); assert.equal(g.gsv3FormatSen_(12005), 'RM120.05'); });
 
 /* ---------- Kuota ---------- */
-test('kuota mesti integer 1–1000', () => {
-  for (const bad of [0, -1, 1.5, '10a', 1001, '', null, '1e2']) { const e = throwsCode(() => create(makeCtx(g), { quota: bad }), 'VALIDATION'); assert(fields(e).includes('quota'), String(bad)); }
-  assert.equal(create(makeCtx(g), { quota: '1000' }).quota, 1000);
+test('kuota mesti integer 1–999 (r3: nombor 3 digit per batch)', () => {
+  for (const bad of [0, -1, 1.5, '10a', 1000, 1001, '', null, '1e2']) { const e = throwsCode(() => create(makeCtx(g), { quota: bad }), 'VALIDATION'); assert(fields(e).includes('quota'), String(bad)); }
+  assert.equal(create(makeCtx(g), { quota: '999' }).quota, 999);
 });
 
 /* ---------- Jenis program ---------- */

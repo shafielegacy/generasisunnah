@@ -7,7 +7,7 @@ const GSV3_MYT_OFFSET_MS = 8 * 3600 * 1000;
 const GSV3_LIMITS = Object.freeze({
   nameMin: 3, nameMax: 80, descriptionMax: 1000, venueMax: 120, notesMax: 500,
   yearMin: 2026, yearMax: 2100,
-  quotaMin: 1, quotaMax: 1000,
+  quotaMin: 1, quotaMax: 999, // r3: nombor 3 digit (D/R/S001–999) per batch
   feeMaxSen: 1000000, // RM10,000.00
   maxProgrammeDays: 14,
   reservationTtlMs: 15 * 60 * 1000
@@ -37,7 +37,13 @@ const GSV3_PERMISSIONS = Object.freeze({
   'access.manage': ['ADMIN'],
   'registration.listBatch': ['ADMIN', 'URUSETIA'],
   'registration.submit': ['PARENT'],
-  'registration.mine': ['PARENT']
+  'registration.mine': ['PARENT'],
+  // r3: Payment Administration — ADMIN sahaja (keputusan pelan: "siapa sahkan bayaran = Admin sahaja").
+  'payment.list': ['ADMIN'],
+  'payment.read': ['ADMIN'],
+  'payment.slip': ['ADMIN'],
+  'payment.decide': ['ADMIN'],
+  'ops.recover': ['ADMIN']
 });
 
 /** Ralat domain dengan kod mesin + mesej BM + ralat medan pilihan. */
@@ -189,7 +195,7 @@ function gsv3ValidateBatchInput_(input, opts) {
 
   const quota = Number(input.quota);
   if (!Number.isInteger(quota) || String(input.quota).trim() !== String(quota) || quota < GSV3_LIMITS.quotaMin || quota > GSV3_LIMITS.quotaMax)
-    errors.quota = 'Kuota mesti nombor bulat 1–1000.';
+    errors.quota = 'Kuota mesti nombor bulat 1–999.';
   else v.quota = quota;
 
   const fee = gsv3ParseFeeSen_(input.feeMyr);
@@ -220,17 +226,19 @@ function gsv3BatchToInput_(b) {
  * Dikira daripada rekod, bukan disimpan, supaya tidak boleh "lari".
  */
 function gsv3BatchStats_(batchId, registrations, reservations, now) {
-  let active = 0, confirmed = 0, pending = 0, cancelled = 0, held = 0;
+  let active = 0, confirmed = 0, pending = 0, cancelled = 0, held = 0, rejected = 0;
   (registrations || []).forEach(function (r) {
     if (r.batchId !== batchId) return;
     if (r.status === 'CONFIRMED') { confirmed++; active++; }
     else if (r.status === 'PENDING_PAYMENT') { pending++; active++; }
+    // r3: bayaran ditolak masih memegang tempat sehingga tarikh akhir 48 jam (kemudian CANCELLED oleh sapuan).
+    else if (r.status === 'PAYMENT_REJECTED') { rejected++; active++; }
     else if (r.status === 'CANCELLED') cancelled++;
   });
   (reservations || []).forEach(function (h) {
     if (h.batchId === batchId && h.status === 'HELD' && gsv3ParseMyt_(String(h.expiresAt)) > now) held++;
   });
-  return { active: active, confirmed: confirmed, pending: pending, cancelled: cancelled, held: held,
+  return { active: active, confirmed: confirmed, pending: pending, rejected: rejected, cancelled: cancelled, held: held,
     totalRecords: active + cancelled, used: active + held };
 }
 
@@ -350,20 +358,4 @@ function gsv3CheckConfirm_(batchId, confirm) {
 function gsv3BatchIdFor_(year, seq) { return 'GS' + year + '-B' + gsv3Pad_(seq, 2); }
 function gsv3ValidRequestId_(id) { return typeof id === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(id); }
 
-/* ----------------------------- Pendaftaran ----------------------------- */
-/** Sahkan borang pendaftaran penjaga (staging; tiada data sebenar). */
-function gsv3ValidateRegistrationForm_(form) {
-  const errors = {}, v = {};
-  if (!form || typeof form !== 'object') return { value: null, errors: { _: 'Borang tidak sah.' } };
-  const name = gsv3CleanText_(form.participantName, 100);
-  if (name === null || name.length < 3) errors.participantName = 'Nama peserta 3–100 aksara.'; else v.participantName = name;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(form.birthDate || '')) || gsv3ParseMyt_(form.birthDate + 'T00:00') === null)
-    errors.birthDate = 'Tarikh lahir tidak sah.'; else v.birthDate = form.birthDate;
-  if (['L', 'P'].indexOf(form.gender) < 0) errors.gender = 'Pilih jantina.'; else v.gender = form.gender;
-  const guardian = gsv3CleanText_(form.guardianName, 100);
-  if (guardian === null || guardian.length < 3) errors.guardianName = 'Nama penjaga 3–100 aksara.'; else v.guardianName = guardian;
-  const phone = String(form.phone || '').replace(/[\s-]/g, '');
-  if (!/^(\+?6?0)1\d{8,9}$/.test(phone)) errors.phone = 'Nombor telefon Malaysia tidak sah.';
-  else v.phoneE164 = '+6' + phone.replace(/^\+?6?/, '');
-  return { value: v, errors: errors };
-}
+/* r3: pengesahan borang ibu bapa dipindah ke GsV3ParentDomain.js (gsv3ValidateParentRegistration_). */
