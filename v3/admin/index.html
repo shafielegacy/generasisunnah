@@ -13,12 +13,13 @@
   <!-- Identiti visual sedia ada (V2 + V3 Clay Lavender). Fail-fail ini TIDAK diubah. -->
   <link rel="stylesheet" href="../../assets/gs-v2.css?v=20261127-v2live-1">
   <link rel="stylesheet" href="../../assets/gs-v3.css?v=20261128-v3clay-1">
-  <link rel="stylesheet" href="./gsv3-admin.css?v=20261129-v3bm-3">
+  <link rel="stylesheet" href="./gsv3-admin.css?v=20261205-r3-1">
   <script src="./gsv3-config.js?v=20261129-v3bm-2"></script>
   <!-- Logik domain dikongsi dengan backend GAS: pengesahan klien = pengesahan pelayan. -->
-  <script src="../gas/GsV3Schema.js?v=20261129-v3bm-2"></script>
-  <script src="../gas/GsV3Domain.js?v=20261129-v3bm-2"></script>
-  <script defer src="./gsv3-admin.js?v=20261130-gisnonce-1"></script>
+  <script src="../gas/GsV3Schema.js?v=20261205-r3-1"></script>
+  <script src="../gas/GsV3Domain.js?v=20261205-r3-1"></script>
+  <script src="../gas/GsV3ParentDomain.js?v=20261205-r3-1"></script>
+  <script defer src="./gsv3-admin.js?v=20261205-r3-1"></script>
 </head>
 <body class="bm">
   <a class="skip" href="#main">Langkau ke kandungan</a>
@@ -229,6 +230,54 @@
         <ul class="bm-acc-list" id="accessList" aria-live="polite"></ul>
       </div>
     </div>
+  </dialog>
+
+  <dialog class="bm-sheet wide" id="payDlg" aria-labelledby="payTitle">
+    <div>
+      <header class="bm-sheet-head">
+        <div><p class="kicker" id="payKicker">Admin sahaja</p><h2 id="payTitle">Semak bayaran</h2></div>
+        <button type="button" class="icon-btn" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </header>
+      <div class="bm-sheet-body">
+        <ol class="pay-steps" aria-label="Langkah semakan bayaran">
+          <li><span class="bm-step-n" aria-hidden="true">1</span>Pilih pendaftaran</li>
+          <li><span class="bm-step-n" aria-hidden="true">2</span>Lihat slip &amp; butiran</li>
+          <li><span class="bm-step-n" aria-hidden="true">3</span>Semak jumlah, tarikh &amp; rujukan</li>
+          <li><span class="bm-step-n" aria-hidden="true">4</span>Sahkan atau tolak (dengan sebab)</li>
+        </ol>
+        <div class="pay-kpis" id="payKpis"></div>
+        <div class="bm-filters pay-filters" id="payFilters" role="radiogroup" aria-label="Tapis status bayaran"></div>
+        <div class="pay-grid">
+          <ul class="pay-list" id="payList" aria-live="polite"></ul>
+          <section class="pay-detail" id="payDetail" aria-live="polite" tabindex="-1"><p class="bm-acc-empty">Pilih satu pendaftaran di senarai untuk menyemak slip.</p></section>
+        </div>
+        <details class="pay-ops" id="payOps">
+          <summary>Pemulihan operasi tergantung (lanjutan)</summary>
+          <p class="help">Penghantaran yang terhenti lebih 10 minit (cth. sambungan putus selepas slip disimpan). Ibu bapa biasanya cuba semula sendiri dengan kunci yang sama. Tamatkan hanya jika pasti; fail slip kekal dalam Drive untuk audit.</p>
+          <ul class="bm-acc-list" id="opsList"></ul>
+        </details>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="bm-sheet" id="rejectDlg" aria-labelledby="rejTitle">
+    <form method="dialog" id="rejectForm" novalidate>
+      <header class="bm-sheet-head">
+        <div><p class="kicker" id="rejKicker"></p><h2 id="rejTitle">Tolak slip bayaran</h2></div>
+        <button type="button" class="icon-btn" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </header>
+      <div class="bm-sheet-body">
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">1</span><span class="bm-step-t"><span class="sr-only">Langkah 1: </span>Pilih atau tulis sebab (dipaparkan kepada ibu bapa)</span></p>
+        <div class="pay-reasons" id="rejQuick"></div>
+        <div class="field"><label for="rejReason">Sebab penolakan</label><textarea id="rejReason" class="input" rows="3" maxlength="300" required></textarea><p class="help"><span id="rejCount">0</span>/300 · minimum 5 aksara</p><p class="err" data-err="reason" hidden></p></div>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">2</span><span class="bm-step-t"><span class="sr-only">Langkah 2: </span>Tekan Tolak slip</span></p>
+        <p class="help">Ibu bapa diberi 48 jam untuk menghantar slip baharu. Selepas itu pendaftaran dibatalkan secara automatik dan tempat dilepaskan.</p>
+      </div>
+      <footer class="bm-sheet-foot">
+        <button type="button" class="btn btn-outline" data-close>Batal</button>
+        <button type="submit" class="btn btn-danger" id="rejOk">Tolak slip</button>
+      </footer>
+    </form>
   </dialog>
 
   <div class="toasts" id="toasts" aria-live="polite"></div>

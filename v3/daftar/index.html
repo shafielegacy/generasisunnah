@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#8B7CF6">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Pendaftaran Ibu Bapa | Generasi Sunnah</title>
+  <link rel="icon" href="../../sl-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap">
+  <!-- Identiti visual sedia ada (V2 + V3 Clay Lavender + komponen V3 admin). Fail-fail ini TIDAK diubah. -->
+  <link rel="stylesheet" href="../../assets/gs-v2.css?v=20261127-v2live-1">
+  <link rel="stylesheet" href="../../assets/gs-v3.css?v=20261128-v3clay-1">
+  <link rel="stylesheet" href="../admin/gsv3-admin.css?v=20261129-v3bm-3">
+  <link rel="stylesheet" href="./gsv3-parent.css?v=20261205-r3-1">
+  <script src="./gsv3-parent-config.js?v=20261205-r3-1"></script>
+  <script src="../gas/GsV3Schema.js?v=20261205-r3-1"></script>
+  <script src="../gas/GsV3Domain.js?v=20261205-r3-1"></script>
+  <script src="../gas/GsV3ParentDomain.js?v=20261205-r3-1"></script>
+  <script defer src="./gsv3-parent.js?v=20261205-r3-1"></script>
+</head>
+<body class="bm pr">
+  <a class="skip" href="#main">Langkau ke kandungan</a>
+  <div class="bm-ribbon" id="envRibbon" role="note">
+    <span class="bm-ribbon-dot" aria-hidden="true"></span>
+    <span id="envText">Pendaftaran Ibu Bapa V3 · persekitaran QA · belum dibuka kepada umum</span>
+  </div>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="./" aria-label="Pendaftaran Generasi Sunnah">
+        <span class="brand-mark"><img src="../../sl-logo.png" alt="" width="40" height="36"></span>
+        <span class="brand-text"><strong>Generasi Sunnah</strong><small>Pendaftaran ibu bapa</small></span>
+      </a>
+      <span class="bm-env" id="envChip" hidden></span>
+      <div class="bm-user" id="userBox" hidden>
+        <span class="bm-avatar" id="userAvatar" aria-hidden="true"></span>
+        <span class="bm-user-text"><strong id="userEmail"></strong><small>Ibu bapa / penjaga</small></span>
+        <button type="button" class="btn btn-outline btn-sm" id="logoutBtn">Log keluar</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1" class="wrap pr-main">
+    <!-- Rel langkah bernombor (1–10, termasuk langkah akhir) -->
+    <nav class="pr-rail" aria-label="Langkah pendaftaran">
+      <ol id="rail">
+        <li data-rail="1"><span class="n">1</span><span class="t">Log masuk</span></li>
+        <li data-rail="2"><span class="n">2</span><span class="t">Pilih batch</span></li>
+        <li data-rail="3"><span class="n">3</span><span class="t">Maklumat penjaga</span></li>
+        <li data-rail="4"><span class="n">4</span><span class="t">Maklumat anak</span></li>
+        <li data-rail="5"><span class="n">5</span><span class="t">Kesihatan &amp; alahan</span></li>
+        <li data-rail="6"><span class="n">6</span><span class="t">Hubungan kecemasan</span></li>
+        <li data-rail="7"><span class="n">7</span><span class="t">Kebenaran</span></li>
+        <li data-rail="8"><span class="n">8</span><span class="t">Bayaran &amp; slip</span></li>
+        <li data-rail="9"><span class="n">9</span><span class="t">Semak &amp; hantar</span></li>
+        <li data-rail="10"><span class="n">10</span><span class="t">Rekod Anak Saya</span></li>
+      </ol>
+    </nav>
+
+    <div class="pr-hold" id="holdBar" role="status" aria-live="polite" hidden>
+      <span class="pr-hold-ico" aria-hidden="true"></span>
+      <span><b id="holdBatch"></b> · tempat anda ditahan <b id="holdLeft" class="mono">15:00</b></span>
+    </div>
+
+    <form id="regForm" class="pr-card" novalidate autocomplete="on">
+      <!-- 1. Log masuk -->
+      <section class="pr-step" data-step="1" aria-labelledby="h1">
+        <p class="pr-kicker">Langkah 1 daripada 10</p>
+        <h1 id="h1">Log masuk dengan Google</h1>
+        <p class="help">Gunakan akaun Google anda sendiri. Rekod anak hanya boleh dilihat oleh akaun Google yang mendaftar. Ibu bapa Batch 1 dan 2 juga mendaftar baharu di sini.</p>
+        <div class="bm-gis" id="gisBtn" aria-live="polite"><span class="bm-gis-wait" id="gisWait">Menyediakan log masuk Google…</span></div>
+        <div class="bm-demo-ids" id="demoIds" hidden>
+          <p class="help">Mod demo: pilih akaun Google tiruan.</p>
+          <div class="bm-demo-grid pr-demo-grid">
+            <button type="button" class="btn btn-soft btn-sm" data-demo-id="ibu">Ibu bapa baharu</button>
+            <button type="button" class="btn btn-soft btn-sm" data-demo-id="ibuRekod">Ibu bapa ada rekod</button>
+          </div>
+        </div>
+        <p class="bm-msg" id="loginMsg" role="status" aria-live="polite"></p>
+        <p class="fineprint" id="configNote" hidden></p>
+        <p class="fineprint">Dengan log masuk, anda bersetuju dengan <a href="../privasi.html" target="_blank" rel="noopener">notis privasi</a>.</p>
+      </section>
+
+      <!-- 2. Pilih batch -->
+      <section class="pr-step" data-step="2" aria-labelledby="h2" hidden>
+        <p class="pr-kicker">Langkah 2 daripada 10</p>
+        <h2 id="h2">Pilih batch</h2>
+        <p class="help">Hanya batch yang sedang dibuka dipaparkan. Tempat anda ditahan 15 minit selepas memilih.</p>
+        <div class="pr-batches" id="batchList" aria-live="polite"></div>
+        <p class="err" data-err="batchId" hidden></p>
+      </section>
+
+      <!-- 3. Penjaga -->
+      <section class="pr-step" data-step="3" aria-labelledby="h3" hidden>
+        <p class="pr-kicker">Langkah 3 daripada 10</p>
+        <h2 id="h3">Maklumat penjaga</h2>
+        <p class="help" id="profileNote">Diisi sekali dan disimpan pada akaun Google anda untuk pendaftaran seterusnya.</p>
+        <div class="field"><label for="gName">Nama penuh penjaga</label><input id="gName" class="input" data-f="guardian.fullName" autocomplete="name" maxlength="100"><p class="err" data-err="guardian.fullName" hidden></p></div>
+        <fieldset class="field pr-choice"><legend>Hubungan dengan peserta</legend>
+          <label><input type="radio" name="guardian.relationship" value="IBU"><span>Ibu</span></label>
+          <label><input type="radio" name="guardian.relationship" value="BAPA"><span>Bapa</span></label>
+          <label><input type="radio" name="guardian.relationship" value="PENJAGA"><span>Penjaga</span></label>
+          <p class="err" data-err="guardian.relationship" hidden></p></fieldset>
+        <div class="field"><label for="gPhone">No. WhatsApp</label><input id="gPhone" class="input mono" data-f="guardian.phone" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="012-345 6789"><p class="err" data-err="guardian.phone" hidden></p></div>
+      </section>
+
+      <!-- 4. Anak -->
+      <section class="pr-step" data-step="4" aria-labelledby="h4" hidden>
+        <p class="pr-kicker">Langkah 4 daripada 10</p>
+        <h2 id="h4">Maklumat anak</h2>
+        <div class="field" id="kidPickBox" hidden><label for="kidPick">Anak</label>
+          <select id="kidPick" class="input"><option value="">Anak baharu</option></select>
+          <p class="help">Pilih anak yang pernah didaftar untuk mengisi semula maklumat, atau "Anak baharu".</p></div>
+        <div class="field"><label for="cName">Nama penuh peserta (seperti dalam sijil lahir)</label><input id="cName" class="input" data-f="child.fullName" maxlength="100"><p class="err" data-err="child.fullName" hidden></p></div>
+        <fieldset class="field pr-choice"><legend>Jantina</legend>
+          <label><input type="radio" name="child.gender" value="L"><span>Lelaki</span></label>
+          <label><input type="radio" name="child.gender" value="P"><span>Perempuan</span></label>
+          <p class="err" data-err="child.gender" hidden></p></fieldset>
+        <div class="bm-row">
+          <div class="field"><label for="cDob">Tarikh lahir</label><input id="cDob" type="date" class="input" data-f="child.birthDate"><p class="err" data-err="child.birthDate" hidden></p></div>
+          <div class="field"><span class="pr-label">Umur pada hari program</span><p class="pr-age" id="ageOut" aria-live="polite">—</p></div>
+        </div>
+        <div class="field"><label for="cSchool">Sekolah</label><input id="cSchool" class="input" data-f="child.school" maxlength="120"><p class="err" data-err="child.school" hidden></p></div>
+      </section>
+
+      <!-- 5. Kesihatan -->
+      <section class="pr-step" data-step="5" aria-labelledby="h5" hidden>
+        <p class="pr-kicker">Langkah 5 daripada 10</p>
+        <h2 id="h5">Kesihatan dan alahan</h2>
+        <fieldset class="field pr-choice"><legend>Adakah anak mempunyai sebarang alahan (makanan/ubat)?</legend>
+          <label><input type="radio" name="health.allergyHas" value="TIDAK"><span>Tidak</span></label>
+          <label><input type="radio" name="health.allergyHas" value="YA"><span>Ya</span></label>
+          <p class="err" data-err="health.allergyHas" hidden></p></fieldset>
+        <div class="field" data-when="health.allergyHas=YA" hidden><label for="hAllergy">Nyatakan alahan</label><textarea id="hAllergy" class="input" data-f="health.allergyDetails" rows="2" maxlength="300"></textarea><p class="err" data-err="health.allergyDetails" hidden></p></div>
+        <fieldset class="field pr-choice"><legend>Adakah anak mempunyai masalah kesihatan yang perlu urusetia tahu?</legend>
+          <label><input type="radio" name="health.healthHas" value="TIDAK"><span>Tidak</span></label>
+          <label><input type="radio" name="health.healthHas" value="YA"><span>Ya</span></label>
+          <p class="err" data-err="health.healthHas" hidden></p></fieldset>
+        <div class="field" data-when="health.healthHas=YA" hidden><label for="hHealth">Nyatakan masalah kesihatan / ubat</label><textarea id="hHealth" class="input" data-f="health.healthDetails" rows="2" maxlength="300"></textarea><p class="err" data-err="health.healthDetails" hidden></p></div>
+      </section>
+
+      <!-- 6. Kecemasan -->
+      <section class="pr-step" data-step="6" aria-labelledby="h6" hidden>
+        <p class="pr-kicker">Langkah 6 daripada 10</p>
+        <h2 id="h6">Hubungan kecemasan</h2>
+        <p class="help">Orang selain anda yang boleh dihubungi jika kecemasan.</p>
+        <div class="field"><label for="eName">Nama</label><input id="eName" class="input" data-f="emergency.fullName" maxlength="100"><p class="err" data-err="emergency.fullName" hidden></p></div>
+        <div class="bm-row">
+          <div class="field"><label for="eRel">Hubungan dengan peserta</label><input id="eRel" class="input" data-f="emergency.relationship" maxlength="40" placeholder="cth. Datuk"><p class="err" data-err="emergency.relationship" hidden></p></div>
+          <div class="field"><label for="ePhone">No. telefon</label><input id="ePhone" class="input mono" data-f="emergency.phone" inputmode="tel" maxlength="20" placeholder="019-876 5432"><p class="err" data-err="emergency.phone" hidden></p></div>
+        </div>
+      </section>
+
+      <!-- 7. Kebenaran -->
+      <section class="pr-step" data-step="7" aria-labelledby="h7" hidden>
+        <p class="pr-kicker">Langkah 7 daripada 10</p>
+        <h2 id="h7">Kebenaran</h2>
+        <label class="pr-consent"><input type="checkbox" data-f="consent.participation">
+          <span><b>Kebenaran penyertaan (wajib).</b> Saya membenarkan anak saya menyertai program Generasi Sunnah dan mematuhi peraturan urusetia. Saya faham <b>yuran tidak dikembalikan sekiranya peserta tidak hadir</b>.</span></label>
+        <p class="err" data-err="consent.participation" hidden></p>
+        <fieldset class="field pr-choice"><legend>Gambar/video anak boleh digunakan untuk hebahan program?</legend>
+          <label><input type="radio" name="consent.media" value="YA"><span>Ya</span></label>
+          <label><input type="radio" name="consent.media" value="TIDAK"><span>Tidak</span></label>
+          <p class="err" data-err="consent.media" hidden></p>
+          <p class="help">Pilih Tidak jika tidak setuju. Pendaftaran tetap diterima.</p></fieldset>
+      </section>
+
+      <!-- 8. Bayaran -->
+      <section class="pr-step" data-step="8" aria-labelledby="h8" hidden>
+        <p class="pr-kicker">Langkah 8 daripada 10</p>
+        <h2 id="h8">Bayaran dan slip</h2>
+        <div class="pr-fee" id="feeBox"></div>
+        <div class="field"><label for="pName">Nama pemegang akaun yang membayar</label><input id="pName" class="input" data-f="payment.payerName" maxlength="100"><p class="err" data-err="payment.payerName" hidden></p></div>
+        <div class="bm-row">
+          <div class="field"><label for="pDate">Tarikh bayaran</label><input id="pDate" type="date" class="input" data-f="payment.paidOn"><p class="err" data-err="payment.paidOn" hidden></p></div>
+          <div class="field"><label for="pRef">No. rujukan transaksi</label><input id="pRef" class="input mono" data-f="payment.reference" maxlength="40" autocomplete="off"><p class="err" data-err="payment.reference" hidden></p></div>
+        </div>
+        <div class="field"><label for="pFile">Slip bayaran (JPG, PNG atau PDF, maksimum 5 MB)</label>
+          <input id="pFile" type="file" class="input" accept="image/jpeg,image/png,application/pdf">
+          <p class="help">Gambar dimampatkan dalam telefon sebelum dihantar. Slip disimpan secara peribadi; hanya admin boleh melihatnya.</p>
+          <div class="pr-slip" id="slipPreview" aria-live="polite"></div>
+          <p class="err" data-err="slip" hidden></p></div>
+      </section>
+
+      <!-- 9. Semak & hantar -->
+      <section class="pr-step" data-step="9" aria-labelledby="h9" hidden>
+        <p class="pr-kicker">Langkah 9 daripada 10 · langkah terakhir</p>
+        <h2 id="h9">Semak dan hantar</h2>
+        <p class="help">Semak semua maklumat. Tekan <b>Edit</b> untuk membetulkan. Kemudian tekan <b>Hantar pendaftaran</b> sekali sahaja.</p>
+        <div class="pr-review" id="review"></div>
+        <div class="bm-form-err" id="submitErr" role="alert" hidden></div>
+      </section>
+
+      <!-- 10. Rekod Anak Saya -->
+      <section class="pr-step" data-step="10" aria-labelledby="h10" hidden>
+        <p class="pr-kicker">Langkah 10 daripada 10</p>
+        <h2 id="h10">Rekod Anak Saya</h2>
+        <p class="help">Status pendaftaran, No. Daftar, No. Resit dan slip yang ditolak. Hanya anak yang didaftar dengan akaun Google ini dipaparkan.</p>
+        <div class="pr-records" id="records" aria-live="polite"></div>
+      </section>
+
+      <footer class="pr-nav" id="nav" hidden>
+        <button type="button" class="btn btn-outline" id="backBtn">Kembali</button>
+        <button type="button" class="btn btn-outline" id="recordsBtn" hidden>Rekod Anak Saya</button>
+        <button type="button" class="btn btn-primary btn-3d" id="nextBtn"><span class="btn-label">Seterusnya</span></button>
+      </footer>
+    </form>
+  </main>
+
+  <!-- Berjaya -->
+  <dialog class="bm-sheet bm-confirm pr-done" id="doneDlg" aria-labelledby="doneTitle">
+    <div class="bm-sheet-body">
+      <div class="pr-done-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg></div>
+      <h2 id="doneTitle">Pendaftaran dihantar</h2>
+      <p class="pr-done-no mono" id="doneNo"></p>
+      <p id="doneText" class="help"></p>
+      <div class="pr-done-actions">
+        <button type="button" class="btn btn-primary btn-3d" id="doneRecords">Lihat Rekod Anak Saya</button>
+        <button type="button" class="btn btn-outline" id="doneAnother">Daftar anak lain</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Slip baharu selepas ditolak -->
+  <dialog class="bm-sheet" id="reupDlg" aria-labelledby="reupTitle">
+    <form id="reupForm" novalidate>
+      <header class="bm-sheet-head">
+        <div><p class="kicker" id="reupKicker">Bayaran ditolak</p><h2 id="reupTitle">Hantar slip baharu</h2></div>
+        <button type="button" class="icon-btn" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </header>
+      <div class="bm-sheet-body">
+        <p class="pr-reason" id="reupReason"></p>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">1</span><span class="bm-step-t"><span class="sr-only">Langkah 1: </span>Butiran bayaran baharu</span></p>
+        <div class="field"><label for="rName">Nama pemegang akaun</label><input id="rName" class="input" data-r="payment.payerName" maxlength="100"><p class="err" data-rerr="payment.payerName" hidden></p></div>
+        <div class="bm-row">
+          <div class="field"><label for="rDate">Tarikh bayaran</label><input id="rDate" type="date" class="input" data-r="payment.paidOn"><p class="err" data-rerr="payment.paidOn" hidden></p></div>
+          <div class="field"><label for="rRef">No. rujukan transaksi</label><input id="rRef" class="input mono" data-r="payment.reference" maxlength="40"><p class="err" data-rerr="payment.reference" hidden></p></div>
+        </div>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">2</span><span class="bm-step-t"><span class="sr-only">Langkah 2: </span>Muat naik slip baharu</span></p>
+        <div class="field"><input id="rFile" type="file" class="input" accept="image/jpeg,image/png,application/pdf" aria-label="Slip baharu"><div class="pr-slip" id="rPreview"></div><p class="err" data-rerr="slip" hidden></p></div>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">3</span><span class="bm-step-t"><span class="sr-only">Langkah 3: </span>Tekan Hantar slip baharu</span></p>
+        <div class="bm-form-err" id="reupErr" role="alert" hidden></div>
+      </div>
+      <footer class="bm-sheet-foot">
+        <button type="button" class="btn btn-outline" data-close>Batal</button>
+        <button type="submit" class="btn btn-primary btn-3d" id="reupSubmit"><span class="btn-label">Hantar slip baharu</span></button>
+      </footer>
+    </form>
+  </dialog>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+</body>
+</html>

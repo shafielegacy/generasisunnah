@@ -350,7 +350,7 @@ const outcomeText = page => page.textContent('#outcome');
   await test('probe QA (demo ?qa=1): tepat kuota berjaya, selebihnya kuota penuh; demo TIDAK mendakwa PASS tanpa pertindihan sebenar', async () => {
     const q = await openPage({ query: '?demo=1&qa=1' });
     await q.page.click('[data-demo-id="admin"]'); await waitDash(q.page);
-    const qa = q.page.locator('.bm-card', { hasText: '[QA]' });
+    const qa = q.page.locator('.bm-card', { hasText: 'ujian serentak' });
     await qa.locator('[data-act="qa"]').click();
     await q.page.waitForSelector('#qaDlg[open]');
     await q.page.fill('#qaN', '7'); await q.page.click('#qaRun');
