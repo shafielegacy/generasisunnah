@@ -204,3 +204,11 @@ Memerlukan OWNER: spreadsheet QA + skrip terikat, Script Properties, persetujuan
   - `v3.portalStatus` (awam): memulangkan `{allowed, open, qaOnly, changedAt}`, tanpa data peribadi.
   - `v3.portalSet` (ADMIN, CSRF).
 - **Production:** suis hanya berkesan apabila portal dibenarkan oleh kod (`GSV3_FEATURES.parentPortal`), yang **kekal false** sehingga ujian Google sebenar lulus dan pemilik memberi GO. Sebelum itu, panel Pentadbir memaparkan "Dikunci" (atau "Belum tersedia" selagi GAS masih Version 2), dan `/v3/daftar/` memaparkan "belum dibuka".
+
+## 10. Status akhir 5 Dis 2026 (diparkir hingga selepas 6 Dis)
+
+- LIVE frontend: PR #29 (78d2bd7), #30 (39e4a28), #31 (116e16e, nav CSS), #32 (kontras langkah aktif, CSS). Portal ibu bapa kekal **MATI** dalam kod.
+- GAS V3 production: **Version 2**, r3 TIDAK dideploy. Bundle r3.1 sedia (sha `1420a70e…a34af`).
+- Belum: QA sheet/skrip + `gsv3QaSelfTestR3`, persetujuan `drive.file`, QA Google sebenar, konkurensi GAS sebenar, `gsv3MigrateSchemaR3`, deploy GAS r3, final OWNER GO.
+- Rollback: `rollback/pre-v3-r3-20261205` (8c7bbc8).
+- Sambung selepas Batch 2 hari 2 (6 Dis) selesai; ringkasan penuh dalam [GS_STATUS_TERKINI_2026-11-29.md](GS_STATUS_TERKINI_2026-11-29.md).
