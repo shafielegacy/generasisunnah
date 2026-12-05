@@ -186,3 +186,19 @@ Belum diuji pada masa itu: akaun Google tanpa grant. **Dikemas kini §13: PASS.*
 
 App OAuth masih *Testing*; Publish menunggu notis privasi (PR #16). Ringkasan sistem: [GS_STATUS_TERKINI_2026-11-29.md](GS_STATUS_TERKINI_2026-11-29.md).
 
+
+---
+
+## 14. Pintu pelepasan r3 (5 Disember 2026): DISEKAT
+
+| Pintu | Status |
+| --- | --- |
+| Automatik / mock | PASS |
+| Pelayar mock (desktop, iPhone, iPad) | PASS |
+| Konkurensi bertindih berbilang proses (Node, bukan GAS) | PASS |
+| Google sebenar (Sign-In PARENT, Drive `drive.file`, Sheets) di sumber QA | **NOT RUN** — perlu OWNER |
+| Konkurensi GAS sebenar | **NOT RUN** |
+| Persetujuan skop baharu `drive.file` | **Menunggu OWNER** |
+| OWNER GO akhir (merge, deploy, buka pendaftaran) | **Menunggu** |
+
+Portal ibu bapa kekal MATI di production dalam kod walaupun dimerge. Butiran: [GS_V3_PARENT_REGISTRATION_R3_2026-12-05.md](GS_V3_PARENT_REGISTRATION_R3_2026-12-05.md).

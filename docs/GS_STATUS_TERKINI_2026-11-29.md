@@ -238,3 +238,13 @@ Tiada perubahan production, deploy GAS, toggle sesi atau check-in ujian pada 30 
 - [Audit check-in 27 Nov](AUDIT_CHECKIN_2026-11-27.md)
 - [Release UI V2](GS_UI_V2_LIVE_RELEASE_2026-11-27.md)
 - [Native eCERT UAT](GS_NATIVE_ECERT_UAT_2026-11-27.md)
+
+---
+
+## Kemas kini 5 Disember 2026: V3 r3 Pendaftaran Ibu Bapa + Semak Bayaran (BELUM LIVE)
+
+- Branch `feature/v3-parent-registration-20261205` (Draft PR). **Tiada perubahan production**: GS26 Batch 1/2, check-in, eCERT/AutoCrat, trigger dan deployment sedia ada tidak disentuh.
+- Dibina: portal ibu bapa `/v3/daftar/` (langkah 1–10), storan slip Drive peribadi (`drive.file`), No. Daftar/No. Resit kekal (`GS27-B03-D001` / `R001`), UI admin **Semak bayaran**, jurnal operasi & pemulihan, migrasi skema r3.
+- Portal ibu bapa **dikunci MATI untuk production dalam kod**; hanya hidup di staging dengan `GSV3_PARENT_PORTAL=qa` dan batch `[QA]`.
+- Ujian: semua suite PASS (automatik, pelayar mock, konkurensi berbilang proses Node). **Ujian Google sebenar belum dijalankan** (perlu log masuk OWNER + persetujuan `drive.file`).
+- Butiran, audit keselamatan, laporan QA, deployment & rollback: [GS_V3_PARENT_REGISTRATION_R3_2026-12-05.md](GS_V3_PARENT_REGISTRATION_R3_2026-12-05.md).

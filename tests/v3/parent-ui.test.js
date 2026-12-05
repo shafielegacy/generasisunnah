@@ -42,6 +42,7 @@ async function openPage({ device = 'desktop', query = '?demo=1', config } = {}) 
   page.setDefaultTimeout(10000);
   const errors = [], external = [];
   page.on('pageerror', e => errors.push('PAGEERR ' + e.message));
+  page.on('console', m => { if (/Content Security Policy/i.test(m.text())) errors.push('CSP ' + m.text()); });
   page.on('dialog', d => { errors.push('NATIVE DIALOG ' + d.message()); d.dismiss(); });
   await page.route('**/*', async route => {
     const u = route.request().url();

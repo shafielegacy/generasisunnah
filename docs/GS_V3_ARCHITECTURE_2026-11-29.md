@@ -175,3 +175,9 @@ Jalankan `node tests/v3/run-all.js` (Playwright + Chromium diperlukan untuk ujia
 - UAT dengan Google sebenar (OAuth, LockService, CacheService, kuota UrlFetch) belum dibuat.
 - Sheets sebagai pangkalan data: sesuai untuk ratusan rekod; prestasi pada ribuan rekod perlu dipantau (setiap operasi membaca tab).
 - Seterusnya (perlu GO): portal penjaga & borang pendaftaran native, aliran bukti bayaran, sesi kehadiran V3, penjanaan resit V3 (format baharu, bukan `GS26_R`), UI pengurusan geran.
+
+---
+
+## 11. Tambahan r3 (5 Disember 2026): pendaftaran ibu bapa & pentadbiran bayaran
+
+Seksyen di atas kekal sebagai rekod Fasa 1–4. r3 menambah: `GsV3ParentDomain.js` (pengesahan dikongsi), `GsV3Parent.js` (servis ibu bapa, bayaran, pemulihan), `GsV3Drive.js` (Drive REST v3, `drive.file`), jadual `V3_OPERATIONS`, lajur baharu di hujung jadual sedia ada (skema `gsv3-schema-2026-12-05-r3`, migrasi `gsv3MigrateSchemaR3()`), frontend `v3/daftar/` dan dialog "Semak bayaran". `v3.registrationSubmit` lama dibuang dan digantikan `v3.regSubmit` (dua fasa). Kuota maksimum kini 1–999 (nombor 3 digit). Butiran penuh: [GS_V3_PARENT_REGISTRATION_R3_2026-12-05.md](GS_V3_PARENT_REGISTRATION_R3_2026-12-05.md).
