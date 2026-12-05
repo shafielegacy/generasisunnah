@@ -212,3 +212,11 @@ Memerlukan OWNER: spreadsheet QA + skrip terikat, Script Properties, persetujuan
 - Belum: QA sheet/skrip + `gsv3QaSelfTestR3`, persetujuan `drive.file`, QA Google sebenar, konkurensi GAS sebenar, `gsv3MigrateSchemaR3`, deploy GAS r3, final OWNER GO.
 - Rollback: `rollback/pre-v3-r3-20261205` (8c7bbc8).
 - Sambung selepas Batch 2 hari 2 (6 Dis) selesai; ringkasan penuh dalam [GS_STATUS_TERKINI_2026-11-29.md](GS_STATUS_TERKINI_2026-11-29.md).
+
+## 11. GAS r3.1 dideploy (5 Dis 2026, 23:05 MYT)
+
+- Version 3 pada deployment /exec yang sama, kod commit `0d35dc8` (bundle sha `1420a70e…a34af`), skop `drive.file` ditambah. Dideploy manual oleh Burn.
+- `gsv3MigrateSchemaR3` dijalankan sekali selepas sandaran sheet; `V3_OPERATIONS` dan `SCHEMA_VERSION` r3 disahkan (lajur `relationship`/`school` belum disemak visual).
+- Login Admin + Urusetia PASS selepas deploy. Portal ibu bapa kekal DIKUNCI.
+- Rollback: deployment → Version 2 (serasi dengan sheet yang telah dimigrasi).
+- Masih belum: QA Google sebenar, slip Drive sebenar, konkurensi GAS sebenar, tab DAFTAR V3 untuk AJK, slip/resit/sijil V3, urusetia bantu pendaftaran, final OWNER GO. Butiran: [GS_STATUS_TERKINI_2026-11-29.md](GS_STATUS_TERKINI_2026-11-29.md).

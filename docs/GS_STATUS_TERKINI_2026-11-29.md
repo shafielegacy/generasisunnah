@@ -274,3 +274,29 @@ Tiada e-mel sebenar kepada ibu bapa tanpa GO berasingan.
 **Rollback:** `rollback/pre-v3-r3-20261205` (8c7bbc8, sebelum PR #29). Lain-lain: `rollback/pre-v3-20261129`, `rollback/pre-homepage-pentadbir-20261129`, `rollback/pre-ui-v3-20261128`, `rollback/pre-ui-v2-20261127`. GAS: kekal Version 2 (tiada perubahan untuk dirollback).
 
 **Pelan sambung (7 Dis ke atas):** semak check-in Batch 2 selesai → langkah 1–6 di atas mengikut [GS_V3_PARENT_REGISTRATION_R3_2026-12-05.md](GS_V3_PARENT_REGISTRATION_R3_2026-12-05.md) §6–§9.
+
+## Kemas kini 5 Dis 2026, 23:55 MYT: GAS V3 r3.1 DIDEPLOY (Version 3)
+
+Burn berubah fikiran ("jom Deploy GAS V3 baharu") dan mendeploy sendiri secara manual (projek Claude tidak boleh mengakses peranti Burn).
+
+**GAS V3 production:**
+- **Version 3** dideploy oleh Burn pada 5 Dis 23:05 MYT, pada deployment /exec yang SAMA (URL tidak berubah).
+- Kod: `v3/gas/dist/GsV3Bundle.gs` dari commit `0d35dc8` (sha256 `1420a70e…a34af`).
+- Manifest: skop `drive.file` ditambah (persetujuan pemilik sekali; login Google staf tidak terjejas).
+- Sebelum deploy: salinan sandaran sheet V3 dibuat; `gsv3MigrateSchemaR3` dijalankan SEKALI (selesai tanpa ralat; fungsi hanya *return* teks, jadi Execution log kosong adalah normal).
+- Disahkan: tab `V3_OPERATIONS` wujud; `V3_META.SCHEMA_VERSION` = `gsv3-schema-2026-12-05-r3`. Lajur `relationship`/`school` belum disemak secara visual.
+- Selepas deploy: log masuk **Admin** (Pentadbir) dan **Urusetia** (kaunter) **PASS**. Tiada check-in ujian, tiada tulisan GS26.
+
+**Rollback GAS:** Manage deployments → ✏️ → **Version 2** → Deploy. Version 2 masih boleh membaca sheet selepas migrasi (hanya lajur/tab tambahan; V2 membaca awalan header sahaja). Sandaran sheet: salinan "V3 backup 5 Dis".
+
+**Frontend yang dimerge malam ini:** PR #30 (pautan Daftar baharu + suis Buka/Tutup), #31 (nav desktop satu baris), #32 (kontras langkah aktif + dokumen), #33 (butang **Utama** di Pentadbir dan Daftar).
+
+**Portal ibu bapa kekal DIKUNCI** (`GSV3_FEATURES.parentPortal=false`); suis Pentadbir menunjukkan TUTUP. Tiada pendaftaran dibuka, tiada e-mel kepada ibu bapa.
+
+**Pelan selepas 6 Dis (Batch 2 hari 2 selesai):**
+1. Tab **DAFTAR V3** sehala (baca sahaja) untuk AJK.
+2. Slip/resit/sijil dijana oleh V3 sendiri; AutoCrat kekal untuk Batch 1/2 sahaja.
+3. Urusetia bantu pendaftaran peserta (cadangan: pemilik rekod = e-mel Google ibu bapa, audit `Dibantu_Oleh`, kebenaran `reg.assist` STAFF+ADMIN, lulus bayaran ADMIN sahaja). Perlu keputusan Burn: model pemilikan dan bayaran tunai.
+4. QA Google sebenar hujung ke hujung (akaun ibu bapa ujian, slip Drive sebenar; tetapkan projek GCP sebelum slip pertama).
+5. Ujian konkurensi GAS sebenar (`gsv3QaSelfTestR3` di skrip QA).
+6. **Final OWNER GO** sebelum `parentPortal` dihidupkan dan suis Buka ditekan.
