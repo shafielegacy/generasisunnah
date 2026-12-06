@@ -608,6 +608,8 @@
   /* ---------------- Semak bayaran (ADMIN, r3) ---------------- */
   const PAY_FILTERS = [['PENDING_PAYMENT', 'Menunggu'], ['PAYMENT_REJECTED', 'Ditolak'], ['CONFIRMED', 'Disahkan'], ['CANCELLED', 'Dibatalkan'], ['ALL', 'Semua']];
   const PAY_BADGE = { PENDING_PAYMENT: 'warn', PAYMENT_REJECTED: 'bad', CONFIRMED: 'ok', CANCELLED: 'mute' };
+  // 6 Dis (Burn): 'CASH DI TANGAN' = tunai kepada ustaz; bukan pendua sebenar, jadi tiada amaran rujukan sama.
+  const isCashRef = ref => String(ref || '').toUpperCase().replace(/[^A-Z0-9]/g, '') === 'CASHDITANGAN';
   const REJECT_QUICK = ['Jumlah dalam slip tidak sama dengan yuran batch.', 'Slip kabur atau tidak lengkap. Sila muat naik semula dengan jelas.', 'No. rujukan transaksi tidak sepadan dengan slip.', 'Slip ini telah digunakan untuk pendaftaran lain.'];
   const P = { batch: null, filter: 'PENDING_PAYMENT', rows: [], sel: '', detail: null, slipUrl: '', keys: {} };
   const fmtDay = d => d ? new Intl.DateTimeFormat('ms-MY', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(String(d).slice(0, 10) + 'T00:00:00Z')) : '—';
@@ -635,7 +637,7 @@
   function renderPayList() {
     const rows = P.rows.filter(x => P.filter === 'ALL' || x.status === P.filter);
     $('#payList').replaceChildren(...(rows.length ? rows.map(x => {
-      const dup = x.current && x.current.duplicateRefs.length;
+      const dup = x.current && !isCashRef(x.current.reference) && x.current.duplicateRefs.length;
       return el('li', {}, el('button', { type: 'button', class: 'pay-row' + (P.sel === x.registrationId ? ' sel' : ''), 'data-reg': x.registrationNo, 'aria-current': P.sel === x.registrationId ? 'true' : null,
         onclick: () => showPayDetail(x.registrationId) },
         el('span', { class: 'pay-row-top' }, el('b', { class: 'mono', text: x.registrationNo }), el('span', { class: 'badge ' + (PAY_BADGE[x.status] || ''), text: x.statusLabel })),
@@ -658,7 +660,7 @@
     const nodes = [
       el('div', { class: 'pay-d-head' }, el('div', {}, el('span', { class: 'bm-id', text: d.registrationNo }), el('h3', { text: d.childName })), el('span', { class: 'badge ' + (PAY_BADGE[d.status] || ''), text: d.statusLabel })),
       d.receiptNo ? el('p', { class: 'pay-receipt' }, 'No. Resit ', el('b', { class: 'mono', text: d.receiptNo })) : null,
-      cur && cur.duplicateRefs.length ? el('p', { class: 'pay-dup big', role: 'alert', text: '⚠ Amaran: No. rujukan "' + cur.reference + '" juga digunakan oleh ' + cur.duplicateRefs.map(x => x.registrationNo).join(', ') + '. Semak slip dengan teliti sebelum mengesahkan.' }) : null,
+      cur && !isCashRef(cur.reference) && cur.duplicateRefs.length ? el('p', { class: 'pay-dup big', role: 'alert', text: '⚠ Amaran: No. rujukan "' + cur.reference + '" juga digunakan oleh ' + cur.duplicateRefs.map(x => x.registrationNo).join(', ') + '. Semak slip dengan teliti sebelum mengesahkan.' }) : null,
       el('h4', {}, el('span', { class: 'bm-step-n', text: '2' }), 'Slip bayaran' + (cur ? ' · cubaan ' + cur.attemptNo : '')),
       el('div', { class: 'pay-slip', id: 'paySlip' }, cur && cur.method === 'CASH' ? el('p', { class: 'help', text: 'Bayaran TUNAI di kaunter (tiada slip). Pastikan wang diterima sebelum mengesahkan.' })
         : cur ? el('button', { type: 'button', class: 'btn btn-outline btn-sm', 'data-act': 'slip', text: 'Papar slip', onclick: () => viewSlip(cur.paymentId) }) : el('p', { class: 'help', text: 'Tiada slip.' })),

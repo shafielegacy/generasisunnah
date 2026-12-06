@@ -472,7 +472,10 @@
     }
     const box = $('#submitErr');
     if (r.fields && routeServerErrors(r.fields)) { toast(r.error || 'Semak semula medan yang ditanda.'); return; }
-    box.replaceChildren(el('p', { text: r.error || 'Pendaftaran belum dihantar.' }));
+    // 6 Dis: ralat teknikal storan dipaparkan dalam bahasa mudah.
+    const FRIENDLY = { STORAGE_FORBIDDEN: 'Slip anda belum dapat disimpan kerana masalah tetapan di pihak penganjur. Maklumat anda masih ada di skrin ini. Sila cuba semula sebentar lagi atau hubungi urusetia.',
+      STORAGE_NOT_PRIVATE: 'Slip anda belum dapat disimpan dengan selamat. Maklumat anda masih ada. Sila hubungi urusetia.' };
+    box.replaceChildren(el('p', { text: FRIENDLY[r.code] || r.error || 'Pendaftaran belum dihantar.' }));
     if (r.uncertain || r.code === 'NETWORK' || r.code === 'STORAGE_UNAVAILABLE' || r.code === 'BUSY' || r.code === 'IN_PROGRESS')
       box.append(el('p', { text: 'Tekan "Hantar pendaftaran" sekali lagi. Ia selamat: sistem mengenal pasti penghantaran yang sama dan tidak akan mendaftar dua kali.' }));
     if (r.code === 'DUPLICATE') box.append(el('button', { type: 'button', class: 'btn btn-outline btn-sm', text: 'Lihat Rekod Anak Saya', onclick: () => go(10) }));
