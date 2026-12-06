@@ -304,3 +304,7 @@ Burn berubah fikiran ("jom Deploy GAS V3 baharu") dan mendeploy sendiri secara m
 ## Kemas kini 6 Dis 2026, 23:15 MYT: MILESTONE r4 LIVE
 
 V3 r4 **live**: GAS **Version 4** (rollback Version 3), skrip guna projek Cloud **754338451375** dengan Drive API (jangan kembali ke projek lalai). Portal ibu bapa hidup, dikawal suis Buka/Tutup di Pentadbir. Ujian Burn LULUS: login Admin, Google sign-in ibu bapa, daftar dummy GS26-B03-D001 dengan slip, lulus bayaran → resit, PDF slip + resit. Belum: sijil, Bantu daftar tunai, konkurensi GAS sebenar, salinan ke Daftar GS (menunggu GO). Butiran penuh: [GS_V3_R4_MILESTONE_2026-12-06.md](GS_V3_R4_MILESTONE_2026-12-06.md).
+
+## Kemas kini 7 Dis 2026, 01:00 MYT: r5 templat lama GS26
+
+Slip daftar, resit dan sijil V3 kini guna reka bentuk Slides lama (latar + teks pada kedudukan asal), dijana oleh GAS sendiri. Latar dimuat naik di Pentadbir → **Templat dokumen** dan disimpan peribadi dalam Drive pemilik. GAS **Version 5** (rollback Version 4); r5.1 (PR #43) perlu New version. Butiran: [GS_V3_R4_MILESTONE_2026-12-06.md §6](GS_V3_R4_MILESTONE_2026-12-06.md).
