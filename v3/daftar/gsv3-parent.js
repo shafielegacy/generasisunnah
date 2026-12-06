@@ -43,7 +43,9 @@
   const todayMyt = () => gsv3MytDate_(Date.now());
   function toast(msg, tone) {
     const t = el('div', { class: 'toast' + (tone ? ' ' + tone : ''), role: 'status', text: msg });
-    $('#toasts').append(t);
+    // 6 Dis: jika dialog modal terbuka, toast mesti di dalamnya (jika tidak ia tersorok di belakang dialog).
+    const dlg = document.querySelector('dialog[open]');
+    (dlg ? (dlg.querySelector(':scope > .toasts') || dlg.appendChild(el('div', { class: 'toasts', 'aria-live': 'polite' }))) : $('#toasts')).append(t);
     setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 320); }, 4200);
   }
   function busy(btn, on, label) {
@@ -645,25 +647,33 @@
           reg.certificateNo ? el('button', { type: 'button', class: 'btn btn-primary btn-sm', 'data-doc': 'SIJIL', text: 'Sijil (PDF)', onclick: e => downloadDoc(reg, 'SIJIL', e.currentTarget) }) : null) : null)))));
   }
   /** r4: simpan PDF base64 sebagai fail (blob: URL setempat, dibatalkan selepas klik). */
-  function savePdf(base64, name) {
+  /* 6 Dis: PDF dimuat turun DAN pautan "Buka" dipapar di sebelah butang; ralat dipapar di situ juga (toast tersorok di belakang dialog). */
+  function docNote(btn, msg, url, fname) {
+    const box = btn.parentNode; let n = box.nextElementSibling;
+    if (!n || !n.classList.contains('doc-note')) { n = el('p', { class: 'doc-note', role: 'status' }); box.after(n); }
+    n.classList.toggle('bad', !url);
+    n.replaceChildren(document.createTextNode(msg));
+    if (url) n.append(el('a', { href: url, target: '_blank', rel: 'noopener', text: 'Buka ' + fname }));
+  }
+  function savePdf(base64, name, btn) {
     const bin = atob(String(base64 || '')), bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-    const a = document.createElement('a');
-    a.href = url; a.download = /^[A-Za-z0-9-]{3,40}\.pdf$/.test(String(name)) ? name : 'dokumen.pdf';
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    const fname = /^[A-Za-z0-9-]{3,40}\.pdf$/.test(String(name)) ? name : 'dokumen.pdf';
+    const a = document.createElement('a'); a.href = url; a.download = fname; a.hidden = true;
+    ((btn && btn.closest('dialog')) || document.body).appendChild(a); a.click(); a.remove();
+    if (btn) docNote(btn, 'PDF sedia dan dimuat turun. ', url, fname);
+    setTimeout(() => URL.revokeObjectURL(url), 600000);
   }
   /** r4: muat turun PDF (slip daftar / resit / sijil) melalui skrip; dijana atas permintaan, tiada pautan Drive. */
   async function downloadDoc(reg, kind, btn) {
     if (btn.disabled) return;
-    const old = btn.textContent; btn.disabled = true; btn.textContent = 'Menjana…';
+    const old = btn.textContent; btn.disabled = true; btn.textContent = 'Menjana PDF…';
     try {
       const r = await call('v3.docPdf', reg.registrationId, kind);
-      if (!r.ok) { btn.textContent = r.error || 'Gagal'; setTimeout(() => { btn.textContent = old; }, 4000); return; }
-      savePdf(r.data.base64, r.data.fileName);
-      btn.textContent = old;
-    } finally { btn.disabled = false; }
+      if (!r.ok) { docNote(btn, 'Gagal: ' + (r.error || 'Dokumen gagal dijana.') + (r.code ? ' (' + r.code + ')' : '')); return; }
+      savePdf(r.data.base64, r.data.fileName, btn);
+    } finally { btn.disabled = false; btn.textContent = old; }
   }
   function openReup(reg) {
     S.reup = { reg, slip: null, key: '' };

@@ -229,3 +229,8 @@ html.gs-loading{cursor:progress}
 .btn.is-busy{position:relative;cursor:progress}
 .btn.is-busy .btn-label{opacity:1}
 .btn.is-busy::after{position:static;inset:auto;margin:0;width:1em;height:1em;border-width:2px;flex:none;animation:gsSpin .75s linear infinite}
+
+/* 6 Dis: status muat turun PDF */
+.doc-note{margin:8px 0 0;font-size:13px;line-height:1.5;color:var(--text-2,#cfc8ef)}
+.doc-note a{font-weight:700;text-decoration:underline;margin-left:4px}
+.doc-note.bad{color:#ff9aa8;font-weight:600}
