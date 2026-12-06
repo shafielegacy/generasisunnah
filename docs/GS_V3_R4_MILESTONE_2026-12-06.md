@@ -43,18 +43,32 @@ Insiden diselesaikan: (1) "Pendaftaran belum dibuka" = GAS masih Version 3, kemu
 - **Had sekarang:** V3 **belum ada rekod kehadiran sendiri** (Fasa D: check-in V3 guna No. Daftar + 4 digit telefon). Jadi buat masa ini sijil V3 hanya melalui pengecualian, satu demi satu. Perlu: check-in V3 + butang "Keluarkan sijil untuk semua yang layak" per batch.
 - **Templat:** sijil dijana oleh templat HTML ringkas dalam GAS (`gsv3DocHtml_`, bingkai ungu, logo sedia ada, ruang tandatangan kosong). Templat Batch 3 hijau/emas (A4, `sijil-batch3/` dalam fail projek, 30 Nov) **belum** disambung.
 
-## 4. Baki kerja
+## 4. Senarai tugasan (dikemas kini 7 Dis 2026, 01:20 MYT)
 
-1. Sijil: sambung templat Batch 3 (latar PNG A4 + nama/no. sijil di atas) dan dapatkan logo bersih, tandatangan, nama + jawatan penandatangan (Script Properties `GSV3_DOC_LOGO_URL`, `GSV3_DOC_SIGNATURE_URL`, `GSV3_DOC_SIGNER_NAME`, `GSV3_DOC_SIGNER_TITLE`).
-2. Check-in V3 (Fasa D) + keluarkan sijil secara pukal.
-3. Salinan ke spreadsheet **Daftar GS** dengan lajur asal: cadangan tab baharu (IMPORTRANGE dari sheet V3, susunan lajur sama), tab asal/AutoCrat tidak disentuh. **Menunggu pilihan + GO Burn.**
-4. Uji Bantu daftar (tunai) dan Sijil; sahkan tab DAFTAR V3.
-5. Selepas ujian: **Tutup pendaftaran** sehingga Batch 3 sebenar dibuka; padam/abaikan rekod dummy D001 mengikut keputusan Burn.
-6. Backlog keselamatan (CSP homepage, escape nama operator GS26, eCERT filter).
+**Siap**
+- [x] Portal ibu bapa live: Google sign-in, borang 10 langkah, slip ke Drive peribadi (GAS Version 4+, projek Cloud 754338451375 + Drive API)
+- [x] Suis Buka/Tutup pendaftaran di Pentadbir
+- [x] Semak bayaran → Lulus/Tolak, No. Resit kekal
+- [x] Tab DAFTAR V3 (sehala, dalam sheet V3, termasuk alahan/kesihatan)
+- [x] PDF slip daftar, resit, sijil guna **templat lama GS26** (r5/r5.1, latar 2000px disimpan peribadi di Templat dokumen)
+- [x] Bantu daftar (urusetia) + tunai (kod siap)
+- [x] Animasi loading semua butang, nota No. rujukan (CASH DI TANGAN), mesej ralat bahasa mudah
+- [x] Dokumentasi milestone r4/r5
+
+**Belum**
+- [ ] **Check-in V3 (Fasa D):** No. Daftar + 4 digit telefon, kaunter urusetia → rekod kehadiran V3
+- [ ] **Sijil ikut kehadiran:** butang keluarkan sijil pukal per batch (sekarang hanya pengecualian ADMIN satu demi satu)
+- [ ] **Salinan ke spreadsheet Daftar GS** (lajur asal): menunggu pilihan + GO Burn (cadangan: tab baharu IMPORTRANGE)
+- [ ] Uji Bantu daftar (tunai) dan sijil dengan data dummy; sahkan tab DAFTAR V3 visual
+- [ ] Uji konkurensi GAS sebenar (beberapa ibu bapa serentak)
+- [ ] Batch 3 sebenar: cipta batch, tarikh, kuota, yuran; buang/abaikan dummy BATCH 3 TESTING (D001); **Tutup** pendaftaran sehingga tarikh buka rasmi, kemudian **Buka**
+- [ ] Logo/tahun: latar templat masih tulis "2026" (tukar latar bila tahun berubah)
+- [ ] E-mel kepada ibu bapa (tiada; perlu GO berasingan jika mahu)
+- [ ] Backlog keselamatan (CSP homepage, escape nama operator GS26, penapis eCERT AutoCrat)
 
 ## 5. Rollback
 
-- GAS: Manage deployments → ✏️ → **Version 3** → Deploy. (Version 3 menolak suis Buka portal; portal ibu bapa akan papar "belum dibuka".)
+- GAS semasa: **Version 6** (r5.1, 7 Dis 01:12 MYT). Rollback: Version 5 (r5, susun atur lama), Version 4 (r4, tanpa templat), Version 3 (portal tertutup).
 - Frontend: revert PR #35–#39 di `main`.
 - Jangan tukar projek Cloud skrip (lihat §1).
 
@@ -68,11 +82,11 @@ Insiden diselesaikan: (1) "Pendaftaran belum dibuka" = GAS masih Version 3, kemu
 | Tiada latar | Kembali kepada reka letak ringkas r4. |
 | Tag diisi | Nama peserta, No. daftar/resit/sijil, Batch, Umur (tahun program − tahun lahir), Tempat (venue batch atau "Surau Jabal Nur, Taman Seri Paya Rumput"), tarikh resit/bayaran, pembayar, kaedah (Tunai jika CASH/CASH DI TANGAN), rujukan, jumlah + perkataan. |
 | PR | #42 (r5), #43 (r5.1: sijil tidak bertindih tandatangan, saiz Batch/Umur slip seragam, satu fon resit). |
-| GAS | r5 dideploy Burn sebagai **Version 5** (rollback **Version 4**). r5.1 perlu New version lagi (bundle @ `39d6f76`). Tiada migrasi skema. |
+| GAS | r5 = **Version 5**; r5.1 (bundle @ `39d6f76`) = **Version 6**, live 7 Dis 01:12 MYT (rollback Version 5). Tiada migrasi skema. |
 | Projek Cloud | Kekal **754338451375** (Drive API). Jangan tukar ke projek lalai: latar dan slip drive.file terikat pada projek ini. |
 
 Diuji: pratonton ketiga-tiga templat di production (Burn, 7 Dis 00:45 MYT) → susun atur dibetulkan dalam r5.1.
-Nota: PNG latar slip asal hanya 323 px lebar (kabur bila dicetak). Untuk lebih tajam, muat naik semula latar resolusi tinggi (cth lakaran kecil Slides 2000 px) melalui Templat dokumen.
-Teks resit "Dikeluarkan oleh Syafie96legacy" disalin daripada templat asal; tukar jika Burn mahu.
+Latar 2000 px (lakaran kecil Slides) untuk ketiga-tiga templat sudah dimuat naik oleh Burn (7 Dis), jadi slip tidak lagi kabur.
+Teks resit "Dikeluarkan oleh Syafie96legacy" dikekalkan (keputusan Burn 7 Dis).
 
 Pratonton: `/mnt/project-files/gs-v3-templat-lama/` (fail projek).
