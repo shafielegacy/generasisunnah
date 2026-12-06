@@ -120,3 +120,43 @@ dialog.bm-sheet[open]{animation:prSheet .28s var(--ease) both}
   .pr-batch,.btn-3d,.pr-choice>label span{transition:none!important}
 }
 .pr-reg [data-act="reupload"]{margin-top:10px}
+
+/* Parent sign-in and registration progress */
+.pr .pr-main { max-width: 1080px; }
+.pr-rail ol, .pr-card { border-color: color-mix(in srgb, var(--accent) 30%, var(--surface)); }
+.pr-rail li[aria-current="step"] { box-shadow: inset 3px 0 var(--accent); }
+.pr-card:has([data-step="1"]:not([hidden])) {
+  background: radial-gradient(ellipse at top right, color-mix(in srgb, var(--accent) 18%, transparent), transparent 62%), var(--surface);
+  padding: clamp(20px, 4vw, 48px);
+}
+.pr-step[data-step="1"] h1 {
+  font-size: clamp(1.65rem, 3.6vw, 2.65rem);
+  letter-spacing: -.04em;
+  margin: .45em 0 .35em;
+}
+.pr-step[data-step="1"] .help { max-width: 58ch; line-height: 1.65; }
+.pr #gisBtn {
+  justify-content: flex-start;
+  min-height: 0;
+  margin: 1.5rem 0 .5rem;
+}
+.pr #gisWait {
+  display: block;
+  padding: .9rem 1rem;
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 0 12px 12px 0;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 700;
+}
+.pr #loginMsg:empty { display: none; }
+.pr #configNote { margin-top: .5rem; }
+.pr-step[data-step="1"] > .fineprint:last-child {
+  margin: 1.5rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-strong);
+}
+@media (max-width: 900px) {
+  .pr-rail { min-width: 0; }
+  .pr-rail ol { scrollbar-width: thin; }
+}
