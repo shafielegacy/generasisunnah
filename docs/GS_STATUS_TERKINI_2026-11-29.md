@@ -308,3 +308,7 @@ V3 r4 **live**: GAS **Version 4** (rollback Version 3), skrip guna projek Cloud 
 ## Kemas kini 7 Dis 2026, 01:00 MYT: r5 templat lama GS26
 
 Slip daftar, resit dan sijil V3 kini guna reka bentuk Slides lama (latar + teks pada kedudukan asal), dijana oleh GAS sendiri. Latar dimuat naik di Pentadbir → **Templat dokumen** dan disimpan peribadi dalam Drive pemilik. GAS **Version 5** (rollback Version 4); r5.1 (PR #43) perlu New version. Butiran: [GS_V3_R4_MILESTONE_2026-12-06.md §6](GS_V3_R4_MILESTONE_2026-12-06.md).
+
+## Kemas kini 7 Dis 2026, 01:20 MYT: r5.1 live (Version 6)
+
+GAS V3 **Version 6** (r5.1, rollback Version 5). Templat lama GS26 aktif dengan latar 2000 px. Senarai tugasan siap/belum: [GS_V3_R4_MILESTONE_2026-12-06.md §4](GS_V3_R4_MILESTONE_2026-12-06.md).
