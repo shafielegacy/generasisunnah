@@ -727,6 +727,49 @@
       savePdf(r.data.base64, r.data.fileName, btn);
     } finally { btn.disabled = false; btn.textContent = old; }
   }
+  /* ---------------- r5: Templat dokumen lama GS26 (ADMIN) ---------------- */
+  const TPL_LABEL = { DAFTAR: 'Slip daftar', RESIT: 'Resit', SIJIL: 'Sijil (eCert)' };
+  /** PNG/JPG -> JPEG (kualiti 0.92, sisi panjang maks 3000 px) dalam pelayar; latar putih untuk lutsinar. */
+  async function toJpegB64(file) {
+    if (!file) throw new Error('Pilih fail dahulu.');
+    if (!/^image\/(png|jpeg)$/.test(file.type)) throw new Error('Fail mesti PNG atau JPG.');
+    if (file.size > 15 * 1024 * 1024) throw new Error('Fail melebihi 15 MB.');
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 3000 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.92));
+    const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Fail tidak dapat dibaca.')); r.readAsDataURL(blob); });
+    return String(url).split(',')[1];
+  }
+  function tplRow(kind, meta) {
+    const input = el('input', { type: 'file', accept: 'image/png,image/jpeg', class: 'input', 'aria-label': 'Fail latar ' + TPL_LABEL[kind] });
+    const status = el('span', { class: 'badge ' + (meta ? 'ok' : 'mute'), text: meta ? 'Tersimpan ' + meta.w + '×' + meta.h : 'Belum ada (guna reka letak ringkas)' });
+    const save = el('button', { type: 'button', class: 'btn btn-primary btn-sm', text: 'Simpan', onclick: async e => {
+      const btn = e.currentTarget; if (btn.disabled) return;
+      let b64; try { b64 = await toJpegB64(input.files[0]); } catch (x) { docNote(btn, 'Gagal: ' + x.message); return; }
+      const r = await mutate('v3.docAssetSet', kind, b64);
+      if (!r.ok) { docNote(btn, 'Gagal: ' + (r.error || 'Templat tidak disimpan.')); return; }
+      docNote(btn, 'Disimpan. Tekan Pratonton untuk semak.'); status.className = 'badge ok'; status.textContent = 'Tersimpan ' + r.data.meta.w + '×' + r.data.meta.h;
+    } });
+    const prev = el('button', { type: 'button', class: 'btn btn-outline btn-sm', text: 'Pratonton', onclick: async e => {
+      const btn = e.currentTarget; if (btn.disabled) return;
+      const old = btn.textContent; btn.disabled = true; btn.textContent = 'Menjana PDF…';
+      try {
+        const r = await call('v3.docPreview', kind);
+        if (!r.ok) { docNote(btn, 'Gagal: ' + (r.error || 'Pratonton gagal.')); return; }
+        savePdf(r.data.base64, r.data.fileName, btn);
+      } finally { btn.disabled = false; btn.textContent = old; }
+    } });
+    return el('div', { class: 'tpl-row' }, el('div', { class: 'tpl-head' }, el('b', { text: TPL_LABEL[kind] }), status), input, el('div', { class: 'tpl-btns' }, save, prev));
+  }
+  async function openTemplates() {
+    const box = $('#tplRows'); box.replaceChildren(el('p', { class: 'help', text: 'Memuatkan…' }));
+    $('#tplDlg').showModal();
+    const r = await call('v3.docAssetStatus');
+    if (!r.ok) { box.replaceChildren(el('p', { class: 'doc-note bad', text: r.code === 'VALIDATION' ? 'Backend V3 belum dikemas kini untuk templat (deploy GAS r5).' : (r.error || 'Status templat tidak dapat dibaca.') })); return; }
+    box.replaceChildren(...['SIJIL', 'DAFTAR', 'RESIT'].map(k => tplRow(k, r.data[k])));
+  }
   /* ---------------- r4: Bantu daftar (urusetia) ---------------- */
   const AS = { batch: null, key: '', slip: null };
   function asPayload() {
@@ -898,6 +941,7 @@
   async function loadPortal() {
     const badge = $('#portalBadge'), note = $('#portalNote'), btn = $('#portalBtn');
     $('#daftarSyncBtn').hidden = S.role !== 'ADMIN';
+    $('#tplBtn').hidden = S.role !== 'ADMIN';
     const r = await rpc('v3.portalStatus');
     btn.hidden = true;
     if (!r.ok) {
@@ -964,6 +1008,7 @@
     $('#accessForm').addEventListener('submit', addAccess);
     $('#portalBtn').addEventListener('click', togglePortal);
     $('#daftarSyncBtn').addEventListener('click', syncDaftar);
+    $('#tplBtn').addEventListener('click', openTemplates);
     $('#assistForm').addEventListener('submit', submitAssist);
     $$('#assistForm input[name="asPay"]').forEach(r => r.addEventListener('change', () => { const cash = r.value === 'CASH' && r.checked; if (r.checked) { $('#asSlipBox').hidden = cash; $('#asCashBox').hidden = !cash; } }));
     $('#payDlg').addEventListener('close', () => { if (P.slipUrl) { URL.revokeObjectURL(P.slipUrl); P.slipUrl = ''; } });
@@ -978,7 +1023,7 @@
       const s = el('script', { src: src + '?v=20261205-r3-2' }); s.onload = res; s.onerror = () => rej(new Error(src)); document.head.append(s);
     })), Promise.resolve());
   }
-  if (DEMO) loadScripts(['../gas/GsV3MemoryStore.js', '../gas/GsV3Service.js', '../gas/GsV3Parent.js', '../gas/GsV3Docs.js', '../gas/GsV3Auth.js', '../gas/GsV3Api.js', './gsv3-demo.js'])
+  if (DEMO) loadScripts(['../gas/GsV3MemoryStore.js', '../gas/GsV3Service.js', '../gas/GsV3Parent.js', '../gas/GsV3Pdf.js', '../gas/GsV3Docs.js', '../gas/GsV3Auth.js', '../gas/GsV3Api.js', './gsv3-demo.js'])
     .then(init, err => { loginMsg('Mod demo gagal dimuatkan: ' + err.message, 'bad'); });
   else init();
 })();

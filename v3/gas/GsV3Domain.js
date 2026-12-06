@@ -50,7 +50,9 @@ const GSV3_PERMISSIONS = Object.freeze({
   'daftar.sync': ['ADMIN'],
   'doc.read': ['ADMIN', 'URUSETIA'],
   'cert.issue': ['ADMIN'],
-  'reg.assist': ['ADMIN', 'URUSETIA']
+  'reg.assist': ['ADMIN', 'URUSETIA'],
+  // r5: latar templat dokumen lama GS26 (slip/resit/eCert).
+  'doc.template': ['ADMIN']
 });
 
 /** Ralat domain dengan kod mesin + mesej BM + ralat medan pilihan. */
