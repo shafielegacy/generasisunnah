@@ -31,7 +31,7 @@ test('PDF sah: pengepala, xref, imej DCTDecode, teks hex; nama panjang dikecilka
 });
 test('Nilai templat: umur, jumlah dalam perkataan, Tunai untuk CASH DI TANGAN', () => {
   const v = g.gsv3TplValues_(g.gsv3TplSample_('RESIT'));
-  assert.equal(v.Umur, '11'); assert.equal(v.Jumlah, 'RM50.00'); assert.equal(v.Jumlah_Perkataan, 'Ringgit Malaysia Lima Puluh Sahaja'); assert.equal(v.Kaedah, 'Tunai');
+  assert.equal(v.Umur, '10'); assert.equal(v.Jumlah, 'RM50.00'); assert.equal(v.Jumlah_Perkataan, 'Ringgit Malaysia Lima Puluh Sahaja'); assert.equal(v.Kaedah, 'Tunai');
   assert.equal(g.gsv3AmountWords_(12550), 'Ringgit Malaysia Seratus Dua Puluh Lima Dan Lima Puluh Sen Sahaja');
   assert.equal(g.gsv3WordsMs_(1011), 'seribu sebelas');
 });

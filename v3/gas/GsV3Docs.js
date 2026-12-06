@@ -202,8 +202,8 @@ const GSV3_TPL = Object.freeze({
   DAFTAR: { w: 3081600, h: 1944000, color: '#002B20', items: [
     ['{{Nama_Peserta}}', 400050, 815340, 0.835025, 0.052705, 7.88, 1, 'L'],
     ['{{No_Pendaftaran}}', 400050, 1112520, 0.835025, 0.03651267, 7.19, 1, 'L'],
-    ['{{Batch}}', 365525, 1375400, 0.4104, 0.0438, 5.5, 1, 'L'],
-    ['{{Umur}} tahun', 1905000, 1389698, 0.314325, 0.034925, 6.88, 1, 'L'],
+    ['{{Batch}}', 365525, 1375400, 0.4104, 0.0438, 7.19, 1, 'L'],
+    ['{{Umur}} tahun', 1905000, 1375400, 0.314325, 0.0438, 7.19, 1, 'L'],
     ['{{Tempat}}', 609600, 1564958, 0.7239, 0.04286267, 6.15, 1, 'L']] },
   RESIT: { w: 5328000, h: 3780000, color: '#073B2A', items: [
     ['Dikeluarkan oleh', 304800, 1371600, 0.34925, 0.047625, 7.88, 1, 'L'],
@@ -232,14 +232,15 @@ const GSV3_TPL = Object.freeze({
     ['{{Jumlah}}', 3637350, 2838450, 0.4608, 0.1333, 16.5, 1, 'L'],
     ['{{Jumlah_Perkataan}}', 666750, 3086100, 1.2065, 0.041275, 7.13, 0, 'L'],
     ['Disahkan oleh', 666750, 3238500, 0.34925, 0.047625, 7.13, 1, 'L'],
-    ['USTAZ MUHAMMAD SHAFIE BIN BAHARI', 1714500, 3238500, 1.101725, 0.047625, 7.5, 0, 'L', '#0A1F44', 'serif'],
+    ['USTAZ MUHAMMAD SHAFIE BIN BAHARI', 1714500, 3238500, 1.101725, 0.047625, 7.13, 0, 'L'],
     ['Resit dijana secara elektronik. Simpan untuk rujukan anda.', 609600, 3581400, 1.3716, 0.04445, 6.38, 0, 'C', '#FFFFFF']] },
   SIJIL: { w: 10692000, h: 7560000, color: '#143F2E', items: [
     ['Dengan ini diperakui bahawa', 2000250, 3371850, 2.22885, 0.085725, 16.5, 1, 'C'],
-    ['{{Nama_Peserta}}', 1428750, 3724275, 2.60985, 0.193675, 25.5, 1, 'C'],
+    ['{{Nama_Peserta}}', 1428750, 3724275, 2.60985, 0.193675, 25.5, 1, 'C', null, null, -4],
     // Kotak asal ada perenggan kosong kedua: baris pertama naik ~separuh baris.
-    ['telah menyertai program bagi {{Batch}}', 1952625, 4429125, 2.2606, 0.155575, 15, 0, 'C', null, null, -8],
-    ['bertempat di {{Tempat}}', 1809750, 4914900, 2.35585, 0.092075, 14.25, 0, 'C'],
+    ['telah menyertai program bagi {{Batch}}', 1952625, 4429125, 2.2606, 0.155575, 15, 0, 'C', null, null, -20],
+    // 7 Dis: dinaikkan supaya tidak bertindih dengan gambar tandatangan.
+    ['bertempat di {{Tempat}}', 1809750, 4914900, 2.35585, 0.092075, 14.25, 0, 'C', null, null, -19],
     ['________________________________', 3486150, 5600700, 1.23825, 0.053975, 9.75, 0, 'C'],
     ['Ustaz Muhammad Shafie Bin Bahari\nPengasas Syafie Legasi', 3295650, 5800725, 1.3653, 0.1556, 12.75, 1, 'C'],
     ['No. sijil: {{No_Sijil}}', 3486150, 6343650, 1.23825, 0.073025, 10.5, 0, 'C']] }
@@ -295,9 +296,9 @@ function gsv3TplSpec_(kind, d, jpegBytes) {
 }
 /** Data contoh untuk pratonton templat (tiada data sebenar). */
 function gsv3TplSample_(kind) {
-  return { kind: kind, participant: 'Muhammad Ali bin Abdullah', registrationNo: 'GS27-B03-D001', receiptNo: 'GS27-B03-R001', certificateNo: 'GS27-B03-S001',
-    batchName: 'Batch 3', startAt: '2027-01-09', birthDate: '2016-05-01', venue: '', guardian: 'Abdullah bin Ahmad', payer: 'Abdullah bin Ahmad',
-    paidOn: '2027-01-02', verifiedAt: '2027-01-03', reference: 'CASH DI TANGAN', methodCode: 'ONLINE', amountSen: 5000 };
+  return { kind: kind, participant: 'Muhammad Ali bin Abdullah', registrationNo: 'GS26-B03-D001', receiptNo: 'GS26-B03-R001', certificateNo: 'GS26-B03-S001',
+    batchName: 'Batch 3', startAt: '2026-12-26', birthDate: '2016-05-01', venue: '', guardian: 'Abdullah bin Ahmad', payer: 'Abdullah bin Ahmad',
+    paidOn: '2026-12-20', verifiedAt: '2026-12-21', reference: 'CASH DI TANGAN', methodCode: 'ONLINE', amountSen: 5000 };
 }
 function gsv3TplPdf_(ctx, kind, d) {
   const asset = ctx.docAssets && ctx.docAssets.get(kind);
