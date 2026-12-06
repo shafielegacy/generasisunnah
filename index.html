@@ -50,45 +50,7 @@
   <main id="main" tabindex="-1">
 
     <!-- ===================== 1. UTAMA ===================== -->
-    <section class="view" data-view="utama" aria-labelledby="h-utama">
-      <div class="hero">
-        <div class="hero-pattern" aria-hidden="true"></div>
-        <div class="wrap hero-grid">
-          <div class="hero-copy">
-            <p class="eyebrow">Surau Jabal Nur · Program 2026</p>
-            <h1 id="h-utama">Semudah scan.<br><em>Secepat hadir.</em></h1>
-            <p class="lead">Portal rasmi Program Generasi Sunnah 2026. Sahkan kehadiran anak anda dalam beberapa saat, semak kuota terkini, dan ikuti jadual program.</p>
-
-            <div class="live-card" id="heroLive" aria-live="polite">
-              <div class="live-row">
-                <span class="live-dot" id="heroDot" aria-hidden="true"></span>
-                <span class="live-label" id="heroLabel">Memuat status sesi…</span>
-              </div>
-              <p class="live-sub" id="heroSub"></p>
-              <div class="countdown" id="heroCountdown" hidden>
-                <div><strong data-cd="d">0</strong><small>hari</small></div>
-                <div><strong data-cd="h">0</strong><small>jam</small></div>
-                <div><strong data-cd="m">0</strong><small>minit</small></div>
-              </div>
-            </div>
-
-            <div class="hero-cta">
-              <a class="btn btn-gold btn-lg" href="#/checkin">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 12l3 3 5-6"/></svg>
-                Sahkan kehadiran
-              </a>
-              <a class="btn btn-ghost-light btn-lg" href="#/kuota">Lihat kuota</a>
-            </div>
-          </div>
-          <div class="hero-art">
-            <div class="arch">
-              <img src="./logo-generasi-sunnah.png" alt="Logo Generasi Sunnah 2026 dengan pemanah, seni Islamik dan tulisan emas" width="1350" height="900" fetchpriority="high">
-            </div>
-          </div>
-        </div>
-        <svg class="hero-curve" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60V20C240 52 480 60 720 40S1200 0 1440 20v40z"/></svg>
-      </div>
-
+    <section class="view" data-view="utama" aria-labelledby="h-daftar-baharu">
       <div class="wrap stack-xl">
         <section class="step parent-entry" aria-labelledby="h-daftar-baharu" id="daftarBaharu">
           <div>
@@ -206,6 +168,44 @@
 
     <!-- ===================== 3. CHECK-IN ===================== -->
     <section class="view" data-view="checkin" aria-labelledby="h-checkin" hidden>
+      <div class="hero">
+        <div class="hero-pattern" aria-hidden="true"></div>
+        <div class="wrap hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow">Surau Jabal Nur · Program 2026</p>
+            <h1 id="h-checkin-banner">Semudah scan.<br><em>Secepat hadir.</em></h1>
+            <p class="lead">Sahkan kehadiran anak menggunakan nombor resit dan empat digit terakhir telefon penjaga.</p>
+
+            <div class="live-card" id="heroLive" aria-live="polite">
+              <div class="live-row">
+                <span class="live-dot" id="heroDot" aria-hidden="true"></span>
+                <span class="live-label" id="heroLabel">Memuat status sesi…</span>
+              </div>
+              <p class="live-sub" id="heroSub"></p>
+              <div class="countdown" id="heroCountdown" hidden>
+                <div><strong data-cd="d">0</strong><small>hari</small></div>
+                <div><strong data-cd="h">0</strong><small>jam</small></div>
+                <div><strong data-cd="m">0</strong><small>minit</small></div>
+              </div>
+            </div>
+
+            <div class="hero-cta">
+              <button class="btn btn-gold btn-lg" type="button" onclick="document.getElementById('checkinCard').scrollIntoView({block:'center'}); document.getElementById('ciReceipt').focus({preventScroll:true})">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 12l3 3 5-6"/></svg>
+                Sahkan kehadiran
+              </button>
+
+            </div>
+          </div>
+          <div class="hero-art">
+            <div class="arch">
+              <img src="./logo-generasi-sunnah.png" alt="Logo Generasi Sunnah 2026 dengan pemanah, seni Islamik dan tulisan emas" width="1350" height="900" fetchpriority="high">
+            </div>
+          </div>
+        </div>
+        <svg class="hero-curve" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60V20C240 52 480 60 720 40S1200 0 1440 20v40z"/></svg>
+      </div>
+
       <div class="checkin-stage">
         <div class="hero-pattern soft" aria-hidden="true"></div>
         <div class="checkin-card" id="checkinCard">
