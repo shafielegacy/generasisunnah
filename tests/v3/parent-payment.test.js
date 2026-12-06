@@ -395,19 +395,20 @@ function seedBatch(wr, name) {
   wr.store.setMeta('PARENT_REG_OPEN', '1');
   return b.batchId;
 }
-test('konfigurasi: production TIDAK PERNAH menghidupkan portal (walaupun GSV3_PARENT_PORTAL=qa); staging tanpa suis -> mati; staging+qa -> QA sahaja', () => {
-  assert.equal(g.gsv3ParentEnabled_({ env: 'production', parentPortalQa: true }), false);
+test('konfigurasi (6 Dis OWNER GO): production hidup (semua batch V3, pendaftaran ikut suis Buka); staging tanpa suis -> mati; staging+qa -> QA sahaja', () => {
+  assert.equal(g.gsv3ParentEnabled_({ env: 'production', parentPortalQa: true }), true);
+  assert.deepEqual({ ...g.gsv3ParentCfg_({ env: 'production' }) }, { enabled: true, qaOnly: false });
   assert.equal(g.gsv3ParentEnabled_({ env: 'staging' }), false);
   assert.equal(g.gsv3ParentEnabled_({ env: 'staging', parentPortalQa: 'true' }), false, 'mesti boolean');
   assert.equal(g.gsv3ParentEnabled_(null), false);
   assert.deepEqual({ ...g.gsv3ParentCfg_({ env: 'staging', parentPortalQa: true }) }, { enabled: true, qaOnly: true });
   const prod = rpcWorld({ env: 'production', parentPortalQa: true });
-  assert.equal(prod.rpc('v3.authBegin', ['a'.repeat(43), 'PARENT']).code, 'FEATURE_DISABLED');
-  assert.equal(prod.rpc('v3.publicBatches', []).code, 'FEATURE_DISABLED');
+  assert.equal(prod.rpc('v3.authBegin', ['a'.repeat(43), 'PARENT']).ok, true, 'ibu bapa boleh log masuk untuk melihat rekod');
+  assert.equal(JSON.stringify(prod.rpc('v3.publicBatches', []).data), '[]', 'suis lalai TUTUP: tiada batch untuk didaftar');
   // Main: GSV3_PARENT_PORTAL hanya dibaca dalam staging
   const src = fs.readFileSync(path.join(ROOT, 'v3/gas/GsV3Main.js'), 'utf8');
   assert.match(src, /parentPortalQa: env === 'staging' && String\(p\.getProperty\('GSV3_PARENT_PORTAL'\)/);
-  assert.match(fs.readFileSync(path.join(ROOT, 'v3/gas/GsV3Auth.js'), 'utf8'), /GSV3_FEATURES = Object\.freeze\(\{ parentPortal: false,/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'v3/gas/GsV3Auth.js'), 'utf8'), /GSV3_FEATURES = Object\.freeze\(\{ parentPortal: true,/);
 });
 test('RPC hujung-ke-hujung (staging QA): log masuk PARENT -> profil -> tahan -> hantar -> rekod; ADMIN sah; replay nonce ditolak', () => {
   const wr = rpcWorld(); const batchId = seedBatch(wr);
@@ -434,10 +435,10 @@ test('RPC hujung-ke-hujung (staging QA): log masuk PARENT -> profil -> tahan -> 
   const ok = wr.rpc('v3.payApprove', [adm.data.token, adm.data.csrf, list.data.rows[0].registrationId, pid]);
   assert.equal(ok.data.receiptNo, 'GS27-B01-R001');
   const slipv = wr.rpc('v3.slipView', [adm.data.token, pid]); assert.equal(slipv.ok, true); assert.equal(slipv.data.mime, 'image/jpeg');
-  // sesi PARENT ditolak serta-merta jika portal dimatikan (cth. rollback ke production)
-  wr.env.config.env = 'production';
+  // sesi PARENT ditolak serta-merta jika portal dimatikan (cth. suis QA staging dibuang)
+  wr.env.config.parentPortalQa = false;
   assert.equal(wr.rpc('v3.myRecords', [s.data.token, '']).code, 'FEATURE_DISABLED');
-  wr.env.config.env = 'staging';
+  wr.env.config.parentPortalQa = true;
   // e-mel belum disahkan / aud lain ditolak untuk PARENT juga
   const tab = crypto.randomBytes(32).toString('hex'), ch = Buffer.from(crypto.createHash('sha256').update(tab, 'ascii').digest()).toString('base64url');
   const bg = wr.rpc('v3.authBegin', [ch, 'PARENT']); const t = Math.floor(wr.clock.t / 1000);
@@ -605,16 +606,12 @@ test('suis pendaftaran: ditutup selepas pendaftaran -> rekod, profil, muat naik 
   assert.match(g.gsv3SvcPayApprove_(W.admin, reg.registrationId, cur).receiptNo, /-R001$/);
   throwsCode(() => W.submit(2), 'REG_CLOSED');
 });
-test('suis pendaftaran: production (portal dikunci kod) -> status allowed:false, set FEATURE_DISABLED; RPC awam tanpa data peribadi', () => {
-  const W = P.world(g);
-  const prodCtx = Object.assign({}, W.admin, { parent: g.gsv3ParentCfg_({ env: 'production', parentPortalQa: true }) });
-  throwsCode(() => g.gsv3SvcPortalSet_(prodCtx, true, 'BUKA'), 'FEATURE_DISABLED');
-  const st = g.gsv3SvcPortalStatus_(Object.assign({}, prodCtx, { actor: null }));
-  assert.equal(st.allowed, false); assert.equal(st.open, false);
+test('suis pendaftaran: production (6 Dis) -> allowed:true, LALAI TUTUP; tiada pendaftaran sehingga ADMIN tekan Buka; RPC awam tanpa data peribadi', () => {
   const prod = rpcWorld({ env: 'production', parentPortalQa: true });
   const r = prod.rpc('v3.portalStatus', []);
   assert.equal(r.ok, true); assert.deepEqual(Object.keys(r.data).sort(), ['allowed', 'changedAt', 'open', 'qaOnly']);
-  assert.equal(r.data.allowed, false);
+  assert.equal(r.data.allowed, true); assert.equal(r.data.open, false, 'lalai TUTUP'); assert.equal(r.data.qaOnly, false, 'production: semua batch V3, bukan [QA] sahaja');
+  assert.equal(JSON.stringify(prod.rpc('v3.publicBatches', []).data), '[]', 'tertutup: tiada batch dipaparkan');
   const wr = rpcWorld(); seedBatch(wr);
   const s = wr.login('pemilik@contoh.test', '1000000001', 'STAFF');
   assert.equal(wr.rpc('v3.portalSet', [s.data.token, s.data.csrf, false, 'TUTUP']).ok, true);

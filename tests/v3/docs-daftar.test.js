@@ -136,7 +136,7 @@ test('Kebenaran r4: daftar.sync/cert.issue ADMIN sahaja; doc.read ADMIN+URUSETIA
   assert.deepEqual([...P['doc.read']], ['ADMIN', 'URUSETIA']);
   assert.ok(A.includes('v3.docPdf') && A.includes('v3.certIssue'));
   assert.ok(!A.includes('v3.daftarSync'), 'tab AJK boleh disegerak walaupun portal ditutup');
-  const r = g.gsv3HandleRpc_({ action: 'v3.docPdf', args: ['t', 'REG-X0000', 'DAFTAR'] }, { env: { config: { env: 'production' } }, store: g.gsv3MemoryStore_(), newId: p => p + '-1' });
+  const r = g.gsv3HandleRpc_({ action: 'v3.docPdf', args: ['t', 'REG-X0000', 'DAFTAR'] }, { env: { config: { env: 'staging' } }, store: g.gsv3MemoryStore_(), newId: p => p + '-1' });
   assert.equal(r.code, 'FEATURE_DISABLED');
 });
 const STAFF = { email: 'urusetia@contoh.test', role: 'URUSETIA', sub: '100000000000000000009' };

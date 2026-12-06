@@ -68,7 +68,8 @@
     box.hidden = false;
     S.lastChanged = batchId || '';
   }
-  function report(title, detail, tone, batchId) { outcome(title, detail, tone, batchId); toast(title, tone === 'ok' ? 'ok' : tone === 'bad' ? '' : tone); }
+  // 6 Dis: ralat kini memaparkan SEBAB dalam toast (sebelum ini hanya tajuk, contoh "Status tidak ditukar").
+  function report(title, detail, tone, batchId) { outcome(title, detail, tone, batchId); toast(tone === 'bad' && detail ? title + ': ' + detail : title, tone === 'ok' ? 'ok' : tone === 'bad' ? '' : tone); }
   function busy(btn, on) { if (!btn) return; btn.classList.toggle('is-busy', on); btn.disabled = on; }
 
   /* ---------------- Pengangkutan RPC ---------------- */
@@ -357,6 +358,11 @@
   }
 
   async function changeStatus(b, to) {
+    // 6 Dis: semak awal di pelayar supaya sebab jelas sebelum dialog pengesahan (pelayan tetap menyemak semula).
+    if (to === 'OPEN' && b.registrationClosesAt && Date.now() >= gsv3ParseMyt_(String(b.registrationClosesAt))) {
+      report('Tidak boleh buka semula', 'Tarikh tutup pendaftaran (' + fmtDate(b.registrationClosesAt) + ') telah berlalu. Tekan Sunting dan tetapkan tarikh pendaftaran baharu dahulu', 'bad', b.batchId);
+      return;
+    }
     const text = {
       OPEN: [b.status === 'DRAFT' ? 'Batch akan diterbitkan. Penjaga boleh mendaftar dalam tempoh pendaftaran.' : 'Pendaftaran akan dibuka semula.', 'Tempoh: ' + fmtRange(b.registrationOpensAt, b.registrationClosesAt)],
       CLOSED: ['Pendaftaran baharu akan ditolak serta-merta. Rekod sedia ada tidak terjejas.'],

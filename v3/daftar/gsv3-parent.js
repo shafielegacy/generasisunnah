@@ -543,6 +543,8 @@
 
   /* ---------------- Mula ---------------- */
   function init() {
+    if (QA_CFG) { $('#envText').textContent = 'MOD QA · deployment staging berasingan · batch [QA] sahaja · data ujian'; }
+    else if (!DEMO && CFG.env === 'production') { $('#envRibbon').hidden = true; }
     if (DEMO) {
       $('#envChip').hidden = false; $('#envChip').textContent = 'DEMO'; $('#envChip').classList.add('demo');
       $('#envRibbon').classList.add('demo'); $('#envText').textContent = 'MOD DEMO · data rekaan sahaja · tiada sambungan Google';

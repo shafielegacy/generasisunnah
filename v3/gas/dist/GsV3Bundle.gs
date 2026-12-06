@@ -1,6 +1,6 @@
 /* Generasi Sunnah V3 STAGING — himpunan pelayan (dijana, JANGAN sunting terus; sunting v3/gas/*.js).
  * Tampal ke: spreadsheet "GS V3 STAGING" > Extensions > Apps Script (projek TERIKAT). BUKAN projek GS26.
- * Kandungan sha256/16: f72e2eb53b2ea603
+ * Kandungan sha256/16: ab44c6ab0bd98fd8
  */
 // ===== GsV3Schema.js =====
 /**
@@ -2081,7 +2081,9 @@ const GSV3_AUTH = Object.freeze({
  * yang terasing: GSV3_ENV=staging DAN Script Property GSV3_PARENT_PORTAL=qa, dan hanya untuk batch "[QA] ...".
  * Melepaskan ke production memerlukan perubahan kod + OWNER GO (bukan suis runtime).
  */
-const GSV3_FEATURES = Object.freeze({ parentPortal: false, parentPortalStagingQa: true });
+// 6 Dis 2026: OWNER GO Burn ("buat je terus kat live page"): portal hidup di production. Pendaftaran baharu kekal
+// TERTUTUP sehingga ADMIN menekan Buka di Pentadbir (META PARENT_REG_OPEN, lalai TUTUP, gagal tertutup).
+const GSV3_FEATURES = Object.freeze({ parentPortal: true, parentPortalStagingQa: true });
 /** Portal ibu bapa hidup? Gagal tertutup: hanya staging + suis QA eksplisit. Production SENTIASA false. */
 function gsv3ParentEnabled_(config) {
   if (!config) return false;

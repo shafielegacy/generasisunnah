@@ -203,11 +203,11 @@ test('tiada rahsia, URL /exec GS26/UPKK, client ID atau token UPKK dalam fail V3
   const walk = d => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).forEach(e => e.isDirectory() ? walk(d + '/' + e.name) : files.push(d + '/' + e.name));
   walk('v3');
   const all = files.map(f => read(f)).join('\n');
-  // Satu-satunya URL /exec yang dibenarkan: web app V3 (projek terikat sheet V3) dalam v3/admin/gsv3-config.js.
+  // Satu-satunya URL /exec yang dibenarkan: web app V3 (projek terikat sheet V3) dalam config Pentadbir dan (6 Dis) portal ibu bapa.
   const V3_EXEC = 'https://script.google.com/macros/s/AKfycbxrgXXgaVRBNVpDUW_48cHySD923iaXudSTL6TIHXA1r8pgHmUL-dKfiUxiw7_9J0wE_A/exec';
   for (const f of files) {
     const hits = read(f).match(/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+/g) || [];
-    for (const h of hits) assert(f === 'v3/admin/gsv3-config.js' && 'https://' + h + '/exec' === V3_EXEC, 'URL deployment /exec tidak dibenarkan dalam ' + f + ': ' + h);
+    for (const h of hits) assert(['v3/admin/gsv3-config.js', 'v3/daftar/gsv3-parent-config.js'].includes(f) && 'https://' + h + '/exec' === V3_EXEC, 'URL deployment /exec tidak dibenarkan dalam ' + f + ': ' + h);
   }
   assert(!all.includes('AKfycby5gwUQ3r-MTpGE3SHJCD4EkcnYc6AFLK'), 'ID deployment GS26 production tiada dalam V3');
   assert(!/GOCSPX-|client_secret\s*[:=]\s*['"][^'"]{8,}/.test(all), 'tiada client secret');
