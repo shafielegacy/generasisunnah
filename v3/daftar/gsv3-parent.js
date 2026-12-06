@@ -508,7 +508,9 @@
         reg.status !== 'CANCELLED' ? el('div', { class: 'pr-docs' },
           el('button', { type: 'button', class: 'btn btn-outline btn-sm', 'data-doc': 'DAFTAR', text: 'Slip daftar (PDF)', onclick: e => downloadDoc(reg, 'DAFTAR', e.currentTarget) }),
           reg.receiptNo ? el('button', { type: 'button', class: 'btn btn-outline btn-sm', 'data-doc': 'RESIT', text: 'Resit (PDF)', onclick: e => downloadDoc(reg, 'RESIT', e.currentTarget) }) : null,
-          reg.certificateNo ? el('button', { type: 'button', class: 'btn btn-primary btn-sm', 'data-doc': 'SIJIL', text: 'Sijil (PDF)', onclick: e => downloadDoc(reg, 'SIJIL', e.currentTarget) }) : null) : null)))));
+          reg.certificateNo ? el('button', { type: 'button', class: 'btn btn-primary btn-sm', 'data-doc': 'SIJIL', text: 'Sijil (PDF)', onclick: e => downloadDoc(reg, 'SIJIL', e.currentTarget) }) : null) : null,
+        // 7 Dis: beritahu ibu bapa bila sijil akan muncul di sini.
+        reg.status === 'CONFIRMED' && !reg.certificateNo ? el('p', { class: 'help pr-cert-wait', text: 'Sijil akan tersedia di sini selepas program, setelah urusetia mengesahkan kehadiran.' }) : null)))));
   }
   /** r4: simpan PDF base64 sebagai fail (blob: URL setempat, dibatalkan selepas klik). */
   /* 6 Dis: PDF dimuat turun DAN pautan "Buka" dipapar di sebelah butang; ralat dipapar di situ juga (toast tersorok di belakang dialog). */

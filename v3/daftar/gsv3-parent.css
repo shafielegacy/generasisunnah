@@ -162,3 +162,7 @@ dialog.bm-sheet[open]{animation:prSheet .28s var(--ease) both}
 }
 /* r4: butang dokumen PDF dalam Rekod Anak Saya */
 .pr-docs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+
+/* 7 Dis: panduan rekod/sijil pada halaman log masuk */
+.pr-login-info{margin:12px 0 4px;padding:10px 14px;border-radius:12px;border-left:3px solid var(--accent,#a78bfa);background:color-mix(in srgb,var(--accent,#a78bfa) 10%,transparent);font-size:14px;line-height:1.5}
+.pr-cert-wait{margin:6px 0 0;font-style:italic}
