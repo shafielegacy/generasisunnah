@@ -220,3 +220,7 @@ Memerlukan OWNER: spreadsheet QA + skrip terikat, Script Properties, persetujuan
 - Login Admin + Urusetia PASS selepas deploy. Portal ibu bapa kekal DIKUNCI.
 - Rollback: deployment → Version 2 (serasi dengan sheet yang telah dimigrasi).
 - Masih belum: QA Google sebenar, slip Drive sebenar, konkurensi GAS sebenar, tab DAFTAR V3 untuk AJK, slip/resit/sijil V3, urusetia bantu pendaftaran, final OWNER GO. Butiran: [GS_STATUS_TERKINI_2026-11-29.md](GS_STATUS_TERKINI_2026-11-29.md).
+
+## 12. r4 live (6 Dis 2026)
+
+Diteruskan dalam [GS_V3_R4_MILESTONE_2026-12-06.md](GS_V3_R4_MILESTONE_2026-12-06.md): GAS Version 4, projek Cloud 754338451375 + Drive API, portal hidup (suis Buka), DAFTAR V3, PDF, Bantu daftar.
