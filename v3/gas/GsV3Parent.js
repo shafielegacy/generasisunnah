@@ -52,7 +52,8 @@ function gsv3NextNoUnlocked_(ctx, batchId, kind) {
   if (!Number.isInteger(seq) || seq < 0) throw GsV3Error('INTEGRITY', 'Kaunter nombor rosak. Tiada perubahan dibuat.');
   const field = kind === 'D' ? 'registrationNo' : 'receiptNo';
   const used = {};
-  ctx.store.list('REGISTRATIONS').forEach(function (r) { if (r[field]) used[String(r[field])] = true; });
+  if (kind === 'S') ctx.store.list('CERTIFICATES').forEach(function (c) { if (c.certificateNo) used[String(c.certificateNo)] = true; });
+  else ctx.store.list('REGISTRATIONS').forEach(function (r) { if (r[field]) used[String(r[field])] = true; });
   if (kind === 'R') ctx.store.list('PAYMENTS').forEach(function (p) { if (p.receiptNo) used[String(p.receiptNo)] = true; });
   let no;
   do { seq++; no = gsv3PermanentNo_(batchId, kind, seq); } while (used[no]);

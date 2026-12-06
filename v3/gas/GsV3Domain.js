@@ -45,7 +45,11 @@ const GSV3_PERMISSIONS = Object.freeze({
   'payment.decide': ['ADMIN'],
   'ops.recover': ['ADMIN'],
   // r3.1: suis global Buka/Tutup pendaftaran ibu bapa (Pentadbir).
-  'portal.toggle': ['ADMIN']
+  'portal.toggle': ['ADMIN'],
+  // r4: tab DAFTAR V3 (AJK), dokumen PDF, sijil.
+  'daftar.sync': ['ADMIN'],
+  'doc.read': ['ADMIN', 'URUSETIA'],
+  'cert.issue': ['ADMIN']
 });
 
 /** Ralat domain dengan kod mesin + mesej BM + ralat medan pilihan. */

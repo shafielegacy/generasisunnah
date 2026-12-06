@@ -109,6 +109,70 @@ function gsv3GasSlips_() {
   });
 }
 
+/**
+ * r4: tulis semula tab DAFTAR V3 (spreadsheet V3 terikat SAHAJA; skop spreadsheets.currentonly).
+ * Tab dilindungi "amaran sahaja" supaya AJK tahu ia salinan baca sahaja. Dipanggil di luar kunci perkhidmatan.
+ */
+function gsv3GasDaftarSink_(rows, updatedAt) {
+  const ss = gsv3OpenBoundSpreadsheet_(gsv3Config_());
+  gsv3AssertNotProductionSheet_(ss);
+  let sh = ss.getSheetByName(GSV3_DAFTAR_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(GSV3_DAFTAR_SHEET, 0);
+    sh.protect().setDescription('DAFTAR V3: salinan automatik daripada sistem V3. Jangan sunting; perubahan akan ditimpa.').setWarningOnly(true);
+  }
+  const width = rows[0].length;
+  sh.getRange(1, 1, Math.max(sh.getMaxRows(), rows.length), Math.max(sh.getMaxColumns(), width)).clearContent();
+  if (sh.getMaxColumns() < width) sh.insertColumnsAfter(sh.getMaxColumns(), width - sh.getMaxColumns());
+  const range = sh.getRange(1, 1, rows.length, width);
+  range.setNumberFormat('@');
+  range.setValues(rows);
+  sh.getRange(1, 1, 1, width).setFontWeight('bold').setBackground('#ece8ff');
+  sh.setFrozenRows(1);
+  sh.getRange(1, 1).setNote('Dikemas kini automatik: ' + updatedAt + '. Sumber: jadual V3_*. Jangan sunting tab ini.');
+}
+/** r4: HTML -> PDF dalam GAS (tiada Drive, tiada e-mel). */
+function gsv3GasPdf_(html, name) {
+  const blob = Utilities.newBlob(html, 'text/html', 'doc.html').getAs('application/pdf').setName(name);
+  return { name: name, base64: Utilities.base64Encode(blob.getBytes()) };
+}
+/**
+ * r4: jenama dokumen. Logo/tandatangan diambil dari URL HTTPS dalam Script Properties (atau logo laman), dicache 6 jam.
+ * GSV3_DOC_LOGO_URL, GSV3_DOC_SIGNATURE_URL, GSV3_DOC_SIGNER_NAME, GSV3_DOC_SIGNER_TITLE (semua pilihan).
+ */
+function gsv3GasBrand_() {
+  const props = PropertiesService.getScriptProperties();
+  const cache = CacheService.getScriptCache();
+  const fetchImg = function (url, key) {
+    if (!/^https:\/\/[^\s]+\.(png|jpe?g)(\?[^\s]*)?$/i.test(String(url || ''))) return '';
+    const hit = cache.get(key + url.length);
+    if (hit) return hit;
+    try {
+      const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true });
+      if (r.getResponseCode() !== 200) return '';
+      const bytes = r.getContent();
+      if (bytes.length > 70000) return '';
+      const mime = /\.png/i.test(url) ? 'image/png' : 'image/jpeg';
+      const uri = 'data:' + mime + ';base64,' + Utilities.base64Encode(bytes);
+      cache.put(key + url.length, uri, 21600);
+      return uri;
+    } catch (_) { return ''; }
+  };
+  return {
+    logo: fetchImg(props.getProperty('GSV3_DOC_LOGO_URL') || 'https://shafielegacy.github.io/generasisunnah/sl-logo.png', 'DOCLOGO'),
+    signature: fetchImg(props.getProperty('GSV3_DOC_SIGNATURE_URL'), 'DOCSIG'),
+    signerName: String(props.getProperty('GSV3_DOC_SIGNER_NAME') || '').slice(0, 80),
+    signerTitle: String(props.getProperty('GSV3_DOC_SIGNER_TITLE') || '').slice(0, 80)
+  };
+}
+/** r4: jalankan dari editor untuk mencipta/menyegarkan tab DAFTAR V3 serta-merta. */
+function gsv3DaftarSyncNow() {
+  const deps = gsv3GasDeps_();
+  const rows = gsv3DaftarRows_(deps.store);
+  gsv3GasDaftarSink_(rows, gsv3FormatMyt_(Date.now()));
+  return 'DAFTAR V3 dikemas kini: ' + (rows.length - 1) + ' rekod.';
+}
+
 function gsv3GasLock_() {
   return { withLock: function (fn) {
     const lock = LockService.getScriptLock();
@@ -128,6 +192,9 @@ function gsv3GasDeps_() {
     sha256Hex: function (s) { return gsv3HexOf_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8)); },
     qaMode: config.qaMode,
     slips: gsv3ParentEnabled_(config) ? gsv3GasSlips_() : null,
+    daftarSink: gsv3GasDaftarSink_,
+    pdf: gsv3GasPdf_,
+    brand: gsv3GasBrand_,
     newId: function (prefix) { return prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 20).toUpperCase(); },
     logError: function (e) { console.error('GSV3 ' + (e && e.stack || e)); }
   };
