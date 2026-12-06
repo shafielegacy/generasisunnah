@@ -20,7 +20,8 @@
   // r4: ?qa=1 -> endpoint QA yang ditetapkan dalam config (deployment staging berasingan; batch [QA] sahaja).
   const QA = new URLSearchParams(location.search).get('qa') === '1' && ENDPOINT_RE.test(String(CFG.qaEndpoint || ''));
   const API = QA ? CFG.qaEndpoint : String(CFG.endpoint || '');
-  const PAY_UI = DEMO || QA || CFG.env === 'staging';
+  // 6 Dis (GO Burn): portal ibu bapa hidup di production, jadi Semak bayaran + Bantu daftar dipaparkan di semua persekitaran (pelayan tetap menyemak peranan).
+  const PAY_UI = true;
   const $ = s => document.querySelector(s);
   const $$ = s => Array.from(document.querySelectorAll(s));
   const S = { token: '', csrf: '', role: '', email: '', qa: false, batches: [], filter: 'ALL', q: '', pendingGoogle: null, googleAttempts: [], preparing: null, refreshTimer: 0, busy: false, gisReady: false, lastChanged: '' };
