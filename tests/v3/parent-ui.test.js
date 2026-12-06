@@ -301,6 +301,27 @@ async function fillToReview(page, { allergy = 'TIDAK', slip = png(1200, 900), sl
     });
   }
 
+  await test('6 Dis: butang yang memanggil pelayan papar pemutar + bar muat dan dikunci sehingga jawapan tiba', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await ctx.newPage();
+    await page.route('**/*', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
+    await page.goto(base + '/v3/daftar/?demo=1');
+    await page.waitForFunction(() => window.GSV3_DEMO);
+    await page.evaluate(() => {
+      const orig = window.GSV3_DEMO.rpc;
+      Object.defineProperty(window, 'GSV3_DEMO', { value: Object.freeze(Object.assign({}, window.GSV3_DEMO, { rpc: b => new Promise(res => setTimeout(() => res(orig(b)), 800)) })) });
+    });
+    const btn = page.locator('[data-demo-id]').first();
+    await btn.waitFor(); await page.waitForSelector('[data-demo-id]:not([disabled])');
+    await btn.click();
+    await page.waitForSelector('html.gs-loading');
+    const busy = await page.evaluate(() => { const b = document.querySelector('.gs-auto-busy, .is-busy'); return b ? { dis: b.disabled, aria: b.getAttribute('aria-busy') } : null; });
+    assert.ok(busy, 'butang tidak ditanda sibuk');
+    assert.equal(busy.dis, true);
+    await page.waitForFunction(() => !document.documentElement.classList.contains('gs-loading'), null, { timeout: 8000 });
+    assert.equal(await page.locator('.gs-spin').count(), 0);
+    await ctx.close();
+  });
   await test('Tiada endpoint & bukan demo: portal dikunci, tiada panggilan rangkaian; ?demo=1 tidak memuat Google', async () => {
     const { ctx, page, errors, external } = await openPage({ query: '', config: 'window.GSV3_PARENT_CONFIG=Object.freeze({env:"staging",endpoint:""});' });
     await page.waitForSelector('#configNote:not([hidden])');

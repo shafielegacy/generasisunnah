@@ -54,7 +54,29 @@
   }
 
   /* ---------------- RPC ---------------- */
+  /* 6 Dis (Burn): setiap butang yang memanggil pelayan papar pemutar + bar muat di atas, dan dikunci sehingga jawapan tiba. */
+  const LOAD = { n: 0, btn: null, at: 0, own: null };
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b) { LOAD.btn = b; LOAD.at = Date.now(); } }, true);
+  function loadStart() {
+    LOAD.n++; document.documentElement.classList.add('gs-loading');
+    const b = LOAD.btn;
+    if (!LOAD.own && b && b.isConnected && Date.now() - LOAD.at < 1500 && !b.classList.contains('is-busy')) {
+      LOAD.own = b; b.dataset.autoDis = b.disabled ? '1' : ''; b.disabled = true;
+      b.classList.add('gs-auto-busy'); b.setAttribute('aria-busy', 'true');
+      const sp = document.createElement('span'); sp.className = 'gs-spin'; sp.setAttribute('aria-hidden', 'true'); b.prepend(sp);
+    }
+  }
+  function loadEnd() {
+    LOAD.n = Math.max(0, LOAD.n - 1); if (LOAD.n) return;
+    document.documentElement.classList.remove('gs-loading');
+    const b = LOAD.own; LOAD.own = null; LOAD.btn = null;
+    if (b) { b.querySelectorAll(':scope > .gs-spin').forEach(s => s.remove()); b.classList.remove('gs-auto-busy'); b.removeAttribute('aria-busy'); if (!b.dataset.autoDis) b.disabled = false; delete b.dataset.autoDis; }
+  }
   async function rpcRaw(requestId, action, args, timeoutMs) {
+    loadStart();
+    try { return await rpcNet(requestId, action, args, timeoutMs); } finally { loadEnd(); }
+  }
+  async function rpcNet(requestId, action, args, timeoutMs) {
     const body = { action, args, requestId };
     if (DEMO) return window.GSV3_DEMO.rpc(body);
     if (!ENDPOINT) return { ok: false, code: 'NOT_CONFIGURED', error: 'Portal pendaftaran belum dibuka.' };
