@@ -14,6 +14,13 @@
   <link rel="stylesheet" href="./assets/gs-v3.css?v=20261205-nav-4">
   <script>/* Pintasan pentadbir: #/pentadbir atau #/admin -> Pengurus Batch V3 (laman berasingan; tiada kod V3 dimuat di sini). */(function(){function go(){var h=location.hash;if(h==='#/pentadbir'||h==='#/admin')location.replace('./v3/admin/');}go();window.addEventListener('hashchange',go);})();</script>
   <script defer src="./assets/gs-v2.js?v=20261130-daftar-2"></script>
+  <style>
+    .parent-entry { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.25rem 2rem; padding: clamp(1.25rem, 4vw, 2.5rem); text-align: start; border-inline-start: 4px solid var(--accent); }
+    .parent-entry > div { flex: 1 1 28rem; }
+    .parent-entry h2 { margin: .25rem 0 .5rem; }
+    .parent-entry p { max-width: 64ch; }
+    @media (max-width: 540px) { .parent-entry > a { width: 100%; } }
+  </style>
 </head>
 <body>
   <a class="skip" href="#main">Langkau ke kandungan</a>
@@ -83,6 +90,15 @@
       </div>
 
       <div class="wrap stack-xl">
+        <section class="step parent-entry" aria-labelledby="h-daftar-baharu" id="daftarBaharu">
+          <div>
+            <p class="kicker">Batch 3 dan seterusnya</p>
+            <h2 id="h-daftar-baharu">Portal Ibu Bapa</h2>
+            <p>Apabila pendaftaran dibuka, gunakan akaun Google anda untuk mendaftarkan anak. Masuk semula dengan akaun yang sama untuk menyemak rekod anak.</p>
+          </div>
+          <a id="ctaDaftarBaharu" class="btn btn-primary" href="./v3/daftar/">Buka Portal Ibu Bapa <span aria-hidden="true">→</span></a>
+        </section>
+
         <section aria-labelledby="h-jadual">
           <div class="section-head">
             <div><p class="kicker">Jadual</p><h2 id="h-jadual">Dua batch, empat hari</h2></div>
@@ -139,20 +155,6 @@
           </ol>
         </section>
 
-        <section aria-labelledby="h-daftar-baharu" id="daftarBaharu">
-          <div class="section-head">
-            <div><p class="kicker">Baharu · Batch 3 dan seterusnya</p><h2 id="h-daftar-baharu">Pendaftaran ibu bapa dengan Google</h2></div>
-          </div>
-          <ol class="steps steps-1">
-            <li class="step">
-              <span class="step-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
-              <span class="step-n">1</span>
-              <h3>Log masuk Google, isi borang, muat naik slip</h3>
-              <p>Pendaftaran Batch 3 dan seterusnya dibuat di halaman baharu. Pendaftaran Batch 2 dan check-in di atas tidak berubah. Jika pendaftaran belum dibuka, halaman itu akan memaklumkannya.</p>
-              <a id="ctaDaftarBaharu" class="btn btn-primary step-cta" href="./v3/daftar/">Buka pendaftaran baharu</a>
-            </li>
-          </ol>
-        </section>
 
         <section aria-labelledby="h-kuota-mini">
           <div class="section-head">
