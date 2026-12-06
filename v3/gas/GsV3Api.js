@@ -42,20 +42,21 @@ const GSV3_ACTIONS = Object.freeze({
   // r4
   'v3.daftarSync': [2, 'mutate'],
   'v3.docPdf': [3, 'session'],
-  'v3.certIssue': [4, 'mutate']
+  'v3.certIssue': [4, 'mutate'],
+  'v3.assistSubmit': [4, 'mutate']
 });
 
 const GSV3_PARENT_ACTIONS = Object.freeze(['v3.publicBatches', 'v3.parentProfile', 'v3.myRecords', 'v3.parentHold', 'v3.regSubmit', 'v3.slipReupload',
-  'v3.payList', 'v3.payDetail', 'v3.slipView', 'v3.payApprove', 'v3.payReject', 'v3.opsList', 'v3.opsAbandon', 'v3.docPdf', 'v3.certIssue']);
+  'v3.payList', 'v3.payDetail', 'v3.slipView', 'v3.payApprove', 'v3.payReject', 'v3.opsList', 'v3.opsAbandon', 'v3.docPdf', 'v3.certIssue', 'v3.assistSubmit']);
 /** r4: selepas mutasi ini berjaya, tab DAFTAR V3 disegerakkan (gagal senyap). */
-const GSV3_DAFTAR_TRIGGERS = Object.freeze(['v3.regSubmit', 'v3.slipReupload', 'v3.payApprove', 'v3.payReject', 'v3.certIssue']);
+const GSV3_DAFTAR_TRIGGERS = Object.freeze(['v3.regSubmit', 'v3.slipReupload', 'v3.payApprove', 'v3.payReject', 'v3.certIssue', 'v3.assistSubmit']);
 /** Tindakan yang membawa slip (base64) dan dibenarkan badan besar (<= GSV3_BIG_BODY). Lain-lain kekal <= 16 KB. */
-const GSV3_BIG_ACTIONS = Object.freeze(['v3.regSubmit', 'v3.slipReupload']);
+const GSV3_BIG_ACTIONS = Object.freeze(['v3.regSubmit', 'v3.slipReupload', 'v3.assistSubmit']);
 const GSV3_BIG_BODY = 7200000; // 5 MB fail -> ~6.99 MB base64 + borang
 /** Had kadar per akaun: [baldi, had, tetingkap saat]. */
 const GSV3_ACTOR_LIMITS = Object.freeze({
   'v3.parentHold': ['HOLD', 30, 600], 'v3.regSubmit': ['SUBMIT', 12, 600], 'v3.slipReupload': ['REUP', 12, 600],
-  'v3.slipView': ['SLIPVIEW', 200, 600], 'v3.docPdf': ['DOCPDF', 60, 600], 'v3.daftarSync': ['DAFTAR', 30, 600], 'v3.payApprove': ['DECIDE', 300, 600], 'v3.payReject': ['DECIDE', 300, 600]
+  'v3.slipView': ['SLIPVIEW', 200, 600], 'v3.docPdf': ['DOCPDF', 60, 600], 'v3.assistSubmit': ['ASSIST', 60, 600], 'v3.daftarSync': ['DAFTAR', 30, 600], 'v3.payApprove': ['DECIDE', 300, 600], 'v3.payReject': ['DECIDE', 300, 600]
 });
 
 function gsv3HandleRpc_(input, deps) {
@@ -119,6 +120,7 @@ function gsv3HandleRpc_(input, deps) {
       case 'v3.daftarSync': data = gsv3SvcDaftarSync_(ctx); break;
       case 'v3.docPdf': data = gsv3SvcDocPdf_(ctx, args[1], args[2]); break;
       case 'v3.certIssue': data = gsv3SvcCertIssue_(ctx, args[2], args[3]); break;
+      case 'v3.assistSubmit': data = gsv3SvcAssistSubmit_(ctx, args[2], args[3]); break;
     }
     if (GSV3_DAFTAR_TRIGGERS.indexOf(action) >= 0 && !(data && data.duplicate)) gsv3DaftarAfterMutate_(deps);
     return { ok: true, data: data };

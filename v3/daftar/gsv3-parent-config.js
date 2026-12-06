@@ -4,5 +4,7 @@
 // localStorage 'gsv3QaEndpoint' kepada URL /exec deployment STAGING (localhost sahaja; diabaikan di laman awam).
 window.GSV3_PARENT_CONFIG = Object.freeze({
   env: 'staging',
-  endpoint: ''
+  endpoint: '',
+  // r4: deployment QA berasingan; digunakan HANYA dengan ?qa=1 (pelayan QA menerima batch [QA] sahaja).
+  qaEndpoint: ''
 });

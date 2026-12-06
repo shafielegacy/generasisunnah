@@ -120,6 +120,34 @@ const noOverflow = page => page.evaluate(() => document.documentElement.scrollWi
     await ctx.close();
   });
 
+  await test('r4 ADMIN: PDF slip/resit dimuat turun; sijil pengecualian melalui dialog bernombor (sebab wajib); tab DAFTAR V3 disegerak', async () => {
+    const { ctx, page, errors } = await openPage();
+    await loginAs(page, 'admin');
+    await page.click('#daftarSyncBtn');
+    await page.waitForFunction(() => window.GSV3_DEMO_DAFTAR && window.GSV3_DEMO_DAFTAR.rows.length > 1);
+    const head = await page.evaluate(() => window.GSV3_DEMO_DAFTAR.rows[0].slice(0, 3));
+    assert.deepEqual(head, ['No. Daftar', 'Batch', 'Status']);
+    await payBtn(page).click(); await page.waitForSelector('.pay-row');
+    await page.locator('.pay-row').first().click();
+    await page.waitForSelector('[data-act="approve"]');
+    await page.locator('[data-act="approve"]').click();
+    await page.waitForSelector('#payDetail [data-doc="RESIT"]');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#payDetail [data-doc="RESIT"]')]);
+    assert.match(dl.suggestedFilename(), /^GS27-B\d\d-R\d{3}\.pdf$/);
+    const buf = fs.readFileSync(await dl.path()); assert.equal(buf.slice(0, 5).toString(), '%PDF-');
+    await page.click('#payDetail [data-act="cert"]');
+    await page.waitForSelector('#certDlg[open]');
+    await page.click('#certOk');
+    assert.equal(await page.isVisible('#certDlg [data-err="reason"]'), true, 'sebab wajib');
+    await page.fill('#certReason', 'Hadir hari pertama tetapi tidak sempat imbas (sah urusetia).');
+    await page.click('#certOk');
+    await page.waitForSelector('#payDetail [data-doc="SIJIL"]');
+    assert.match(await page.locator('#payDetail [data-doc="SIJIL"]').innerText(), /GS27-B\d\d-S001/);
+    assert.equal(await page.evaluate(() => window.__calls.filter(a => a === 'v3.certIssue').length), 1);
+    await shot(page, 'admin-pay-r4-docs-desktop');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
   await test('URUSETIA: tiada butang Semak bayaran; panggilan terus v3.payList ditolak FORBIDDEN', async () => {
     const { ctx, page } = await openPage();
     await loginAs(page, 'urusetia');

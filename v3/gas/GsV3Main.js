@@ -206,7 +206,7 @@ function doPost(e) {
     const raw = e && e.postData && String(e.postData.contents || '');
     // r3: had 16 KB kekal untuk semua tindakan; hanya tindakan slip (GSV3_BIG_ACTIONS) dibenarkan sehingga ~7 MB.
     if (!raw || raw.length > GSV3_BIG_BODY) return out({ ok: false, code: 'VALIDATION', error: 'Permintaan tidak sah.' });
-    if (raw.length > 16384 && !/^\{"action":"v3\.(regSubmit|slipReupload)"/.test(raw)) return out({ ok: false, code: 'VALIDATION', error: 'Permintaan terlalu besar.' });
+    if (raw.length > 16384 && !/^\{"action":"v3\.(regSubmit|slipReupload|assistSubmit)"/.test(raw)) return out({ ok: false, code: 'VALIDATION', error: 'Permintaan terlalu besar.' });
     let input;
     try { input = JSON.parse(raw); } catch (_) { return out({ ok: false, code: 'VALIDATION', error: 'JSON tidak sah.' }); }
     if (input && typeof input === 'object' && !Array.isArray(input)) input.bodyLength = raw.length;
@@ -259,6 +259,8 @@ function gsv3SetupStaging() {
  * semula atau menulis data sedia ada. Gagal tertutup jika header sedia ada bukan awalan tepat skema r3.
  * Serasi ke belakang: kod r2 hanya membaca lajur awal, jadi rollback ke versi deployment lama selamat.
  */
+/** r4 (6 Dis 2026): migrasi yang sama (tambah lajur REGISTRATIONS.assistedBy). Selamat dijalankan berulang kali. */
+function gsv3MigrateSchemaR4() { return gsv3MigrateSchemaR3(); }
 function gsv3MigrateSchemaR3() {
   const config = gsv3Config_();
   const ss = gsv3OpenBoundSpreadsheet_(config);

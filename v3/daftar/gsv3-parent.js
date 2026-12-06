@@ -13,7 +13,9 @@
   const ENDPOINT_RE = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
   // QA: endpoint staging hanya boleh ditetapkan pada localhost (laman awam mengabaikannya).
   const QA_ENDPOINT = LOCAL_HOST ? (() => { try { return localStorage.getItem('gsv3QaEndpoint') || ''; } catch (_) { return ''; } })() : '';
-  const ENDPOINT = ENDPOINT_RE.test(String(CFG.endpoint || '')) ? CFG.endpoint : ENDPOINT_RE.test(QA_ENDPOINT) ? QA_ENDPOINT : '';
+  // r4: ?qa=1 menggunakan endpoint QA yang DITETAPKAN dalam config (bukan input pengguna). Pelayan QA hanya menerima batch [QA].
+  const QA_CFG = new URLSearchParams(location.search).get('qa') === '1' && ENDPOINT_RE.test(String(CFG.qaEndpoint || '')) ? CFG.qaEndpoint : '';
+  const ENDPOINT = QA_CFG || (ENDPOINT_RE.test(String(CFG.endpoint || '')) ? CFG.endpoint : ENDPOINT_RE.test(QA_ENDPOINT) ? QA_ENDPOINT : '');
   const $ = s => document.querySelector(s);
   const $$ = s => Array.from(document.querySelectorAll(s));
   const S = { token: '', csrf: '', email: '', step: 1, maxStep: 1, batches: [], batch: null, hold: null, holdTimer: 0, profile: null,
@@ -475,7 +477,32 @@
           el('p', { class: 'help', text: 'Hantar slip baharu sebelum ' + fmtDate(reg.rejectDeadline) + '. Selepas itu pendaftaran dibatalkan dan tempat dilepaskan.' }),
           el('button', { type: 'button', class: 'btn btn-primary btn-sm btn-3d', 'data-act': 'reupload', text: 'Hantar slip baharu', onclick: () => openReup(reg) })) : null,
         reg.status === 'PENDING_PAYMENT' ? el('p', { class: 'help', text: 'Slip cubaan ' + reg.payments.length + ' sedang disemak oleh admin.' }) : null,
-        reg.payments.length > 1 ? el('p', { class: 'help', text: 'Sejarah slip: ' + reg.payments.map(x => '#' + x.attemptNo + ' ' + (x.status === 'REJECTED' ? 'ditolak' : x.status === 'VERIFIED' ? 'disahkan' : 'menunggu')).join(', ') }) : null)))));
+        reg.payments.length > 1 ? el('p', { class: 'help', text: 'Sejarah slip: ' + reg.payments.map(x => '#' + x.attemptNo + ' ' + (x.status === 'REJECTED' ? 'ditolak' : x.status === 'VERIFIED' ? 'disahkan' : 'menunggu')).join(', ') }) : null,
+        reg.status !== 'CANCELLED' ? el('div', { class: 'pr-docs' },
+          el('button', { type: 'button', class: 'btn btn-outline btn-sm', 'data-doc': 'DAFTAR', text: 'Slip daftar (PDF)', onclick: e => downloadDoc(reg, 'DAFTAR', e.currentTarget) }),
+          reg.receiptNo ? el('button', { type: 'button', class: 'btn btn-outline btn-sm', 'data-doc': 'RESIT', text: 'Resit (PDF)', onclick: e => downloadDoc(reg, 'RESIT', e.currentTarget) }) : null,
+          reg.certificateNo ? el('button', { type: 'button', class: 'btn btn-primary btn-sm', 'data-doc': 'SIJIL', text: 'Sijil (PDF)', onclick: e => downloadDoc(reg, 'SIJIL', e.currentTarget) }) : null) : null)))));
+  }
+  /** r4: simpan PDF base64 sebagai fail (blob: URL setempat, dibatalkan selepas klik). */
+  function savePdf(base64, name) {
+    const bin = atob(String(base64 || '')), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = /^[A-Za-z0-9-]{3,40}\.pdf$/.test(String(name)) ? name : 'dokumen.pdf';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+  /** r4: muat turun PDF (slip daftar / resit / sijil) melalui skrip; dijana atas permintaan, tiada pautan Drive. */
+  async function downloadDoc(reg, kind, btn) {
+    if (btn.disabled) return;
+    const old = btn.textContent; btn.disabled = true; btn.textContent = 'Menjana…';
+    try {
+      const r = await call('v3.docPdf', reg.registrationId, kind);
+      if (!r.ok) { btn.textContent = r.error || 'Gagal'; setTimeout(() => { btn.textContent = old; }, 4000); return; }
+      savePdf(r.data.base64, r.data.fileName);
+      btn.textContent = old;
+    } finally { btn.disabled = false; }
   }
   function openReup(reg) {
     S.reup = { reg, slip: null, key: '' };

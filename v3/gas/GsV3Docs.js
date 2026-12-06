@@ -153,6 +153,10 @@ function gsv3SvcDocPdf_(ctx, registrationId, kind) {
 }
 
 /* ----------------------------- Sijil ----------------------------- */
+function gsv3IssuedCertNo_(ctx, registrationId) {
+  const c = ctx.store.list('CERTIFICATES').find(function (x) { return x.registrationId === registrationId && x.status === 'ISSUED'; });
+  return c ? String(c.certificateNo) : '';
+}
 function gsv3AttendanceDays_(ctx, registrationId) {
   const days = {};
   ctx.store.list('ATTENDANCE_RECORDS').forEach(function (a) { if (a.registrationId === registrationId) days[a.sessionId] = true; });

@@ -49,7 +49,8 @@ const GSV3_PERMISSIONS = Object.freeze({
   // r4: tab DAFTAR V3 (AJK), dokumen PDF, sijil.
   'daftar.sync': ['ADMIN'],
   'doc.read': ['ADMIN', 'URUSETIA'],
-  'cert.issue': ['ADMIN']
+  'cert.issue': ['ADMIN'],
+  'reg.assist': ['ADMIN', 'URUSETIA']
 });
 
 /** Ralat domain dengan kod mesin + mesej BM + ralat medan pilihan. */

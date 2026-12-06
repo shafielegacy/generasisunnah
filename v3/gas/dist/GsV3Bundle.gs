@@ -1,6 +1,6 @@
 /* Generasi Sunnah V3 STAGING — himpunan pelayan (dijana, JANGAN sunting terus; sunting v3/gas/*.js).
  * Tampal ke: spreadsheet "GS V3 STAGING" > Extensions > Apps Script (projek TERIKAT). BUKAN projek GS26.
- * Kandungan sha256/16: 0f6fe02ef6713607
+ * Kandungan sha256/16: 1089361931824ddb
  */
 // ===== GsV3Schema.js =====
 /**
@@ -18,7 +18,7 @@
  *  - Sejarah GS26 (Batch 1/2) diwakili sebagai rekod LEGACY baca-sahaja yang menunjuk
  *    kepada sumber asal; tiada migrasi data live dalam fasa ini.
  */
-const GSV3_SCHEMA_VERSION = 'gsv3-schema-2026-12-05-r3';
+const GSV3_SCHEMA_VERSION = 'gsv3-schema-2026-12-06-r4';
 
 const GSV3_TABLES = Object.freeze({
   PROGRAMMES: {
@@ -53,7 +53,7 @@ const GSV3_TABLES = Object.freeze({
       // r3: borang ibu bapa (snapshot setiap pendaftaran; data kesihatan disimpan di sini, bukan pada profil peserta)
       'registrationNo', 'requestHash', 'school', 'allergyHas', 'allergyDetails', 'healthHas', 'healthDetails',
       'emergencyName', 'emergencyRelationship', 'emergencyPhone', 'consentParticipation', 'consentMedia', 'consentAt',
-      'rejectReason', 'rejectDeadline', 'confirmedAt', 'confirmedBy', 'currentPaymentId', 'version']
+      'rejectReason', 'rejectDeadline', 'confirmedAt', 'confirmedBy', 'currentPaymentId', 'version', 'assistedBy']
   },
   QUOTA_RESERVATIONS: {
     sheet: 'V3_QUOTA_RESERVATIONS', key: 'reservationId',
@@ -215,7 +215,8 @@ const GSV3_PERMISSIONS = Object.freeze({
   // r4: tab DAFTAR V3 (AJK), dokumen PDF, sijil.
   'daftar.sync': ['ADMIN'],
   'doc.read': ['ADMIN', 'URUSETIA'],
-  'cert.issue': ['ADMIN']
+  'cert.issue': ['ADMIN'],
+  'reg.assist': ['ADMIN', 'URUSETIA']
 });
 
 /** Ralat domain dengan kod mesin + mesej BM + ralat medan pilihan. */
@@ -1175,7 +1176,16 @@ function gsv3ParentBatch_(ctx, batchId) {
 function gsv3GuardianOf_(ctx) {
   const sub = ctx.actor && ctx.actor.sub;
   if (!/^\d{5,64}$/.test(String(sub || ''))) throw GsV3Error('AUTH', 'Identiti Google tidak sah.');
-  return ctx.store.list('GUARDIANS').find(function (x) { return String(x.googleSub) === String(sub); }) || null;
+  const list = ctx.store.list('GUARDIANS');
+  const bySub = list.find(function (x) { return String(x.googleSub) === String(sub); });
+  if (bySub) return bySub;
+  // r4: rekod yang didaftarkan oleh urusetia (PENDING_CLAIM) dimiliki oleh e-mel Google ibu bapa (keputusan Burn 6 Dis).
+  // E-mel datang daripada ID token Google yang disahkan (email_verified wajib dalam GsV3Auth).
+  if (ctx.actor.role === 'PARENT' && ctx.actor.email) {
+    const em = String(ctx.actor.email).toLowerCase();
+    return list.find(function (x) { return x.status === 'PENDING_CLAIM' && String(x.email).toLowerCase() === em; }) || null;
+  }
+  return null;
 }
 function gsv3OwnedParticipantIds_(ctx, guardian) {
   if (!guardian) return [];
@@ -1235,7 +1245,7 @@ function gsv3OpIdFor_(ctx, kind, key) { return 'OP-' + ctx.sha256Hex(kind + '|' 
 /* ----------------------------- Paparan ----------------------------- */
 function gsv3PaymentPublicView_(p) {
   // TIADA proofFileId / sha / bait mentah.
-  return { paymentId: p.paymentId, attemptNo: Number(p.attemptNo || 1), status: p.status, amountSen: Number(p.amountSen),
+  return { paymentId: p.paymentId, attemptNo: Number(p.attemptNo || 1), status: p.status, amountSen: Number(p.amountSen), method: p.method === 'CASH' ? 'CASH' : 'SLIP',
     payerName: p.payerName, paidOn: p.paidOn, reference: p.transactionRef, proofMime: p.proofMime, createdAt: p.createdAt,
     rejectReason: p.status === 'REJECTED' ? String(p.rejectReason || '') : '', receiptNo: p.status === 'VERIFIED' ? String(p.receiptNo || '') : '' };
 }
@@ -1247,7 +1257,8 @@ function gsv3ParentRegView_(ctx, reg, batch) {
     startAt: b.startAt || '', endAt: b.endAt || '', venue: b.venue || '',
     status: reg.status, statusLabel: GSV3_REG_STATUS_LABELS[reg.status] || reg.status, feeSen: Number(reg.feeSenAtRegistration),
     receiptNo: reg.status === 'CONFIRMED' ? String(reg.receiptNo || '') : '', rejectReason: reg.status === 'PAYMENT_REJECTED' ? String(reg.rejectReason || '') : '',
-    rejectDeadline: reg.status === 'PAYMENT_REJECTED' ? String(reg.rejectDeadline || '') : '', createdAt: reg.createdAt, payments: pays };
+    rejectDeadline: reg.status === 'PAYMENT_REJECTED' ? String(reg.rejectDeadline || '') : '', createdAt: reg.createdAt, payments: pays,
+    certificateNo: gsv3IssuedCertNo_(ctx, reg.registrationId) };
 }
 
 /* ----------------------------- Senarai batch dibuka (awam) ----------------------------- */
@@ -1325,16 +1336,17 @@ function gsv3SvcParentHold_(ctx, batchId, key) {
  */
 function gsv3SvcRegSubmit_(ctx, payload, key) {
   gsv3ParentReady_(ctx);
-  gsv3Require_(ctx.actor, 'registration.submit');
+  if (!ctx.assist) gsv3Require_(ctx.actor, 'registration.submit'); // r4: laluan urusetia disemak dalam gsv3SvcAssistSubmit_
   if (!gsv3ValidRequestId_(key)) throw GsV3Error('VALIDATION', 'Kunci idempotensi tidak sah.');
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw GsV3Error('VALIDATION', 'Borang tidak sah.');
+  const cash = !!(ctx.assist && ctx.assist.cash);
   gsv3GuardianOf_(ctx);
   const batch0 = gsv3ParentBatch_(ctx, payload.batchId);
   const res = gsv3ValidateParentRegistration_(payload, batch0, ctx.now());
   if (gsv3HasErrors_(res.errors)) throw GsV3Error('VALIDATION', 'Semak semula medan yang ditanda.', res.errors);
-  const slip = gsv3InspectSlip_(payload.slip);
+  const slip = cash ? { mime: '', bytes: 0, ext: '' } : gsv3InspectSlip_(payload.slip);
   const v = res.value;
-  const slipSha = ctx.sha256Hex(payload.slip.base64);
+  const slipSha = cash ? 'CASH' : ctx.sha256Hex(payload.slip.base64);
   const holdKey = payload.holdKey === undefined || payload.holdKey === '' ? '' : payload.holdKey;
   if (holdKey && !gsv3ValidRequestId_(holdKey)) throw GsV3Error('VALIDATION', 'Kunci tempahan tidak sah.');
   const requestHash = ctx.sha256Hex(ctx.actor.sub + '|' + payload.batchId + '|' + gsv3Canonical_(v) + '|' + slip.mime + '|' + slipSha);
@@ -1395,7 +1407,8 @@ function gsv3SvcRegSubmit_(ctx, payload, key) {
       participantId: participant ? participant.participantId : ctx.newId('PRT'), newParticipant: !participant,
       linkId: ctx.newId('LNK'), paymentId: ctx.newId('PAY'), slipMime: slip.mime, slipBytes: slip.bytes, slipSha: slipSha,
       uploadLease: now + GSV3_UPLOAD_LEASE_MS };
-    op = { opId: opId, kind: 'REG_SUBMIT', actorSub: sub, requestHash: requestHash, stage: 'ALLOCATED', refsJson: JSON.stringify(refs), createdAt: gsv3Now_(ctx), updatedAt: gsv3Now_(ctx) };
+    if (cash) { refs.cash = true; delete refs.uploadLease; }
+    op = { opId: opId, kind: ctx.assist ? 'REG_ASSIST' : 'REG_SUBMIT', actorSub: sub, requestHash: requestHash, stage: cash ? 'STORED' : 'ALLOCATED', refsJson: JSON.stringify(refs), createdAt: gsv3Now_(ctx), updatedAt: gsv3Now_(ctx) };
     ctx.store.insert('OPERATIONS', op);
     return { op: op };
   });
@@ -1403,7 +1416,7 @@ function gsv3SvcRegSubmit_(ctx, payload, key) {
 
   /* ---------- Fasa 2: Drive ---------- */
   let op = p1.op, refs = gsv3OpRefs_(op);
-  if (!refs.fileId) {
+  if (!refs.fileId && !refs.cash) {
     const stored = gsv3StoreSlip_(ctx, { opId: opId, batchId: refs.batchId, name: refs.batchId + '_' + refs.registrationId + '_A1.' + slip.ext,
       mime: slip.mime, base64: payload.slip.base64, sha: slipSha });
     op = ctx.lock.withLock(function () {
@@ -1434,7 +1447,7 @@ function gsv3CommitRegistrationUnlocked_(ctx, opId, v, key, requestHash) {
   if (!op) throw GsV3Error('INTEGRITY', 'Jurnal operasi hilang.');
   const refs = gsv3OpRefs_(op);
   if (op.stage === 'COMMITTED') return ctx.store.get('REGISTRATIONS', refs.registrationId);
-  if (op.stage !== 'STORED' || !refs.fileId) throw GsV3Error('CONFLICT', 'Slip belum disimpan. Cuba lagi.');
+  if (op.stage !== 'STORED' || (!refs.fileId && !refs.cash)) throw GsV3Error('CONFLICT', 'Slip belum disimpan. Cuba lagi.');
   const now = ctx.now(), stamp = gsv3Now_(ctx);
   const batch = gsv3ActiveBatch_(ctx, refs.batchId);
   // Tempat masih milik kita? Jika tempahan tamat semasa muat naik, cuba ambil semula jika masih ada tempat.
@@ -1454,14 +1467,19 @@ function gsv3CommitRegistrationUnlocked_(ctx, opId, v, key, requestHash) {
   }
   if (!refs.registrationNo) { refs.registrationNo = gsv3NextNoUnlocked_(ctx, batch.batchId, 'D'); gsv3OpSave_(ctx, op, refs); }
   const feeSen = Number(batch.feeSen);
+  const assist = ctx.assist || null;
   const guardianRow = function () {
     const g = gsv3GuardianOf_(ctx);
     if (!g) {
-      const ng = { guardianId: ctx.newId('GRD'), googleSub: String(ctx.actor.sub), email: ctx.actor.email, emailVerified: true, fullName: v.guardianName,
-        phoneE164: v.guardianPhone, status: 'ACTIVE', createdAt: stamp, updatedAt: stamp, relationship: v.guardianRelationship };
+      const ng = { guardianId: ctx.newId('GRD'), googleSub: String(ctx.actor.sub), email: assist ? assist.parentEmail : ctx.actor.email, emailVerified: !assist, fullName: v.guardianName,
+        phoneE164: v.guardianPhone, status: assist && assist.placeholder ? 'PENDING_CLAIM' : 'ACTIVE', createdAt: stamp, updatedAt: stamp, relationship: v.guardianRelationship };
       ctx.store.insert('GUARDIANS', ng); return ng;
     }
-    const ug = Object.assign({}, g, { fullName: v.guardianName, phoneE164: v.guardianPhone, relationship: v.guardianRelationship, email: ctx.actor.email, updatedAt: stamp });
+    const patch = { fullName: v.guardianName, phoneE164: v.guardianPhone, relationship: v.guardianRelationship, updatedAt: stamp };
+    if (!assist) patch.email = ctx.actor.email;
+    // r4: ibu bapa log masuk pertama kali selepas didaftarkan urusetia -> ikat rekod kepada sub Google sebenar.
+    if (!assist && ctx.actor.role === 'PARENT' && g.status === 'PENDING_CLAIM') Object.assign(patch, { googleSub: String(ctx.actor.sub), status: 'ACTIVE', emailVerified: true });
+    const ug = Object.assign({}, g, patch);
     ctx.store.update('GUARDIANS', g.guardianId, ug); return ug;
   };
   let regOut = null;
@@ -1477,11 +1495,11 @@ function gsv3CommitRegistrationUnlocked_(ctx, opId, v, key, requestHash) {
       }
       if (refs.newParticipant && !ctx.store.get('GUARDIAN_LINKS', refs.linkId)) {
         ctx.store.insert('GUARDIAN_LINKS', { linkId: refs.linkId, guardianId: g.guardianId, participantId: refs.participantId, relationship: v.guardianRelationship,
-          status: 'VERIFIED', method: 'SELF_REGISTERED_GOOGLE', verifiedAt: stamp, verifiedBy: 'system', revokedAt: '', revokedBy: '' });
+          status: 'VERIFIED', method: assist ? 'STAFF_ASSIST' : 'SELF_REGISTERED_GOOGLE', verifiedAt: stamp, verifiedBy: assist ? assist.staffEmail : 'system', revokedAt: '', revokedBy: '' });
       }
       if (!ctx.store.get('PAYMENTS', refs.paymentId)) {
-        ctx.store.insert('PAYMENTS', { paymentId: refs.paymentId, registrationId: refs.registrationId, amountSen: feeSen, currency: 'MYR', method: 'ONLINE_BANKING_SLIP',
-          proofFileId: refs.fileId, status: 'PENDING', verifiedAt: '', verifiedBy: '', createdAt: stamp, updatedAt: stamp, attemptNo: 1,
+        ctx.store.insert('PAYMENTS', { paymentId: refs.paymentId, registrationId: refs.registrationId, amountSen: feeSen, currency: 'MYR', method: refs.cash ? 'CASH' : 'ONLINE_BANKING_SLIP',
+          proofFileId: refs.cash ? '' : refs.fileId, status: 'PENDING', verifiedAt: '', verifiedBy: '', createdAt: stamp, updatedAt: stamp, attemptNo: 1,
           payerName: v.payerName, paidOn: v.paidOn, transactionRef: v.reference, transactionRefKey: v.referenceKey, proofMime: refs.slipMime,
           proofBytes: refs.slipBytes, proofSha256: refs.slipSha, receiptNo: '', rejectedAt: '', rejectedBy: '', rejectReason: '' });
       }
@@ -1492,7 +1510,7 @@ function gsv3CommitRegistrationUnlocked_(ctx, opId, v, key, requestHash) {
           legacyRef: '', registrationNo: refs.registrationNo, requestHash: requestHash, school: v.school, allergyHas: v.allergyHas, allergyDetails: v.allergyDetails,
           healthHas: v.healthHas, healthDetails: v.healthDetails, emergencyName: v.emergencyName, emergencyRelationship: v.emergencyRelationship,
           emergencyPhone: v.emergencyPhone, consentParticipation: true, consentMedia: v.consentMedia, consentAt: stamp, rejectReason: '', rejectDeadline: '',
-          confirmedAt: '', confirmedBy: '', currentPaymentId: refs.paymentId, version: 1 };
+          confirmedAt: '', confirmedBy: '', currentPaymentId: refs.paymentId, version: 1, assistedBy: assist ? assist.staffEmail : '' };
         ctx.store.insert('REGISTRATIONS', regOut);
       }
       const h = ctx.store.get('QUOTA_RESERVATIONS', refs.holdId);
@@ -1639,6 +1657,8 @@ function gsv3SvcPayDetail_(ctx, registrationId) {
   row.child = { fullName: child.fullName, gender: child.gender, birthDate: child.birthDate, ageAtProgramme: child.birthDate ? gsv3AgeOn_(String(child.birthDate), String(batch.startAt || '').slice(0, 10) || gsv3MytDate_(ctx.now())) : null, school: reg.school };
   row.guardian = { fullName: g.fullName, relationship: g.relationship, phone: g.phoneE164, email: g.email };
   row.health = { allergyHas: reg.allergyHas, allergyDetails: reg.allergyDetails, healthHas: reg.healthHas, healthDetails: reg.healthDetails };
+  row.certificateNo = gsv3IssuedCertNo_(ctx, reg.registrationId);
+  row.attendanceDays = gsv3AttendanceDays_(ctx, reg.registrationId);
   row.emergency = { fullName: reg.emergencyName, relationship: reg.emergencyRelationship, phone: reg.emergencyPhone };
   row.consent = { participation: reg.consentParticipation === true || reg.consentParticipation === 'TRUE', media: reg.consentMedia, at: reg.consentAt };
   row.history = ctx.store.list('PAYMENTS').filter(function (p) { return p.registrationId === reg.registrationId; })
@@ -1782,6 +1802,48 @@ function gsv3SvcPortalSet_(ctx, open, confirm) {
     });
     return { open: open, duplicate: false, changedAt: stamp };
   });
+}
+
+/* ----------------------------- r4: Urusetia bantu daftar (keputusan Burn 6 Dis 2026) ----------------------------- */
+/**
+ * URUSETIA/ADMIN mengisi borang yang SAMA bagi pihak ibu bapa. Rekod dimiliki oleh e-mel Google ibu bapa:
+ *  - penjaga sedia ada (ikut e-mel) digunakan; jika tiada, penjaga PENDING_CLAIM dicipta dengan sub sementara;
+ *  - apabila ibu bapa log masuk Google dengan e-mel itu, rekod terus kelihatan dan diikat kepada sub sebenar.
+ * Bayaran: slip (sama seperti ibu bapa) ATAU tunai di kaunter. Kedua-duanya PENDING; hanya ADMIN mengesahkan (No. Resit).
+ * Audit merekod e-mel urusetia; pendaftaran menyimpan assistedBy. Kuota, idempotensi dan semakan pendua kekal sama.
+ */
+const GSV3_EMAIL_RE = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
+function gsv3AssistSub_(ctx, email) {
+  const hex = ctx.sha256Hex('assist|' + email);
+  let d = '9';
+  for (let i = 0; i < 30; i++) d += String(parseInt(hex.charAt(i), 16) % 10);
+  return d; // 31 digit: tidak bertembung dengan sub Google (≈21 digit)
+}
+function gsv3SvcAssistSubmit_(ctx, payload, key) {
+  gsv3ParentReady_(ctx);
+  gsv3Require_(ctx.actor, 'reg.assist');
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload) || !payload.guardian || typeof payload.guardian !== 'object' || !payload.payment || typeof payload.payment !== 'object')
+    throw GsV3Error('VALIDATION', 'Borang tidak sah.');
+  const email = String(payload.guardian.email || '').trim().toLowerCase();
+  if (!GSV3_EMAIL_RE.test(email)) throw GsV3Error('VALIDATION', 'Semak semula medan yang ditanda.', { 'guardian.email': 'Masukkan e-mel Google ibu bapa yang sah. Ibu bapa akan log masuk dengan e-mel ini untuk melihat rekod.' });
+  const staff = String(ctx.actor.email || '').toLowerCase();
+  if (email === staff) throw GsV3Error('VALIDATION', 'Semak semula medan yang ditanda.', { 'guardian.email': 'Gunakan e-mel ibu bapa, bukan e-mel urusetia.' });
+  const method = payload.payment.method === 'CASH' ? 'CASH' : 'SLIP';
+  const inner = JSON.parse(JSON.stringify(payload));
+  delete inner.guardian.email; delete inner.payment.method;
+  if (method === 'CASH') {
+    inner.payment = { payerName: String(payload.payment.payerName || payload.guardian.fullName || ''), paidOn: gsv3MytDate_(ctx.now()), reference: 'TUNAI-' + String(key).replace(/[^A-Za-z0-9]/g, '').slice(-10) };
+    delete inner.slip;
+  }
+  const g = ctx.store.list('GUARDIANS').find(function (x) { return String(x.email).toLowerCase() === email; }) || null;
+  const placeholder = !g || !/^\d{5,25}$/.test(String(g.googleSub));
+  const sub = g ? String(g.googleSub) : gsv3AssistSub_(ctx, email);
+  const inCtx = Object.assign({}, ctx, {
+    actor: { email: ctx.actor.email, role: ctx.actor.role, sub: sub, name: ctx.actor.name },
+    assist: { staffEmail: ctx.actor.email, parentEmail: email, cash: method === 'CASH', placeholder: placeholder }
+  });
+  const out = gsv3SvcRegSubmit_(inCtx, inner, key);
+  return Object.assign(out, { assisted: true, parentEmail: email, paymentMethod: method });
 }
 
 // ===== GsV3Docs.js =====
@@ -1940,6 +2002,10 @@ function gsv3SvcDocPdf_(ctx, registrationId, kind) {
 }
 
 /* ----------------------------- Sijil ----------------------------- */
+function gsv3IssuedCertNo_(ctx, registrationId) {
+  const c = ctx.store.list('CERTIFICATES').find(function (x) { return x.registrationId === registrationId && x.status === 'ISSUED'; });
+  return c ? String(c.certificateNo) : '';
+}
 function gsv3AttendanceDays_(ctx, registrationId) {
   const days = {};
   ctx.store.list('ATTENDANCE_RECORDS').forEach(function (a) { if (a.registrationId === registrationId) days[a.sessionId] = true; });
@@ -2234,20 +2300,21 @@ const GSV3_ACTIONS = Object.freeze({
   // r4
   'v3.daftarSync': [2, 'mutate'],
   'v3.docPdf': [3, 'session'],
-  'v3.certIssue': [4, 'mutate']
+  'v3.certIssue': [4, 'mutate'],
+  'v3.assistSubmit': [4, 'mutate']
 });
 
 const GSV3_PARENT_ACTIONS = Object.freeze(['v3.publicBatches', 'v3.parentProfile', 'v3.myRecords', 'v3.parentHold', 'v3.regSubmit', 'v3.slipReupload',
-  'v3.payList', 'v3.payDetail', 'v3.slipView', 'v3.payApprove', 'v3.payReject', 'v3.opsList', 'v3.opsAbandon', 'v3.docPdf', 'v3.certIssue']);
+  'v3.payList', 'v3.payDetail', 'v3.slipView', 'v3.payApprove', 'v3.payReject', 'v3.opsList', 'v3.opsAbandon', 'v3.docPdf', 'v3.certIssue', 'v3.assistSubmit']);
 /** r4: selepas mutasi ini berjaya, tab DAFTAR V3 disegerakkan (gagal senyap). */
-const GSV3_DAFTAR_TRIGGERS = Object.freeze(['v3.regSubmit', 'v3.slipReupload', 'v3.payApprove', 'v3.payReject', 'v3.certIssue']);
+const GSV3_DAFTAR_TRIGGERS = Object.freeze(['v3.regSubmit', 'v3.slipReupload', 'v3.payApprove', 'v3.payReject', 'v3.certIssue', 'v3.assistSubmit']);
 /** Tindakan yang membawa slip (base64) dan dibenarkan badan besar (<= GSV3_BIG_BODY). Lain-lain kekal <= 16 KB. */
-const GSV3_BIG_ACTIONS = Object.freeze(['v3.regSubmit', 'v3.slipReupload']);
+const GSV3_BIG_ACTIONS = Object.freeze(['v3.regSubmit', 'v3.slipReupload', 'v3.assistSubmit']);
 const GSV3_BIG_BODY = 7200000; // 5 MB fail -> ~6.99 MB base64 + borang
 /** Had kadar per akaun: [baldi, had, tetingkap saat]. */
 const GSV3_ACTOR_LIMITS = Object.freeze({
   'v3.parentHold': ['HOLD', 30, 600], 'v3.regSubmit': ['SUBMIT', 12, 600], 'v3.slipReupload': ['REUP', 12, 600],
-  'v3.slipView': ['SLIPVIEW', 200, 600], 'v3.docPdf': ['DOCPDF', 60, 600], 'v3.daftarSync': ['DAFTAR', 30, 600], 'v3.payApprove': ['DECIDE', 300, 600], 'v3.payReject': ['DECIDE', 300, 600]
+  'v3.slipView': ['SLIPVIEW', 200, 600], 'v3.docPdf': ['DOCPDF', 60, 600], 'v3.assistSubmit': ['ASSIST', 60, 600], 'v3.daftarSync': ['DAFTAR', 30, 600], 'v3.payApprove': ['DECIDE', 300, 600], 'v3.payReject': ['DECIDE', 300, 600]
 });
 
 function gsv3HandleRpc_(input, deps) {
@@ -2311,6 +2378,7 @@ function gsv3HandleRpc_(input, deps) {
       case 'v3.daftarSync': data = gsv3SvcDaftarSync_(ctx); break;
       case 'v3.docPdf': data = gsv3SvcDocPdf_(ctx, args[1], args[2]); break;
       case 'v3.certIssue': data = gsv3SvcCertIssue_(ctx, args[2], args[3]); break;
+      case 'v3.assistSubmit': data = gsv3SvcAssistSubmit_(ctx, args[2], args[3]); break;
     }
     if (GSV3_DAFTAR_TRIGGERS.indexOf(action) >= 0 && !(data && data.duplicate)) gsv3DaftarAfterMutate_(deps);
     return { ok: true, data: data };
@@ -2726,7 +2794,7 @@ function doPost(e) {
     const raw = e && e.postData && String(e.postData.contents || '');
     // r3: had 16 KB kekal untuk semua tindakan; hanya tindakan slip (GSV3_BIG_ACTIONS) dibenarkan sehingga ~7 MB.
     if (!raw || raw.length > GSV3_BIG_BODY) return out({ ok: false, code: 'VALIDATION', error: 'Permintaan tidak sah.' });
-    if (raw.length > 16384 && !/^\{"action":"v3\.(regSubmit|slipReupload)"/.test(raw)) return out({ ok: false, code: 'VALIDATION', error: 'Permintaan terlalu besar.' });
+    if (raw.length > 16384 && !/^\{"action":"v3\.(regSubmit|slipReupload|assistSubmit)"/.test(raw)) return out({ ok: false, code: 'VALIDATION', error: 'Permintaan terlalu besar.' });
     let input;
     try { input = JSON.parse(raw); } catch (_) { return out({ ok: false, code: 'VALIDATION', error: 'JSON tidak sah.' }); }
     if (input && typeof input === 'object' && !Array.isArray(input)) input.bodyLength = raw.length;
@@ -2779,6 +2847,8 @@ function gsv3SetupStaging() {
  * semula atau menulis data sedia ada. Gagal tertutup jika header sedia ada bukan awalan tepat skema r3.
  * Serasi ke belakang: kod r2 hanya membaca lajur awal, jadi rollback ke versi deployment lama selamat.
  */
+/** r4 (6 Dis 2026): migrasi yang sama (tambah lajur REGISTRATIONS.assistedBy). Selamat dijalankan berulang kali. */
+function gsv3MigrateSchemaR4() { return gsv3MigrateSchemaR3(); }
 function gsv3MigrateSchemaR3() {
   const config = gsv3Config_();
   const ss = gsv3OpenBoundSpreadsheet_(config);

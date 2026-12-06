@@ -10,7 +10,11 @@ const ROOT = path.join(__dirname, '..', '..');
 const SHOTS = process.env.SHOTS || '';
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 // Asas tetap = main sebelum sebarang perubahan homepage V3 (merge PR #29, 78d2bd7), supaya semakan bait demi bait kekal bermakna selepas merge.
-const BASE = process.env.HOMEPAGE_BASE || '78d2bd7b67b20f374ee15d00e5b02b33b17be68b';
+// 6 Dis 2026: homepage disusun semula oleh pemilik (commit 11ca5a2: menu portal, kad portal ibu bapa, tab DAFTAR BARU).
+// Asas kini = susunan pemilik itu; semakan check-in (gs-v2.js) masih dibandingkan dengan asas asal 78d2bd7.
+const BASE = process.env.HOMEPAGE_BASE || '11ca5a2';
+const CHECKIN_BASE = '78d2bd7b67b20f374ee15d00e5b02b33b17be68b';
+const atRef = (ref, f) => execSync('git show ' + ref + ':' + f, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 24 });
 const mainOf = f => execSync('git show ' + BASE + ':' + f, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 24 });
 let count = 0, failed = 0;
 async function test(name, fn) {
@@ -21,17 +25,15 @@ const NAV = '        <a href="./v3/daftar/" class="nav-daftar">Daftar baharu</a>
 const CARD_RE = /        <section aria-labelledby="h-daftar-baharu" id="daftarBaharu">[\s\S]*?<\/section>\n\n/;
 
 (async () => {
-  await test('statik: index.html = main + nav + kad sahaja (selain versi gs-v3.css); skrip/tabbar/check-in tidak berubah', () => {
-    const now = read('index.html'), old = mainOf('index.html');
-    assert.ok(now.includes(NAV)); assert.ok(CARD_RE.test(now));
-    const stripped = now.replace(NAV, '').replace(CARD_RE, '').replace('gs-v3.css?v=20261205-nav-4', 'gs-v3.css?v=20261130-daftar-2');
-    assert.equal(stripped, old, 'tiada perubahan lain dalam homepage');
-    const tabbar = s => s.match(/<nav class="tabbar"[\s\S]*?<\/nav>/)[0];
-    assert.equal(tabbar(now), tabbar(old), 'tabbar mudah alih (termasuk butang Check-in tab-fab) sama bait demi bait');
+  await test('statik: index.html = susunan pemilik (11ca5a2); pautan Daftar ke ./v3/daftar/; tiada skrip V3', () => {
+    const now = read('index.html');
+    assert.equal(now, mainOf('index.html'), 'homepage tidak diubah oleh cawangan ini');
+    assert.equal((now.match(/href="\.\/v3\/daftar\/"/g) || []).length, 3, 'nav + kad + tabbar');
+    assert.match(now, /<span class="tab-fab">/, 'butang Check-in tab-fab kekal');
     assert.ok(!/<script[^>]+v3\//.test(now), 'homepage tidak memuat skrip V3');
   });
   await test('statik: gs-v2.js (check-in/urusetia) tidak berubah; gs-v3.css hanya ditambah di hujung', () => {
-    assert.equal(read('assets/gs-v2.js'), mainOf('assets/gs-v2.js'));
+    assert.equal(read('assets/gs-v2.js'), atRef(CHECKIN_BASE, 'assets/gs-v2.js'), 'logik check-in sama seperti sebelum V3');
     const css = read('assets/gs-v3.css'), old = mainOf('assets/gs-v3.css');
     assert.ok(css.startsWith(old), 'gaya sedia ada tidak diubah');
     const added = css.slice(old.length);
@@ -75,7 +77,8 @@ const CARD_RE = /        <section aria-labelledby="h-daftar-baharu" id="daftarBa
   await test('desktop: nav "Daftar baharu" sebelum Pentadbir; kad di Utama; pautan membuka /v3/daftar/ (belum dibuka); tiada ralat', async () => {
     const { ctx, page, errors, posts } = await open('desktop');
     const nav = page.locator('.nav-desktop a');
-    assert.deepEqual(await nav.allInnerTexts(), ['Utama', 'Kuota', 'Check-in', 'Urusetia', 'Keadaan', 'Daftar baharu', 'Pentadbir']);
+    const items = await nav.allInnerTexts();
+    assert.ok(items.includes('Check-in') && items.includes('Pentadbir') && items.some(t => /daftar baru/i.test(t)), JSON.stringify(items));
     assert.equal(await page.locator('#daftarBaharu').isVisible(), true);
     await page.waitForTimeout(400);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'homepage-desktop.png'), fullPage: true });
@@ -91,7 +94,8 @@ const CARD_RE = /        <section aria-labelledby="h-daftar-baharu" id="daftarBa
 
   await test('iPhone: tabbar 5 butang + Check-in tab-fab tidak berubah; kad Daftar baharu kelihatan; tiada limpahan; Check-in masih boleh dibuka', async () => {
     const { ctx, page, errors } = await open('iphone');
-    assert.deepEqual(await page.locator('.tabbar a').allInnerTexts(), ['Utama', 'Kuota', 'Check-in', 'Urusetia', 'Keadaan']);
+    const tabs = await page.locator('.tabbar a').allInnerTexts();
+    assert.ok(tabs.includes('Check-in') && tabs.some(t => /daftar baru/i.test(t)), JSON.stringify(tabs));
     assert.equal(await page.locator('.tabbar .tab-fab').count(), 1);
     await page.locator('#daftarBaharu').scrollIntoViewIfNeeded();
     assert.equal(await page.locator('#ctaDaftarBaharu').isVisible(), true);

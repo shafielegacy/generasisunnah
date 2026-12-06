@@ -65,7 +65,7 @@ test('DAFTAR V3: segerak automatik selepas hantar/lulus; kegagalan sink TIDAK me
   g.gsv3DaftarAfterMutate_(deps);
   assert.equal(calls.length, 1, 'ralat dilog, tidak dilempar');
   const src = fs.readFileSync(path.join(ROOT, 'v3/gas/GsV3Api.js'), 'utf8');
-  assert.match(src, /GSV3_DAFTAR_TRIGGERS = Object\.freeze\(\['v3\.regSubmit', 'v3\.slipReupload', 'v3\.payApprove', 'v3\.payReject', 'v3\.certIssue'\]\)/);
+  assert.match(src, /GSV3_DAFTAR_TRIGGERS = Object\.freeze\(\['v3\.regSubmit', 'v3\.slipReupload', 'v3\.payApprove', 'v3\.payReject', 'v3\.certIssue', 'v3\.assistSubmit'\]\)/);
   assert.match(src, /gsv3DaftarAfterMutate_\(deps\)/);
 });
 test('GAS: tab DAFTAR V3 hanya dalam spreadsheet terikat (tiada openById), dilindungi amaran, header teks', () => {
@@ -138,5 +138,65 @@ test('Kebenaran r4: daftar.sync/cert.issue ADMIN sahaja; doc.read ADMIN+URUSETIA
   assert.ok(!A.includes('v3.daftarSync'), 'tab AJK boleh disegerak walaupun portal ditutup');
   const r = g.gsv3HandleRpc_({ action: 'v3.docPdf', args: ['t', 'REG-X0000', 'DAFTAR'] }, { env: { config: { env: 'production' } }, store: g.gsv3MemoryStore_(), newId: p => p + '-1' });
   assert.equal(r.code, 'FEATURE_DISABLED');
+});
+const STAFF = { email: 'urusetia@contoh.test', role: 'URUSETIA', sub: '100000000000000000009' };
+function assistPayload(w, n, over) {
+  const p = payload(w.b.batchId, n);
+  p.guardian.email = 'ibu' + n + '@contoh.test';
+  p.payment.method = 'SLIP';
+  return Object.assign(p, over || {});
+}
+test('Urusetia bantu daftar (slip): rekod milik e-mel ibu bapa; dibantu_oleh + audit urusetia; ibu bapa nampak & diikat bila log masuk', () => {
+  const w = setup();
+  const r = g.gsv3SvcAssistSubmit_(w.as(STAFF), assistPayload(w, 1), w.key());
+  assert.equal(r.registrationNo, 'GS27-B01-D001'); assert.equal(r.assisted, true); assert.equal(r.parentEmail, 'ibu1@contoh.test');
+  const reg = w.store.get('REGISTRATIONS', r.registrationId);
+  assert.equal(reg.assistedBy, 'urusetia@contoh.test');
+  const gd = w.store.get('GUARDIANS', reg.guardianId);
+  assert.equal(gd.status, 'PENDING_CLAIM'); assert.equal(gd.email, 'ibu1@contoh.test'); assert.equal(String(gd.emailVerified), 'false');
+  assert.ok(w.store.list('GUARDIAN_LINKS').some(l => l.method === 'STAFF_ASSIST' && l.verifiedBy === 'urusetia@contoh.test'));
+  const aud = w.store.list('AUDIT_LOG').find(x => x.action === 'REG_SUBMIT' && x.entityId === r.registrationId);
+  assert.equal(aud.actorEmail, 'urusetia@contoh.test'); assert.equal(aud.actorRole, 'URUSETIA');
+  // ibu bapa sebenar log masuk dengan e-mel sama -> nampak rekod
+  const mom = { email: 'ibu1@contoh.test', role: 'PARENT', sub: '300000000000000000001' };
+  const mine = g.gsv3SvcMyRecords_(w.as(mom), null);
+  assert.equal(mine.participants.length, 1); assert.equal(mine.participants[0].registrations[0].registrationNo, 'GS27-B01-D001');
+  // e-mel lain TIDAK nampak
+  assert.equal(g.gsv3SvcMyRecords_(w.as({ email: 'orang.lain@contoh.test', role: 'PARENT', sub: '300000000000000000002' }), null).participants.length, 0);
+  // ibu bapa daftar anak kedua sendiri -> penjaga sama diikat kepada sub sebenar (tiada penjaga pendua)
+  g.gsv3SvcRegSubmit_(w.as(mom), payload(w.b.batchId, 7), w.key());
+  const gs = w.store.list('GUARDIANS').filter(x => x.email === 'ibu1@contoh.test');
+  assert.equal(gs.length, 1); assert.equal(gs[0].status, 'ACTIVE'); assert.equal(String(gs[0].googleSub), '300000000000000000001');
+  assert.equal(g.gsv3SvcMyRecords_(w.as(mom), null).participants.length, 2);
+});
+test('Urusetia bantu daftar (tunai): tiada slip/Drive; bayaran CASH PENDING; hanya ADMIN sahkan -> No. Resit; resit tunjuk tunai', () => {
+  const w = setup();
+  const p = assistPayload(w, 2); delete p.slip; p.payment = { method: 'CASH', payerName: 'Penjaga Tunai' };
+  const r = g.gsv3SvcAssistSubmit_(w.as(STAFF), p, w.key());
+  const reg = w.store.get('REGISTRATIONS', r.registrationId), pay = w.store.get('PAYMENTS', reg.currentPaymentId);
+  assert.equal(pay.method, 'CASH'); assert.equal(pay.proofFileId, ''); assert.equal(pay.status, 'PENDING');
+  assert.match(pay.transactionRef, /^TUNAI-/);
+  assert.equal(Object.keys(w.slips._files || {}).length || 0, 0);
+  throwsCode(() => g.gsv3SvcPayApprove_(w.as(STAFF), reg.registrationId, pay.paymentId), 'FORBIDDEN');
+  const ok = w.approve(r);
+  assert.equal(ok.receiptNo, 'GS27-B01-R001');
+  assert.ok(w.html(w.admin, r.registrationId, 'RESIT').includes('Tunai (kaunter)'));
+  const rows = g.gsv3DaftarRows_(w.store);
+  assert.equal(rows.find(x => x[0] === r.registrationNo)[28], 'urusetia@contoh.test', 'Dibantu oleh dalam DAFTAR V3');
+});
+test('Urusetia bantu daftar: perlindungan sama (pendua, kuota, idempotensi, e-mel sah, peranan)', () => {
+  const w = setup({ quota: 2 });
+  const k1 = w.key();
+  const a = g.gsv3SvcAssistSubmit_(w.as(STAFF), assistPayload(w, 3), k1);
+  assert.equal(g.gsv3SvcAssistSubmit_(w.as(STAFF), assistPayload(w, 3), k1).duplicateSubmission, true, 'kunci sama = rekod sama');
+  throwsCode(() => g.gsv3SvcAssistSubmit_(w.as(STAFF), assistPayload(w, 3), w.key()), 'DUPLICATE');
+  throwsCode(() => g.gsv3SvcAssistSubmit_(w.as(STAFF), Object.assign(assistPayload(w, 4), { guardian: Object.assign(assistPayload(w, 4).guardian, { email: 'bukan-emel' }) }), w.key()), 'VALIDATION');
+  throwsCode(() => g.gsv3SvcAssistSubmit_(w.as(STAFF), Object.assign(assistPayload(w, 4), { guardian: Object.assign(assistPayload(w, 4).guardian, { email: 'urusetia@contoh.test' }) }), w.key()), 'VALIDATION');
+  throwsCode(() => g.gsv3SvcAssistSubmit_(w.as(parent(9)), assistPayload(w, 5), w.key()), 'FORBIDDEN');
+  g.gsv3SvcAssistSubmit_(w.as(STAFF), assistPayload(w, 5), w.key());
+  throwsCode(() => g.gsv3SvcAssistSubmit_(w.as(STAFF), assistPayload(w, 6), w.key()), 'QUOTA_FULL');
+  assert.ok(a.registrationNo);
+  const closed = Object.assign({}, w.admin, { parent: { enabled: false } });
+  throwsCode(() => g.gsv3SvcAssistSubmit_(Object.assign(closed, { actor: STAFF }), assistPayload(w, 8), w.key()), 'FEATURE_DISABLED');
 });
 done('r4 DAFTAR V3 + dokumen PDF + sijil tests passed; PDF/SHEET MOCKED, FICTITIOUS DATA.');

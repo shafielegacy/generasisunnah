@@ -2,6 +2,7 @@
 <html lang="ms">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#8B7CF6">
   <meta name="robots" content="noindex, nofollow">
@@ -13,13 +14,13 @@
   <!-- Identiti visual sedia ada (V2 + V3 Clay Lavender). Fail-fail ini TIDAK diubah. -->
   <link rel="stylesheet" href="../../assets/gs-v2.css?v=20261127-v2live-1">
   <link rel="stylesheet" href="../../assets/gs-v3.css?v=20261128-v3clay-1">
-  <link rel="stylesheet" href="./gsv3-admin.css?v=20261205-r3-3">
-  <script src="./gsv3-config.js?v=20261129-v3bm-2"></script>
+  <link rel="stylesheet" href="./gsv3-admin.css?v=20261206-r4-1">
+  <script src="./gsv3-config.js?v=20261206-r4-1"></script>
   <!-- Logik domain dikongsi dengan backend GAS: pengesahan klien = pengesahan pelayan. -->
-  <script src="../gas/GsV3Schema.js?v=20261205-r3-2"></script>
-  <script src="../gas/GsV3Domain.js?v=20261205-r3-2"></script>
-  <script src="../gas/GsV3ParentDomain.js?v=20261205-r3-2"></script>
-  <script defer src="./gsv3-admin.js?v=20261205-r3-2"></script>
+  <script src="../gas/GsV3Schema.js?v=20261206-r4-1"></script>
+  <script src="../gas/GsV3Domain.js?v=20261206-r4-1"></script>
+  <script src="../gas/GsV3ParentDomain.js?v=20261206-r4-1"></script>
+  <script defer src="./gsv3-admin.js?v=20261206-r4-1"></script>
 </head>
 <body class="bm">
   <a class="skip" href="#main">Langkau ke kandungan</a>
@@ -99,7 +100,10 @@
             <h2 id="portalTitle">Pendaftaran ibu bapa (Google)</h2>
             <p class="bm-portal-state"><span class="badge" id="portalBadge">Menyemak…</span> <span id="portalNote" class="help"></span></p>
           </div>
-          <button type="button" class="btn btn-3d" id="portalBtn" hidden></button>
+          <div class="bm-portal-btns">
+            <button type="button" class="btn btn-outline btn-sm" id="daftarSyncBtn" hidden title="Tulis semula tab DAFTAR V3 (salinan baca sahaja untuk AJK) dalam sheet V3">Kemas kini tab DAFTAR V3</button>
+            <button type="button" class="btn btn-3d" id="portalBtn" hidden></button>
+          </div>
         </section>
         <div class="bm-readonly" id="readonlyNote" hidden role="note">Akaun Urusetia: paparan baca sahaja. Hanya Admin boleh mencipta, menyunting atau menukar status batch.</div>
         <div class="bm-toolbar">
@@ -267,6 +271,25 @@
         </details>
       </div>
     </div>
+  </dialog>
+
+  <dialog class="bm-sheet" id="certDlg" aria-labelledby="certTitle">
+    <form method="dialog" id="certForm" novalidate>
+      <header class="bm-sheet-head">
+        <div><p class="kicker" id="certKicker"></p><h2 id="certTitle">Beri sijil (pengecualian)</h2></div>
+        <button type="button" class="icon-btn" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </header>
+      <div class="bm-sheet-body">
+        <p class="help">Peserta ini tiada rekod kehadiran. Sijil biasanya memerlukan bayaran disahkan dan hadir sekurang-kurangnya satu hari.</p>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">1</span><span class="bm-step-t"><span class="sr-only">Langkah 1: </span>Tulis sebab pengecualian (direkod dalam audit)</span></p>
+        <div class="field"><label for="certReason">Sebab pengecualian</label><textarea id="certReason" class="input" rows="3" maxlength="300" required></textarea><p class="help">Minimum 5 aksara</p><p class="err" data-err="reason" hidden></p></div>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">2</span><span class="bm-step-t"><span class="sr-only">Langkah 2: </span>Tekan Keluarkan sijil</span></p>
+      </div>
+      <footer class="bm-sheet-foot">
+        <button type="button" class="btn btn-outline" data-close>Batal</button>
+        <button type="submit" class="btn btn-primary" id="certOk">Keluarkan sijil</button>
+      </footer>
+    </form>
   </dialog>
 
   <dialog class="bm-sheet" id="rejectDlg" aria-labelledby="rejTitle">

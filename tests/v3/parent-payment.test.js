@@ -482,7 +482,7 @@ test('saiz badan: hanya regSubmit/slipReupload boleh > 16 KB (sehingga ~7 MB); t
   const big = g.gsv3HandleRpc_({ action: 'v3.batchList', args: ['f'.repeat(64)], bodyLength: 20000 }, wr.deps);
   assert.equal(big.code, 'VALIDATION'); assert.match(big.error, /besar/);
   const src = fs.readFileSync(path.join(ROOT, 'v3/gas/GsV3Main.js'), 'utf8');
-  assert(src.includes('raw.length > 16384 && !') && src.includes('(regSubmit|slipReupload)'), 'had 16 KB untuk tindakan lain dalam doPost');
+  assert(src.includes('raw.length > 16384 && !') && src.includes('(regSubmit|slipReupload|assistSubmit)'), 'had 16 KB untuk tindakan lain dalam doPost');
   assert.equal(vm.runInContext('GSV3_BIG_BODY', g), 7200000);
 });
 

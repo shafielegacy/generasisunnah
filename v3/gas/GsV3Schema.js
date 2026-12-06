@@ -13,7 +13,7 @@
  *  - Sejarah GS26 (Batch 1/2) diwakili sebagai rekod LEGACY baca-sahaja yang menunjuk
  *    kepada sumber asal; tiada migrasi data live dalam fasa ini.
  */
-const GSV3_SCHEMA_VERSION = 'gsv3-schema-2026-12-05-r3';
+const GSV3_SCHEMA_VERSION = 'gsv3-schema-2026-12-06-r4';
 
 const GSV3_TABLES = Object.freeze({
   PROGRAMMES: {
@@ -48,7 +48,7 @@ const GSV3_TABLES = Object.freeze({
       // r3: borang ibu bapa (snapshot setiap pendaftaran; data kesihatan disimpan di sini, bukan pada profil peserta)
       'registrationNo', 'requestHash', 'school', 'allergyHas', 'allergyDetails', 'healthHas', 'healthDetails',
       'emergencyName', 'emergencyRelationship', 'emergencyPhone', 'consentParticipation', 'consentMedia', 'consentAt',
-      'rejectReason', 'rejectDeadline', 'confirmedAt', 'confirmedBy', 'currentPaymentId', 'version']
+      'rejectReason', 'rejectDeadline', 'confirmedAt', 'confirmedBy', 'currentPaymentId', 'version', 'assistedBy']
   },
   QUOTA_RESERVATIONS: {
     sheet: 'V3_QUOTA_RESERVATIONS', key: 'reservationId',

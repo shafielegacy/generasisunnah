@@ -207,3 +207,5 @@
 .bm-home{margin-left:auto;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:none}
 .bm-home+.bm-user{margin-left:0}
 @media (max-width:560px){.bm-home span{display:none}.bm-home{padding:8px 10px}.bm-user .bm-avatar{display:none}.topbar-inner{gap:8px}.brand{min-width:0}.brand-text{min-width:0}.brand-text strong{overflow:hidden;text-overflow:ellipsis}}
+/* r4: butang tab DAFTAR V3 + dokumen */
+.bm-portal-btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
