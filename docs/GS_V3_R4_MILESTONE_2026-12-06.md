@@ -57,3 +57,22 @@ Insiden diselesaikan: (1) "Pendaftaran belum dibuka" = GAS masih Version 3, kemu
 - GAS: Manage deployments → ✏️ → **Version 3** → Deploy. (Version 3 menolak suis Buka portal; portal ibu bapa akan papar "belum dibuka".)
 - Frontend: revert PR #35–#39 di `main`.
 - Jangan tukar projek Cloud skrip (lihat §1).
+
+## 6. r5: templat lama GS26 untuk slip, resit dan sijil (7 Dis 2026)
+
+| Perkara | Butiran |
+|---|---|
+| Keputusan Burn | Guna semula reka bentuk Slides lama (eCert, Slip daftar, Resit). Fail Slides asal dan AutoCrat **tidak disentuh**. |
+| Cara | `v3/gas/GsV3Pdf.js` menjana PDF sendiri (JS tulen): gambar latar JPEG + teks Arial/Helvetica pada kedudukan asal yang diukur daripada Slides (EMU). Tiada skop Google baharu, tiada salinan Slides. |
+| Latar | PNG tanpa kotak teks, dimuat naik oleh ADMIN di **Pentadbir → Templat dokumen** (langkah 1–3: pilih fail, Simpan, Pratonton). Pelayar menukar ke JPEG; GAS menyimpan **peribadi dalam Drive pemilik** (drive.file), ID dalam Script Properties `GSV3_DOC_TPL_<DAFTAR/RESIT/SIJIL>`. **Tidak** diletak dalam GitHub kerana eCert mengandungi tandatangan. |
+| Tiada latar | Kembali kepada reka letak ringkas r4. |
+| Tag diisi | Nama peserta, No. daftar/resit/sijil, Batch, Umur (tahun program − tahun lahir), Tempat (venue batch atau "Surau Jabal Nur, Taman Seri Paya Rumput"), tarikh resit/bayaran, pembayar, kaedah (Tunai jika CASH/CASH DI TANGAN), rujukan, jumlah + perkataan. |
+| PR | #42 (r5), #43 (r5.1: sijil tidak bertindih tandatangan, saiz Batch/Umur slip seragam, satu fon resit). |
+| GAS | r5 dideploy Burn sebagai **Version 5** (rollback **Version 4**). r5.1 perlu New version lagi (bundle @ `39d6f76`). Tiada migrasi skema. |
+| Projek Cloud | Kekal **754338451375** (Drive API). Jangan tukar ke projek lalai: latar dan slip drive.file terikat pada projek ini. |
+
+Diuji: pratonton ketiga-tiga templat di production (Burn, 7 Dis 00:45 MYT) → susun atur dibetulkan dalam r5.1.
+Nota: PNG latar slip asal hanya 323 px lebar (kabur bila dicetak). Untuk lebih tajam, muat naik semula latar resolusi tinggi (cth lakaran kecil Slides 2000 px) melalui Templat dokumen.
+Teks resit "Dikeluarkan oleh Syafie96legacy" disalin daripada templat asal; tukar jika Burn mahu.
+
+Pratonton: `/mnt/project-files/gs-v3-templat-lama/` (fail projek).
