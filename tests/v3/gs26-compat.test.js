@@ -22,7 +22,7 @@ const BASELINE = {
   // "Daftar Batch 2" (hilang bila kuota penuh / tamat) + "Sertai group WhatsApp". Tiada perubahan GAS atau data.
   // Susulan 30 Nov 14:33: baki tempat dibuang dari nota kad Daftar (permintaan pemilik) + cache-bust daftar-2.
   // 5 Dis 2026: pautan Daftar baharu (tambahan sahaja; lihat tests/v3/homepage-daftar.test.js untuk bukti tiada perubahan lain)
-  'index.html': '5820eb1d624bf4a6f207965bdd5354993710959aadfb36e6d12aa68c46a35bfc',
+  'index.html': 'e2fc227f5b8fbda4f26b7319632309486dacfb43b14350a5345e9c34e12f27de',
   'assets/gs-v2.js': '57d9ca4439d649f531ed44de8a274d9809b4a35b479effe2a3ee4d61dfa5829c',
   'assets/gs-v2.css': 'a34866d9d5efca04e62c1d98e960d40fbafb80a771f060f5fce9545927b62dd7',
   'assets/gs-v3.css': '1b95aa0f22e4590873c52d4d837800b788fd8ce285bdd41cdb1a24ba76fc3946',
@@ -35,7 +35,7 @@ test('tiada fail V3 di dalam gas/ (projek GAS production) dan index.html tidak m
   const html = read('index.html');
   assert(!/gsv3/i.test(html), 'tiada kod/nama V3 dalam homepage');
   assert(!/<(script|link|iframe)[^>]+(src|href)="[^"]*v3\//i.test(html), 'homepage TIDAK memuat skrip/gaya/iframe V3');
-  assert.equal((html.match(/v3\/daftar\/"/g) || []).length, 2, 'hanya dua pautan biasa ke ./v3/daftar/ (nav + kad)');
+  assert.equal((html.match(/v3\/daftar\/"/g) || []).length, 3, 'hanya tiga pautan biasa ke ./v3/daftar/ (nav + kad + tabbar; susunan pemilik 6 Dis)');
   const links = html.match(/v3\/admin[^"']*/g) || [];
   assert(links.length >= 2 && links.every(l => l === 'v3/admin/'), 'hanya pautan ke ./v3/admin/: ' + links.join(','));
   assert(html.includes('class="nav-admin">Pentadbir</a>'), 'butang Pentadbir dalam menu');
@@ -203,11 +203,11 @@ test('tiada rahsia, URL /exec GS26/UPKK, client ID atau token UPKK dalam fail V3
   const walk = d => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).forEach(e => e.isDirectory() ? walk(d + '/' + e.name) : files.push(d + '/' + e.name));
   walk('v3');
   const all = files.map(f => read(f)).join('\n');
-  // Satu-satunya URL /exec yang dibenarkan: web app V3 (projek terikat sheet V3) dalam v3/admin/gsv3-config.js.
+  // Satu-satunya URL /exec yang dibenarkan: web app V3 (projek terikat sheet V3) dalam config Pentadbir dan (6 Dis) portal ibu bapa.
   const V3_EXEC = 'https://script.google.com/macros/s/AKfycbxrgXXgaVRBNVpDUW_48cHySD923iaXudSTL6TIHXA1r8pgHmUL-dKfiUxiw7_9J0wE_A/exec';
   for (const f of files) {
     const hits = read(f).match(/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+/g) || [];
-    for (const h of hits) assert(f === 'v3/admin/gsv3-config.js' && 'https://' + h + '/exec' === V3_EXEC, 'URL deployment /exec tidak dibenarkan dalam ' + f + ': ' + h);
+    for (const h of hits) assert(['v3/admin/gsv3-config.js', 'v3/daftar/gsv3-parent-config.js'].includes(f) && 'https://' + h + '/exec' === V3_EXEC, 'URL deployment /exec tidak dibenarkan dalam ' + f + ': ' + h);
   }
   assert(!all.includes('AKfycby5gwUQ3r-MTpGE3SHJCD4EkcnYc6AFLK'), 'ID deployment GS26 production tiada dalam V3');
   assert(!/GOCSPX-|client_secret\s*[:=]\s*['"][^'"]{8,}/.test(all), 'tiada client secret');

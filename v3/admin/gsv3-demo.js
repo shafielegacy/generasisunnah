@@ -74,7 +74,21 @@
   env.lock = lock;
   const slips = gsv3MemorySlips_();
   const QA = new URLSearchParams(location.search).get('qa') === '1';
-  const deps = { env, store, lock, now: () => Date.now(), newId, sha256Hex: env.sha256Hex, qaMode: QA, slips, logError: e => console.error('[demo]', e) };
+  const deps = { env, store, lock, now: () => Date.now(), newId, sha256Hex: env.sha256Hex, qaMode: QA, slips, logError: e => console.error('[demo]', e),
+    // r4: tab DAFTAR V3 disimpan dalam memori (demo); PDF = dokumen PDF minimum rekaan (bukan penjana GAS sebenar).
+    daftarSink: (rows, at) => { window.GSV3_DEMO_DAFTAR = { rows, at }; },
+    pdf: (html, name) => {
+      const txt = String(name).replace(/[()\\]/g, '');
+      const body = 'BT /F1 18 Tf 72 760 Td (DEMO ' + txt + ') Tj ET';
+      const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', '<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>',
+        '<</Length ' + body.length + '>>stream\n' + body + '\nendstream', '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>'];
+      let out = '%PDF-1.4\n'; const off = [];
+      objs.forEach((o, i) => { off.push(out.length); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
+      const x = out.length;
+      out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + off.map(n => String(n).padStart(10, '0') + ' 00000 n \n').join('') + 'trailer\n<</Size ' + (objs.length + 1) + '/Root 1 0 R>>\nstartxref\n' + x + '\n%%EOF';
+      return { name, base64: btoa(out), html };
+    },
+    brand: () => ({ logo: '', signature: '', signerName: 'Pengarah Program (demo)', signerTitle: 'Generasi Sunnah' }) };
 
   /* Data rekaan, tarikh relatif kepada hari ini. */
   (function seed() {

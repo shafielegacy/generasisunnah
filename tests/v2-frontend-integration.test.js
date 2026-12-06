@@ -295,12 +295,16 @@ const status28 = SESS('2026-11-28', { b1d1: true });
       await t.page.click('#themeBtn'); assert.equal(await t.page.getAttribute('html', 'data-theme'), 'light');
       await t.page.click('#themeBtn'); assert.equal(await t.page.getAttribute('html', 'data-theme'), 'dark');
       assert.equal(await t.page.isVisible('.tabbar'), true);
-      for (const v of ['utama', 'kuota', 'checkin', 'urusetia', 'keadaan']) {
+      // 6 Dis 2026: susunan pemilik — tab Kuota dibuang dari tabbar (akses melalui pautan di Utama); tambah Pentadbir + DAFTAR BARU.
+      for (const v of ['utama', 'checkin', 'urusetia', 'keadaan']) {
         await t.page.click(`.tabbar a[data-nav="${v}"]`); await t.settle(700);
         assert.equal(await t.page.getAttribute(`.tabbar a[data-nav="${v}"]`, 'aria-current'), 'page');
         const ov = await t.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         assert.ok(ov <= 1, `${v} overflows by ${ov}px`);
       }
+      await t.page.click('.tabbar a[data-nav="utama"]'); await t.settle(500);
+      await t.page.click('a.link-arrow[href="#/kuota"]'); await t.settle(700);
+      assert.ok(await t.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 1, 'kuota overflows');
       assert.deepEqual(t.errors, []); await t.ctx.close();
     });
   } finally { await browser.close(); server.close(); }

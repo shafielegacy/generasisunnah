@@ -207,3 +207,11 @@
 .bm-home{margin-left:auto;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:none}
 .bm-home+.bm-user{margin-left:0}
 @media (max-width:560px){.bm-home span{display:none}.bm-home{padding:8px 10px}.bm-user .bm-avatar{display:none}.topbar-inner{gap:8px}.brand{min-width:0}.brand-text{min-width:0}.brand-text strong{overflow:hidden;text-overflow:ellipsis}}
+/* r4: butang tab DAFTAR V3 + dokumen */
+.bm-portal-btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+/* r4: borang Bantu daftar */
+.bm-grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:560px){.bm-grid2{grid-template-columns:1fr}}
+.bm-check{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.4;margin:4px 0 10px}
+.bm-check input{margin-top:3px;width:18px;height:18px;flex:none}
+#assistDlg .chips .chip{display:inline-flex;gap:6px;align-items:center;cursor:pointer}

@@ -2,6 +2,7 @@
 <html lang="ms">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#8B7CF6">
   <meta name="robots" content="noindex, nofollow">
@@ -13,13 +14,13 @@
   <!-- Identiti visual sedia ada (V2 + V3 Clay Lavender). Fail-fail ini TIDAK diubah. -->
   <link rel="stylesheet" href="../../assets/gs-v2.css?v=20261127-v2live-1">
   <link rel="stylesheet" href="../../assets/gs-v3.css?v=20261128-v3clay-1">
-  <link rel="stylesheet" href="./gsv3-admin.css?v=20261205-r3-3">
-  <script src="./gsv3-config.js?v=20261129-v3bm-2"></script>
+  <link rel="stylesheet" href="./gsv3-admin.css?v=20261206-r4-1">
+  <script src="./gsv3-config.js?v=20261206-r4-1"></script>
   <!-- Logik domain dikongsi dengan backend GAS: pengesahan klien = pengesahan pelayan. -->
-  <script src="../gas/GsV3Schema.js?v=20261205-r3-2"></script>
-  <script src="../gas/GsV3Domain.js?v=20261205-r3-2"></script>
-  <script src="../gas/GsV3ParentDomain.js?v=20261205-r3-2"></script>
-  <script defer src="./gsv3-admin.js?v=20261205-r3-2"></script>
+  <script src="../gas/GsV3Schema.js?v=20261206-r4-1"></script>
+  <script src="../gas/GsV3Domain.js?v=20261206-r4-1"></script>
+  <script src="../gas/GsV3ParentDomain.js?v=20261206-r4-1"></script>
+  <script defer src="./gsv3-admin.js?v=20261206-r4-1"></script>
 </head>
 <body class="bm">
   <a class="skip" href="#main">Langkau ke kandungan</a>
@@ -99,7 +100,10 @@
             <h2 id="portalTitle">Pendaftaran ibu bapa (Google)</h2>
             <p class="bm-portal-state"><span class="badge" id="portalBadge">Menyemak…</span> <span id="portalNote" class="help"></span></p>
           </div>
-          <button type="button" class="btn btn-3d" id="portalBtn" hidden></button>
+          <div class="bm-portal-btns">
+            <button type="button" class="btn btn-outline btn-sm" id="daftarSyncBtn" hidden title="Tulis semula tab DAFTAR V3 (salinan baca sahaja untuk AJK) dalam sheet V3">Kemas kini tab DAFTAR V3</button>
+            <button type="button" class="btn btn-3d" id="portalBtn" hidden></button>
+          </div>
         </section>
         <div class="bm-readonly" id="readonlyNote" hidden role="note">Akaun Urusetia: paparan baca sahaja. Hanya Admin boleh mencipta, menyunting atau menukar status batch.</div>
         <div class="bm-toolbar">
@@ -267,6 +271,70 @@
         </details>
       </div>
     </div>
+  </dialog>
+
+  <dialog class="bm-sheet" id="assistDlg" aria-labelledby="asTitle">
+    <form method="dialog" id="assistForm" novalidate>
+      <header class="bm-sheet-head">
+        <div><p class="kicker" id="asKicker"></p><h2 id="asTitle">Bantu daftar peserta</h2></div>
+        <button type="button" class="icon-btn" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </header>
+      <div class="bm-sheet-body">
+        <p class="help">Rekod dimiliki oleh e-mel Google ibu bapa. Ibu bapa boleh log masuk di Daftar baharu dengan e-mel itu untuk melihat rekod, resit dan sijil. Pendaftaran ini direkod sebagai dibantu oleh anda.</p>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">1</span><span class="bm-step-t"><span class="sr-only">Langkah 1: </span>E-mel Google ibu bapa</span></p>
+        <div class="field"><label for="asEmail">E-mel Google</label><input id="asEmail" class="input" type="email" autocomplete="off" maxlength="254" required><p class="err" data-err="asEmail" hidden></p></div>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">2</span><span class="bm-step-t"><span class="sr-only">Langkah 2: </span>Maklumat penjaga</span></p>
+        <div class="bm-grid2"><div class="field"><label for="asGName">Nama penjaga</label><input id="asGName" class="input" maxlength="100" required><p class="err" data-err="asGName" hidden></p></div><div class="field"><label for="asGRel">Hubungan</label><select id="asGRel" class="input"><option value="IBU">Ibu</option><option value="BAPA">Bapa</option><option value="PENJAGA">Penjaga</option></select><p class="err" data-err="asGRel" hidden></p></div></div>
+        <div class="field"><label for="asGPhone">No. WhatsApp penjaga</label><input id="asGPhone" class="input" inputmode="tel" maxlength="20" placeholder="012-345 6789" required><p class="err" data-err="asGPhone" hidden></p></div>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">3</span><span class="bm-step-t"><span class="sr-only">Langkah 3: </span>Maklumat anak</span></p>
+        <div class="field"><label for="asCName">Nama penuh anak</label><input id="asCName" class="input" maxlength="100" required><p class="err" data-err="asCName" hidden></p></div>
+        <div class="bm-grid2"><div class="field"><label for="asCGender">Jantina</label><select id="asCGender" class="input"><option value="">Pilih</option><option value="L">Lelaki</option><option value="P">Perempuan</option></select><p class="err" data-err="asCGender" hidden></p></div><div class="field"><label for="asCBirth">Tarikh lahir</label><input id="asCBirth" class="input" type="date" required><p class="err" data-err="asCBirth" hidden></p></div></div>
+        <div class="field"><label for="asCSchool">Sekolah</label><input id="asCSchool" class="input" maxlength="100" required><p class="err" data-err="asCSchool" hidden></p></div>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">4</span><span class="bm-step-t"><span class="sr-only">Langkah 4: </span>Kesihatan & alahan</span></p>
+        <div class="bm-grid2"><div class="field"><label for="asAllergy">Alahan?</label><select id="asAllergy" class="input"><option value="TIDAK">Tidak</option><option value="YA">Ya</option></select><p class="err" data-err="asAllergy" hidden></p></div><div class="field"><label for="asHealth">Masalah kesihatan?</label><select id="asHealth" class="input"><option value="TIDAK">Tidak</option><option value="YA">Ya</option></select><p class="err" data-err="asHealth" hidden></p></div></div>
+        <div class="field"><label for="asAllergyD">Butiran alahan (jika Ya)</label><input id="asAllergyD" class="input" maxlength="300"><p class="err" data-err="asAllergyD" hidden></p></div>
+        <div class="field"><label for="asHealthD">Butiran kesihatan (jika Ya)</label><input id="asHealthD" class="input" maxlength="300"><p class="err" data-err="asHealthD" hidden></p></div>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">5</span><span class="bm-step-t"><span class="sr-only">Langkah 5: </span>Hubungan kecemasan</span></p>
+        <div class="bm-grid2"><div class="field"><label for="asEName">Nama</label><input id="asEName" class="input" maxlength="100" required><p class="err" data-err="asEName" hidden></p></div><div class="field"><label for="asERel">Hubungan</label><input id="asERel" class="input" maxlength="40" placeholder="Contoh: Datuk" required><p class="err" data-err="asERel" hidden></p></div></div>
+        <div class="field"><label for="asEPhone">Telefon kecemasan</label><input id="asEPhone" class="input" inputmode="tel" maxlength="20" required><p class="err" data-err="asEPhone" hidden></p></div>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">6</span><span class="bm-step-t"><span class="sr-only">Langkah 6: </span>Kebenaran ibu bapa (sahkan secara lisan)</span></p>
+        <label class="bm-check"><input type="checkbox" id="asConsent"> Ibu bapa bersetuju anak menyertai program. Yuran tidak dikembalikan sekiranya peserta tidak hadir.</label><p class="err" data-err="asConsent" hidden></p>
+        <div class="field"><label for="asMedia">Kebenaran gambar/video</label><select id="asMedia" class="input"><option value="YA">Ya</option><option value="TIDAK">Tidak</option></select><p class="err" data-err="asMedia" hidden></p></div>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">7</span><span class="bm-step-t"><span class="sr-only">Langkah 7: </span>Bayaran</span></p>
+        <div class="chips" role="radiogroup" aria-label="Kaedah bayaran"><label class="chip"><input type="radio" name="asPay" value="SLIP" checked> Slip pindahan</label><label class="chip"><input type="radio" name="asPay" value="CASH"> Tunai di kaunter</label></div>
+        <div id="asSlipBox">
+          <div class="field"><label for="asPayer">Nama pemegang akaun</label><input id="asPayer" class="input" maxlength="100"><p class="err" data-err="asPayer" hidden></p></div>
+          <div class="bm-grid2"><div class="field"><label for="asPaidOn">Tarikh bayaran</label><input id="asPaidOn" class="input" type="date"><p class="err" data-err="asPaidOn" hidden></p></div><div class="field"><label for="asRef">No. rujukan transaksi</label><input id="asRef" class="input" maxlength="40"><p class="err" data-err="asRef" hidden></p></div></div>
+          <div class="field"><label for="asSlip">Slip bayaran (JPG, PNG atau PDF, maksimum 5 MB)</label><input id="asSlip" class="input" type="file" accept="image/jpeg,image/png,application/pdf"><p class="err" data-err="asSlip" hidden></p></div>
+        </div>
+        <div id="asCashBox" hidden><div class="field"><label for="asCashPayer">Nama pembayar tunai</label><input id="asCashPayer" class="input" maxlength="100"><p class="err" data-err="asCashPayer" hidden></p></div><p class="help">Bayaran tunai direkod sebagai menunggu. Admin mengesahkan di Semak bayaran sebelum No. Resit dikeluarkan.</p></div>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">8</span><span class="bm-step-t"><span class="sr-only">Langkah 8: </span>Tekan Hantar pendaftaran</span></p>
+        <p class="bm-msg" id="asResult" hidden role="status"></p>
+      </div>
+      <footer class="bm-sheet-foot">
+        <button type="button" class="btn btn-outline" data-close>Tutup</button>
+        <button type="submit" class="btn btn-primary btn-3d" id="asOk">Hantar pendaftaran</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog class="bm-sheet" id="certDlg" aria-labelledby="certTitle">
+    <form method="dialog" id="certForm" novalidate>
+      <header class="bm-sheet-head">
+        <div><p class="kicker" id="certKicker"></p><h2 id="certTitle">Beri sijil (pengecualian)</h2></div>
+        <button type="button" class="icon-btn" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </header>
+      <div class="bm-sheet-body">
+        <p class="help">Peserta ini tiada rekod kehadiran. Sijil biasanya memerlukan bayaran disahkan dan hadir sekurang-kurangnya satu hari.</p>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">1</span><span class="bm-step-t"><span class="sr-only">Langkah 1: </span>Tulis sebab pengecualian (direkod dalam audit)</span></p>
+        <div class="field"><label for="certReason">Sebab pengecualian</label><textarea id="certReason" class="input" rows="3" maxlength="300" required></textarea><p class="help">Minimum 5 aksara</p><p class="err" data-err="reason" hidden></p></div>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">2</span><span class="bm-step-t"><span class="sr-only">Langkah 2: </span>Tekan Keluarkan sijil</span></p>
+      </div>
+      <footer class="bm-sheet-foot">
+        <button type="button" class="btn btn-outline" data-close>Batal</button>
+        <button type="submit" class="btn btn-primary" id="certOk">Keluarkan sijil</button>
+      </footer>
+    </form>
   </dialog>
 
   <dialog class="bm-sheet" id="rejectDlg" aria-labelledby="rejTitle">

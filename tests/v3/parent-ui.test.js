@@ -302,7 +302,7 @@ async function fillToReview(page, { allergy = 'TIDAK', slip = png(1200, 900), sl
   }
 
   await test('Tiada endpoint & bukan demo: portal dikunci, tiada panggilan rangkaian; ?demo=1 tidak memuat Google', async () => {
-    const { ctx, page, errors, external } = await openPage({ query: '' });
+    const { ctx, page, errors, external } = await openPage({ query: '', config: 'window.GSV3_PARENT_CONFIG=Object.freeze({env:"staging",endpoint:""});' });
     await page.waitForSelector('#configNote:not([hidden])');
     assert.match(await page.locator('#configNote').innerText(), /belum dibuka/);
     assert.equal(await page.locator('#demoIds').isVisible(), false);

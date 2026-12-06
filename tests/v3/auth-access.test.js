@@ -57,13 +57,15 @@ test('begin: cabaran base64url 43 aksara; nonce 256-bit; TTL 10 minit; nonce men
   assert.match(r.nonce, /^[a-f0-9]{64}$/); assert.equal(r.clientId, CLIENT); assert.equal(r.expiresIn, 600);
   assert(!JSON.stringify([...w.cache.entries()]).includes(r.nonce), 'nonce mentah tidak disimpan');
 });
-test('portal PARENT dimatikan: begin dan resolusi peranan ditolak FEATURE_DISABLED', () => {
+test('portal PARENT (6 Dis OWNER GO: hidup di production); staging tanpa suis QA -> FEATURE_DISABLED; bendera beku', () => {
   const w = makeEnv();
   const F = require('node:vm').runInContext('GSV3_FEATURES', g);
-  assert.equal(F.parentPortal, false);
-  assert(Object.isFrozen(F), 'tidak boleh dihidupkan pada runtime');
+  assert.equal(F.parentPortal, true);
+  assert(Object.isFrozen(F), 'tidak boleh diubah pada runtime');
+  // persekitaran ujian makeEnv = staging tanpa GSV3_PARENT_PORTAL=qa -> masih ditutup
   throwsCode(() => g.gsv3AuthBegin_(w.env, 'a'.repeat(43), 'PARENT'), 'FEATURE_DISABLED');
   throwsCode(() => g.gsv3ResolveRole_(w.env, freshStore(), 'PARENT', { email: 'x@contoh.test', sub: '12345678' }), 'FEATURE_DISABLED');
+  assert.equal(g.gsv3ParentEnabled_({ env: 'production' }), true);
 });
 test('had kadar: lebih 30 authBegin seminit ditolak RATE_LIMIT; pulih minit berikutnya', () => {
   const w = makeEnv();

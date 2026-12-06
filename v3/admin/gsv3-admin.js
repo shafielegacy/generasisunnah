@@ -17,7 +17,10 @@
   const DEMO = DEMO_ASKED && LOCAL_HOST;
   const ENDPOINT_RE = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
   // r3: semakan bayaran hanya bermakna apabila portal ibu bapa aktif (staging QA). Production: portal dimatikan dalam kod pelayan.
-  const PAY_UI = DEMO || CFG.env === 'staging';
+  // r4: ?qa=1 -> endpoint QA yang ditetapkan dalam config (deployment staging berasingan; batch [QA] sahaja).
+  const QA = new URLSearchParams(location.search).get('qa') === '1' && ENDPOINT_RE.test(String(CFG.qaEndpoint || ''));
+  const API = QA ? CFG.qaEndpoint : String(CFG.endpoint || '');
+  const PAY_UI = DEMO || QA || CFG.env === 'staging';
   const $ = s => document.querySelector(s);
   const $$ = s => Array.from(document.querySelectorAll(s));
   const S = { token: '', csrf: '', role: '', email: '', qa: false, batches: [], filter: 'ALL', q: '', pendingGoogle: null, googleAttempts: [], preparing: null, refreshTimer: 0, busy: false, gisReady: false, lastChanged: '' };
@@ -65,7 +68,8 @@
     box.hidden = false;
     S.lastChanged = batchId || '';
   }
-  function report(title, detail, tone, batchId) { outcome(title, detail, tone, batchId); toast(title, tone === 'ok' ? 'ok' : tone === 'bad' ? '' : tone); }
+  // 6 Dis: ralat kini memaparkan SEBAB dalam toast (sebelum ini hanya tajuk, contoh "Status tidak ditukar").
+  function report(title, detail, tone, batchId) { outcome(title, detail, tone, batchId); toast(tone === 'bad' && detail ? title + ': ' + detail : title, tone === 'ok' ? 'ok' : tone === 'bad' ? '' : tone); }
   function busy(btn, on) { if (!btn) return; btn.classList.toggle('is-busy', on); btn.disabled = on; }
 
   /* ---------------- Pengangkutan RPC ---------------- */
@@ -78,10 +82,10 @@
   async function rpcRaw(requestId, action, args) {
     const body = { action, args, requestId };
     if (DEMO) return window.GSV3_DEMO.rpc(body);
-    if (!ENDPOINT_RE.test(String(CFG.endpoint || ''))) return { ok: false, code: 'NOT_CONFIGURED', error: 'Endpoint V3 belum dikonfigurasi.' };
+    if (!ENDPOINT_RE.test(API)) return { ok: false, code: 'NOT_CONFIGURED', error: 'Endpoint V3 belum dikonfigurasi.' };
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 30000);
     try {
-      const res = await fetch(CFG.endpoint, { method: 'POST', mode: 'cors', credentials: 'omit', cache: 'no-store', redirect: 'follow',
+      const res = await fetch(API, { method: 'POST', mode: 'cors', credentials: 'omit', cache: 'no-store', redirect: 'follow',
         referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(body), signal: ctl.signal });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       return await res.json();
@@ -306,6 +310,9 @@
     }
     nodes.push(el('div', { class: 'bm-reg ' + reg[1] }, el('span', { class: 'dot', 'aria-hidden': 'true' }), reg[0]));
     if (!legacy && S.role === 'ADMIN') nodes.push(actions(b));
+    // r4: urusetia/admin bantu daftar (portal ibu bapa aktif + batch Dibuka sahaja; pelayan menyemak semula).
+    if (!legacy && PAY_UI && b.status === 'OPEN' && (S.role === 'ADMIN' || S.role === 'URUSETIA'))
+      nodes.push(el('div', { class: 'bm-actions' }, el('button', { type: 'button', class: 'btn btn-sm btn-soft', 'data-act': 'assist', text: 'Bantu daftar peserta', onclick: () => openAssist(b) })));
     return el('article', { class: 'bm-card' + (legacy ? ' legacy' : '') + (S.lastChanged === b.batchId ? ' just-changed' : ''), 'data-batch': b.batchId, 'aria-label': b.name }, nodes);
   }
   function actions(b) {
@@ -351,6 +358,11 @@
   }
 
   async function changeStatus(b, to) {
+    // 6 Dis: semak awal di pelayar supaya sebab jelas sebelum dialog pengesahan (pelayan tetap menyemak semula).
+    if (to === 'OPEN' && b.registrationClosesAt && Date.now() >= gsv3ParseMyt_(String(b.registrationClosesAt))) {
+      report('Tidak boleh buka semula', 'Tarikh tutup pendaftaran (' + fmtDate(b.registrationClosesAt) + ') telah berlalu. Tekan Sunting dan tetapkan tarikh pendaftaran baharu dahulu', 'bad', b.batchId);
+      return;
+    }
     const text = {
       OPEN: [b.status === 'DRAFT' ? 'Batch akan diterbitkan. Penjaga boleh mendaftar dalam tempoh pendaftaran.' : 'Pendaftaran akan dibuka semula.', 'Tempoh: ' + fmtRange(b.registrationOpensAt, b.registrationClosesAt)],
       CLOSED: ['Pendaftaran baharu akan ditolak serta-merta. Rekod sedia ada tidak terjejas.'],
@@ -625,7 +637,9 @@
       d.receiptNo ? el('p', { class: 'pay-receipt' }, 'No. Resit ', el('b', { class: 'mono', text: d.receiptNo })) : null,
       cur && cur.duplicateRefs.length ? el('p', { class: 'pay-dup big', role: 'alert', text: '⚠ Amaran: No. rujukan "' + cur.reference + '" juga digunakan oleh ' + cur.duplicateRefs.map(x => x.registrationNo).join(', ') + '. Semak slip dengan teliti sebelum mengesahkan.' }) : null,
       el('h4', {}, el('span', { class: 'bm-step-n', text: '2' }), 'Slip bayaran' + (cur ? ' · cubaan ' + cur.attemptNo : '')),
-      el('div', { class: 'pay-slip', id: 'paySlip' }, cur ? el('button', { type: 'button', class: 'btn btn-outline btn-sm', 'data-act': 'slip', text: 'Papar slip', onclick: () => viewSlip(cur.paymentId) }) : el('p', { class: 'help', text: 'Tiada slip.' })),
+      el('div', { class: 'pay-slip', id: 'paySlip' }, cur && cur.method === 'CASH' ? el('p', { class: 'help', text: 'Bayaran TUNAI di kaunter (tiada slip). Pastikan wang diterima sebelum mengesahkan.' })
+        : cur ? el('button', { type: 'button', class: 'btn btn-outline btn-sm', 'data-act': 'slip', text: 'Papar slip', onclick: () => viewSlip(cur.paymentId) }) : el('p', { class: 'help', text: 'Tiada slip.' })),
+      d.assistedBy ? el('p', { class: 'help', text: 'Didaftarkan dengan bantuan urusetia: ' + d.assistedBy }) : null,
       el('h4', {}, el('span', { class: 'bm-step-n', text: '3' }), 'Semak bayaran'),
       cur ? dl([['Yuran batch', gsv3FormatSen_(d.feeSen)], ['Jumlah direkod', gsv3FormatSen_(cur.amountSen) + (feeOk ? ' ✓' : ' ≠ yuran')], ['Pemegang akaun', cur.payerName], ['Tarikh bayaran', fmtDay(cur.paidOn)], ['No. rujukan', cur.reference], ['Dihantar', fmtDate(cur.createdAt)]]) : null,
       el('details', { class: 'pay-more' }, el('summary', { text: 'Butiran peserta, kesihatan & kecemasan' }),
@@ -644,9 +658,124 @@
     } else if (d.status === 'PAYMENT_REJECTED') {
       nodes.push(el('p', { class: 'help', text: 'Ditolak: ' + d.rejectReason + ' · Tarikh akhir slip baharu ' + fmtDate(d.rejectDeadline) + '.' }));
     }
+    // r4: dokumen PDF + sijil (bayaran disahkan + hadir >= 1 hari; pengecualian bersebab).
+    if (d.status !== 'CANCELLED') {
+      const docBtn = (kind, label) => el('button', { type: 'button', class: 'btn btn-outline btn-sm', 'data-doc': kind, text: label, onclick: e => downloadDoc(d.registrationId, kind, e.currentTarget) });
+      nodes.push(el('h4', {}, el('span', { class: 'bm-step-n', text: d.status === 'CONFIRMED' ? '4' : '5' }), 'Dokumen & sijil'),
+        el('div', { class: 'pay-actions' }, docBtn('DAFTAR', 'Slip daftar (PDF)'), d.receiptNo ? docBtn('RESIT', 'Resit (PDF)') : null,
+          d.certificateNo ? docBtn('SIJIL', 'Sijil ' + d.certificateNo + ' (PDF)') : null,
+          !d.certificateNo && d.status === 'CONFIRMED' && S.role === 'ADMIN'
+            ? el('button', { type: 'button', class: 'btn btn-primary btn-sm btn-3d', 'data-act': 'cert', text: d.attendanceDays ? 'Keluarkan sijil' : 'Beri sijil (pengecualian)', onclick: e => issueCert(d, e.currentTarget) }) : null),
+        d.status === 'CONFIRMED' && !d.certificateNo ? el('p', { class: 'help', text: 'Kehadiran direkod: ' + (d.attendanceDays || 0) + ' hari. Sijil memerlukan sekurang-kurangnya 1 hari; tanpa kehadiran, nyatakan sebab pengecualian.' }) : null);
+    }
     box.replaceChildren(...nodes.filter(Boolean));
     box.focus({ preventScroll: true });
     box.scrollIntoView?.({ block: 'nearest' });
+  }
+  /** r4: simpan PDF base64 sebagai fail (blob: URL setempat, dibatalkan selepas klik). */
+  function savePdf(base64, name) {
+    const bin = atob(String(base64 || '')), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = /^[A-Za-z0-9-]{3,40}\.pdf$/.test(String(name)) ? name : 'dokumen.pdf';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+  async function downloadDoc(registrationId, kind, btn) {
+    if (btn.disabled) return;
+    const old = btn.textContent; btn.disabled = true; btn.textContent = 'Menjana…';
+    try {
+      const r = await call('v3.docPdf', registrationId, kind);
+      if (!r.ok) { toast(r.error || 'Dokumen gagal dijana.', 'bad'); return; }
+      savePdf(r.data.base64, r.data.fileName);
+    } finally { btn.disabled = false; btn.textContent = old; }
+  }
+  /* ---------------- r4: Bantu daftar (urusetia) ---------------- */
+  const AS = { batch: null, key: '', slip: null };
+  function asPayload() {
+    const v = id => $('#' + id).value.trim();
+    const cash = $('#assistForm').querySelector('input[name="asPay"]:checked').value === 'CASH';
+    const p = { batchId: AS.batch.batchId,
+      guardian: { email: v('asEmail'), fullName: v('asGName'), relationship: v('asGRel'), phone: v('asGPhone') },
+      child: { fullName: v('asCName'), gender: v('asCGender'), birthDate: v('asCBirth'), school: v('asCSchool') },
+      health: { allergyHas: v('asAllergy'), allergyDetails: v('asAllergyD'), healthHas: v('asHealth'), healthDetails: v('asHealthD') },
+      emergency: { fullName: v('asEName'), relationship: v('asERel'), phone: v('asEPhone') },
+      consent: { participation: $('#asConsent').checked, media: v('asMedia') },
+      payment: cash ? { method: 'CASH', payerName: v('asCashPayer') || v('asGName') } : { method: 'SLIP', payerName: v('asPayer'), paidOn: v('asPaidOn'), reference: v('asRef') } };
+    if (!cash && AS.slip) p.slip = AS.slip;
+    return p;
+  }
+  const AS_FIELD = { 'guardian.email': 'asEmail', 'guardian.fullName': 'asGName', 'guardian.relationship': 'asGRel', 'guardian.phone': 'asGPhone',
+    'child.fullName': 'asCName', 'child.gender': 'asCGender', 'child.birthDate': 'asCBirth', 'child.school': 'asCSchool',
+    'health.allergyDetails': 'asAllergyD', 'health.healthDetails': 'asHealthD', 'emergency.fullName': 'asEName', 'emergency.relationship': 'asERel',
+    'emergency.phone': 'asEPhone', 'consent.participation': 'asConsent', 'consent.media': 'asMedia', 'payment.payerName': 'asPayer',
+    'payment.paidOn': 'asPaidOn', 'payment.reference': 'asRef', slip: 'asSlip' };
+  function openAssist(b) {
+    AS.batch = b; AS.key = ''; AS.slip = null;
+    const f = $('#assistForm'); f.reset();
+    $$('#assistForm .err').forEach(e => { e.hidden = true; });
+    $('#asResult').hidden = true; $('#asSlipBox').hidden = false; $('#asCashBox').hidden = true;
+    $('#asKicker').textContent = b.batchId + ' · ' + b.name + ' · ' + gsv3FormatSen_(b.feeSen);
+    $('#asOk').disabled = false;
+    $('#assistDlg').showModal(); $('#asEmail').focus();
+  }
+  async function readSlip(file) {
+    if (!file) return null;
+    if (file.size > 5 * 1024 * 1024) throw new Error('Saiz slip melebihi 5 MB.');
+    const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Fail tidak dapat dibaca.')); r.readAsDataURL(file); });
+    const m = /^data:([^;]+);base64,(.*)$/.exec(String(url));
+    if (!m) throw new Error('Fail tidak dapat dibaca.');
+    return { mime: m[1], base64: m[2], name: 'slip' };
+  }
+  async function submitAssist(e) {
+    e.preventDefault();
+    if (S.busy || !AS.batch) return;
+    const f = $('#assistForm'), res = $('#asResult');
+    $$('#assistForm .err').forEach(x => { x.hidden = true; });
+    if (!$('#asConsent').checked) { const er = f.querySelector('[data-err="asConsent"]'); er.textContent = 'Kebenaran penyertaan wajib.'; er.hidden = false; return; }
+    try { AS.slip = await readSlip($('#asSlip').files[0]); } catch (x) { const er = f.querySelector('[data-err="asSlip"]'); er.textContent = x.message; er.hidden = false; return; }
+    const body = asPayload();
+    if (!AS.key) AS.key = 'assist-' + crypto.getRandomValues(new Uint32Array(4)).join('').slice(0, 24);
+    S.busy = true; busy($('#asOk'), true);
+    const r = await rpcWith(AS.key, 'v3.assistSubmit', body, AS.key);
+    S.busy = false; busy($('#asOk'), false);
+    if (r.uncertain || r.code === 'NETWORK') { res.className = 'bm-msg warn'; res.textContent = 'Status tidak pasti. Tekan Hantar sekali lagi (selamat, tiada pendua).'; res.hidden = false; return; }
+    if (!r.ok) {
+      Object.entries(r.fields || {}).forEach(([k, msg]) => { const id = AS_FIELD[k]; const er = id && f.querySelector('[data-err="' + id + '"]'); if (er) { er.textContent = msg; er.hidden = false; } });
+      res.className = 'bm-msg bad'; res.textContent = r.error; res.hidden = false;
+      if (r.code !== 'VALIDATION') AS.key = '';
+      return;
+    }
+    res.className = 'bm-msg ok';
+    res.textContent = 'Berjaya. No. Daftar ' + r.data.registrationNo + ' untuk ' + r.data.parentEmail + (r.data.paymentMethod === 'CASH' ? ' (tunai, menunggu pengesahan admin).' : ' (slip, menunggu semakan admin).');
+    res.hidden = false; $('#asOk').disabled = true; AS.key = '';
+    report('Didaftarkan · ' + r.data.registrationNo, 'Dibantu oleh ' + S.email, 'ok');
+    void refresh();
+  }
+  async function doIssueCert(d, reason, btn, errEl) {
+    if (S.busy) return false;
+    S.busy = true; busy(btn, true);
+    try {
+      const r = await mutate('v3.certIssue', d.registrationId, reason);
+      if (!r.ok) { if (errEl) { errEl.textContent = r.error; errEl.hidden = false; } else toast(r.error || 'Sijil gagal dikeluarkan.', 'bad'); return false; }
+      report('Sijil ' + r.data.certificateNo + ' dikeluarkan', r.data.exception ? 'Pengecualian direkod dalam audit' : 'Bayaran disahkan + kehadiran direkod', 'ok');
+      await showPayDetail(d.registrationId);
+      return true;
+    } finally { S.busy = false; busy(btn, false); }
+  }
+  function issueCert(d, btn) {
+    if (d.attendanceDays) return void doIssueCert(d, '', btn, null);
+    const f = $('#certForm'), t = $('#certReason'), err = f.querySelector('[data-err="reason"]');
+    t.value = ''; err.hidden = true;
+    $('#certKicker').textContent = d.registrationNo + ' · ' + d.childName;
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const why = t.value.trim();
+      if (why.length < 5) { err.textContent = 'Nyatakan sebab sekurang-kurangnya 5 aksara.'; err.hidden = false; t.focus(); return; }
+      if (await doIssueCert(d, why, $('#certOk'), err)) $('#certDlg').close();
+    };
+    $('#certDlg').showModal(); t.focus();
   }
   /** Slip dibaca melalui skrip (sesi ADMIN). Dipaparkan sebagai blob: URL setempat; tiada URL Drive/ID fail. */
   async function viewSlip(paymentId) {
@@ -720,8 +849,19 @@
 
   /* ---------------- r3.1: Suis Buka/Tutup pendaftaran ibu bapa (ADMIN) ---------------- */
   const PORTAL = { status: null };
+  /** r4: tulis semula tab DAFTAR V3 (AJK) sekarang. ADMIN sahaja; tidak bergantung pada suis portal. */
+  async function syncDaftar() {
+    const btn = $('#daftarSyncBtn'); if (S.busy || btn.disabled) return;
+    S.busy = true; btn.disabled = true; const old = btn.textContent; btn.textContent = 'Menulis…';
+    try {
+      const r = await mutate('v3.daftarSync');
+      if (!r.ok) toast(r.code === 'VALIDATION' ? 'Backend V3 belum dikemas kini untuk tab DAFTAR V3.' : (r.error || 'Tab DAFTAR V3 gagal dikemas kini.'), 'bad');
+      else toast('Tab DAFTAR V3 dikemas kini: ' + r.data.rows + ' rekod.', 'ok');
+    } finally { S.busy = false; btn.disabled = false; btn.textContent = old; }
+  }
   async function loadPortal() {
     const badge = $('#portalBadge'), note = $('#portalNote'), btn = $('#portalBtn');
+    $('#daftarSyncBtn').hidden = S.role !== 'ADMIN';
     const r = await rpc('v3.portalStatus');
     btn.hidden = true;
     if (!r.ok) {
@@ -761,7 +901,8 @@
 
   /* ---------------- Mula ---------------- */
   function init() {
-    if (!DEMO && CFG.env === 'production') { $('#envRibbon').hidden = true; }
+    if (QA) { $('#envRibbon').hidden = false; $('#envChip').hidden = false; $('#envChip').textContent = 'QA'; $('#envText').textContent = 'MOD QA · deployment staging berasingan · batch [QA] sahaja · data ujian'; }
+    else if (!DEMO && CFG.env === 'production') { $('#envRibbon').hidden = true; }
     else if (!DEMO) { $('#envChip').hidden = false; $('#envChip').textContent = 'STAGING'; $('#envText').textContent = 'Persekitaran staging V3 · tiada kaitan dengan check-in GS26 live'; }
     if (DEMO) {
       $('#envChip').hidden = false;
@@ -770,7 +911,7 @@
       $('#envChip').textContent = 'DEMO'; $('#envChip').classList.add('demo');
       $('#demoIds').hidden = false;
       $$('[data-demo-id]').forEach(btn => btn.addEventListener('click', () => demoSignIn(btn.dataset.demoId)));
-    } else if (!ENDPOINT_RE.test(String(CFG.endpoint || ''))) {
+    } else if (!ENDPOINT_RE.test(API)) {
       const n = $('#configNote'); n.hidden = false;
       n.append('Endpoint V3 belum dikonfigurasi dalam gsv3-config.js. ');
       if (LOCAL_HOST) n.append(el('a', { href: '?demo=1', text: 'Buka mod demo' }), ' untuk menyemak antara muka dengan data rekaan.');
@@ -786,11 +927,14 @@
     $('#accessBtn').addEventListener('click', openAccess);
     $('#accessForm').addEventListener('submit', addAccess);
     $('#portalBtn').addEventListener('click', togglePortal);
+    $('#daftarSyncBtn').addEventListener('click', syncDaftar);
+    $('#assistForm').addEventListener('submit', submitAssist);
+    $$('#assistForm input[name="asPay"]').forEach(r => r.addEventListener('change', () => { const cash = r.value === 'CASH' && r.checked; if (r.checked) { $('#asSlipBox').hidden = cash; $('#asCashBox').hidden = !cash; } }));
     $('#payDlg').addEventListener('close', () => { if (P.slipUrl) { URL.revokeObjectURL(P.slipUrl); P.slipUrl = ''; } });
     $('#search').addEventListener('input', e => { S.q = e.target.value; render(); });
     $('#batchForm').addEventListener('submit', submitForm);
     $$('dialog [data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close('cancel')));
-    if (DEMO || ENDPOINT_RE.test(String(CFG.endpoint || ''))) void prepareGoogle();
+    if (DEMO || ENDPOINT_RE.test(API)) void prepareGoogle();
   }
   /** Mod demo: muat backend tiruan (fail GAS yang sama + gsv3-demo.js) secara berurutan. */
   function loadScripts(list) {
@@ -798,7 +942,7 @@
       const s = el('script', { src: src + '?v=20261205-r3-2' }); s.onload = res; s.onerror = () => rej(new Error(src)); document.head.append(s);
     })), Promise.resolve());
   }
-  if (DEMO) loadScripts(['../gas/GsV3MemoryStore.js', '../gas/GsV3Service.js', '../gas/GsV3Parent.js', '../gas/GsV3Auth.js', '../gas/GsV3Api.js', './gsv3-demo.js'])
+  if (DEMO) loadScripts(['../gas/GsV3MemoryStore.js', '../gas/GsV3Service.js', '../gas/GsV3Parent.js', '../gas/GsV3Docs.js', '../gas/GsV3Auth.js', '../gas/GsV3Api.js', './gsv3-demo.js'])
     .then(init, err => { loginMsg('Mod demo gagal dimuatkan: ' + err.message, 'bad'); });
   else init();
 })();
