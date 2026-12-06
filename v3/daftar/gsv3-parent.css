@@ -162,3 +162,111 @@ dialog.bm-sheet[open]{animation:prSheet .28s var(--ease) both}
 }
 /* r4: butang dokumen PDF dalam Rekod Anak Saya */
 .pr-docs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+
+/* ===================== 6 Dis: Animasi portal (transform + opacity sahaja; dimatikan oleh prefers-reduced-motion) ===================== */
+.pr{--m-in:340ms;--m-out:240ms;--m-ease:cubic-bezier(.22,.8,.24,1);--m-ease-out:cubic-bezier(.4,0,.7,.2)}
+/* Peralihan langkah: baharu masuk dari kanan (Seterusnya) / kiri (Kembali); salinan lama keluar arah bertentangan. */
+.pr-step{animation:none}
+.pr-step.pr-in-fwd{animation:prInFwd var(--m-in) var(--m-ease) both}
+.pr-step.pr-in-back{animation:prInBack var(--m-in) var(--m-ease) both}
+.pr-ghost[hidden]{display:block}
+.pr-ghost{position:absolute;margin:0;pointer-events:none;z-index:1;will-change:transform,opacity}
+.pr-ghost.pr-out-fwd{animation:prOutFwd var(--m-out) var(--m-ease-out) both}
+.pr-ghost.pr-out-back{animation:prOutBack var(--m-out) var(--m-ease-out) both}
+.pr-card.pr-animating{overflow:hidden}
+@keyframes prInFwd{from{opacity:0;transform:translate3d(36px,0,0)}to{opacity:1;transform:none}}
+@keyframes prInBack{from{opacity:0;transform:translate3d(-36px,0,0)}to{opacity:1;transform:none}}
+@keyframes prOutFwd{from{opacity:1;transform:none}to{opacity:0;transform:translate3d(-36px,0,0)}}
+@keyframes prOutBack{from{opacity:1;transform:none}to{opacity:0;transform:translate3d(36px,0,0)}}
+
+/* Penunjuk langkah */
+.pr-rail li{position:relative;transition:background-color .3s var(--m-ease),color .3s var(--m-ease),box-shadow .3s var(--m-ease)}
+.pr-rail .n{position:relative;transition:transform .35s var(--m-ease),background .3s,box-shadow .3s}
+.pr-rail li[aria-current="step"] .n{transform:scale(1.14)}
+.pr-rail li[aria-current="step"] .t{color:var(--text);font-weight:800}
+.pr-rail .n .nn{transition:opacity .2s,transform .25s var(--m-ease)}
+.pr-rail .n .ck{position:absolute;inset:0;margin:auto;width:16px;height:16px;fill:none;stroke:#fff;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;opacity:0;stroke-dasharray:24;stroke-dashoffset:24}
+.pr-rail li.done:not([aria-current]) .n .nn{opacity:0;transform:scale(.4)}
+.pr-rail li.done:not([aria-current]) .n .ck{opacity:1;stroke-dashoffset:0;transition:stroke-dashoffset .4s .08s var(--m-ease),opacity .1s}
+.pr-rail li.just-done .n{animation:prTick .45s var(--m-ease)}
+.pr-progress{height:4px;margin:10px 14px 0;border-radius:99px;background:var(--surface-3);overflow:hidden;box-shadow:var(--inset)}
+.pr-progress i{display:block;height:100%;width:100%;border-radius:inherit;background:linear-gradient(90deg,var(--lav-500),var(--lav-700));transform-origin:left center;transform:scaleX(0);transition:transform .45s var(--m-ease)}
+@keyframes prTick{0%{transform:scale(.7)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
+
+/* Kad batch berperingkat + respons pilihan */
+.pr-batch.pr-stagger,.pr-rv.pr-stagger,.pr-kid.pr-stagger{animation:prRise .42s var(--m-ease) both;animation-delay:calc(var(--i,0) * 60ms)}
+@keyframes prRise{from{opacity:0;transform:translate3d(0,14px,0) scale(.985)}to{opacity:1;transform:none}}
+.pr-batch{position:relative}
+.pr-batch:hover:not([aria-disabled="true"]){box-shadow:var(--clay),0 18px 30px -18px rgba(76,58,180,.55)}
+.pr-batch:active:not([aria-disabled="true"]){transform:scale(.985)}
+.pr-batch[aria-pressed="true"]{box-shadow:var(--clay),0 0 0 3px color-mix(in srgb,var(--lav-500) 35%,transparent)}
+.pr-batch[aria-pressed="true"]::after{content:"";position:absolute;top:14px;right:14px;width:22px;height:22px;border-radius:50%;
+  background:var(--lav-600) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.2 4.2L19 7'/%3E%3C/svg%3E") center/14px no-repeat;animation:prTick .4s var(--m-ease)}
+.pr-batch.is-busy{pointer-events:none}
+.pr-batch.is-busy::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(100deg,transparent 30%,color-mix(in srgb,var(--lav-300) 35%,transparent) 50%,transparent 70%);background-size:220% 100%;animation:prShimmer 1s linear infinite}
+@keyframes prShimmer{from{background-position:120% 0}to{background-position:-120% 0}}
+.pr-choice>label span{transition:transform .18s var(--m-ease),background-color .2s,color .2s,border-color .2s,box-shadow .2s}
+.pr-choice>label:hover input:not(:checked)+span{border-color:var(--lav-400);transform:translateY(-1px)}
+.pr-choice>label:active span{transform:scale(.96)}
+.pr-choice>label input:checked+span{animation:prChoose .32s var(--m-ease);box-shadow:0 10px 18px -10px rgba(76,58,180,.75)}
+.pr-choice>label input:checked+span::before{content:"";width:16px;height:16px;margin:0 8px 0 -4px;flex:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.2 4.2L19 7'/%3E%3C/svg%3E") center/contain no-repeat}
+@keyframes prChoose{0%{transform:scale(.94)}60%{transform:scale(1.04) translateY(-1px)}100%{transform:translateY(-1px)}}
+.pr-consent{transition:box-shadow .25s,background-color .25s}
+.pr-consent:has(input:checked){background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 45%,transparent)}
+.pr-consent input:checked{animation:prTick .35s var(--m-ease)}
+.pr-consent:has(input:focus-visible){outline:3px solid var(--lav-300);outline-offset:2px}
+
+/* Butang */
+.pr-nav .btn,.pr-rv .btn{transition:transform .15s var(--m-ease),box-shadow .2s,background-color .2s,opacity .2s}
+.pr-nav .btn-outline:hover:not(:disabled),.pr-rv .btn:hover:not(:disabled){transform:translateY(-1px)}
+.pr-nav .btn-outline:active:not(:disabled),.pr-rv .btn:active:not(:disabled){transform:scale(.97)}
+.btn-3d:hover:not(:disabled){transform:translateY(-3px)}
+.btn[aria-busy="true"]{cursor:progress}
+
+/* Medan bersyarat: dikembang/dikecil oleh JS (ketinggian), di sini hanya kandungan */
+[data-when].pr-expanding{overflow:hidden}
+
+/* Ralat medan */
+.pr .err:not([hidden]){animation:prErr .28s var(--m-ease) both}
+.pr .input[aria-invalid="true"].pr-shake,.pr-choice.pr-shake{animation:prShake .36s var(--m-ease)}
+@keyframes prErr{from{opacity:0;transform:translate3d(0,-4px,0)}to{opacity:1;transform:none}}
+@keyframes prShake{20%{transform:translate3d(-5px,0,0)}45%{transform:translate3d(4px,0,0)}70%{transform:translate3d(-2px,0,0)}}
+
+/* Slip */
+.pr-slip-wait{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:var(--r-sm);background:var(--accent-soft);font-weight:700;animation:prErr .25s var(--m-ease) both}
+.pr-slip-wait .gs-spin{margin:0;color:var(--lav-600)}
+.pr-slip-in{animation:prSlipIn .42s var(--m-ease) both}
+@keyframes prSlipIn{from{opacity:0;transform:translate3d(0,10px,0) scale(.96)}to{opacity:1;transform:none}}
+.pr-slip-ok{display:inline-flex;align-items:center;gap:6px;color:var(--ok);font-weight:700}
+
+/* Penghantaran */
+.pr-sending{display:flex;align-items:center;gap:12px;margin-top:14px;padding:14px 16px;border-radius:var(--r-md);background:var(--accent-soft);
+  box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 35%,transparent);font-weight:700;animation:prErr .25s var(--m-ease) both;position:relative;overflow:hidden}
+.pr-sending .gs-spin{margin:0;width:20px;height:20px;color:var(--lav-600)}
+.pr-sending::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,transparent,var(--lav-500),transparent);background-size:40% 100%;background-repeat:no-repeat;animation:prIndet 1.2s ease-in-out infinite}
+@keyframes prIndet{from{background-position:-40% 0}to{background-position:140% 0}}
+.pr-review.is-locked{opacity:.65;transition:opacity .2s}
+
+/* Berjaya */
+.pr-done .bm-sheet-body{position:relative;overflow:hidden}
+.pr-done-no{animation:prRise .45s .35s var(--m-ease) both}
+.pr-done #doneText,.pr-done-actions{animation:prRise .45s .45s var(--m-ease) both}
+.pr-confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.pr-confetti i{position:absolute;top:-12px;left:var(--x);width:8px;height:12px;border-radius:2px;background:var(--c);opacity:0;
+  animation:prFall var(--d,1.4s) var(--dl,0s) cubic-bezier(.25,.6,.4,1) forwards;transform:translate3d(0,0,0) rotate(var(--r))}
+@keyframes prFall{0%{opacity:1;transform:translate3d(0,0,0) rotate(var(--r))}85%{opacity:1}100%{opacity:0;transform:translate3d(var(--dx),300px,0) rotate(calc(var(--r) + 540deg))}}
+
+@media (max-width:900px){
+  .pr-rail li[aria-current="step"]{box-shadow:inset 0 -3px var(--accent)}
+  .pr-progress{margin:8px 10px 0}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .pr-step.pr-in-fwd,.pr-step.pr-in-back,.pr-ghost,.pr-batch.pr-stagger,.pr-rv.pr-stagger,.pr-kid.pr-stagger,.pr .err:not([hidden]),.pr-shake,
+  .pr-slip-wait,.pr-slip-in,.pr-sending,.pr-sending::after,.pr-done-no,.pr-done #doneText,.pr-done-actions,.pr-rail li.just-done .n,
+  .pr-choice>label input:checked+span,.pr-consent input:checked,.pr-batch[aria-pressed="true"]::after,.pr-batch.is-busy::before{animation:none!important}
+  .pr-ghost,.pr-confetti{display:none!important}
+  .pr-rail li,.pr-rail .n,.pr-rail .n .nn,.pr-rail .n .ck,.pr-progress i,.pr-nav .btn,.pr-rv .btn,.pr-consent{transition:none!important}
+  .pr-rail li[aria-current="step"] .n,.btn-3d:hover:not(:disabled),.pr-choice>label:hover input:not(:checked)+span{transform:none}
+}

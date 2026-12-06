@@ -53,6 +53,122 @@
     if (l) { if (on) { l.dataset.idle = l.dataset.idle || l.textContent; if (label) l.textContent = label; } else if (l.dataset.idle) l.textContent = l.dataset.idle; }
   }
 
+  /* ---------------- Animasi (6 Dis) ----------------
+   * Hanya transform/opacity (+ ketinggian kad/medan bersyarat semasa peralihan). Semua dilangkau jika prefers-reduced-motion.
+   * Animasi tidak pernah memegang keadaan: DOM sebenar ditukar serta-merta; salinan lama hanya hiasan (inert, aria-hidden). */
+  const RM = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  const calm = () => !!RM.matches;
+  const EASE = 'cubic-bezier(.22,.8,.24,1)';
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  function checkSvg(cls) {
+    const svg = document.createElementNS(SVGNS, 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('class', cls); svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(SVGNS, 'path'); path.setAttribute('d', 'M5 12.5l4.2 4.2L19 7'); svg.append(path); return svg;
+  }
+  function replay(node, cls) {
+    if (!node || calm()) return;
+    node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls);
+    node.addEventListener('animationend', function f(e) { if (e.target === node) { node.classList.remove(cls); node.removeEventListener('animationend', f); } });
+  }
+  function setupRail() {
+    $$('#rail li').forEach(li => {
+      const n = li.querySelector('.n');
+      n.replaceChildren(el('span', { class: 'nn', text: n.textContent }), checkSvg('ck'));
+      li.append(el('span', { class: 'sr-only', 'data-sr-done': '' }));
+    });
+    $('.pr-rail').append(el('div', { class: 'pr-progress', 'aria-hidden': 'true' }, el('i', {})));
+  }
+  function updateRail(n) {
+    $$('#rail li').forEach(li => {
+      const k = Number(li.dataset.rail);
+      const done = !!((k === 1 && S.token) || (n <= 9 && k < n) || (n === 10 && k < 10 && S.lastDone));
+      const was = li.classList.contains('done');
+      if (k === n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+      li.classList.toggle('done', done);
+      const sr = li.querySelector('[data-sr-done]'); if (sr) sr.textContent = done && k !== n ? ' (selesai)' : '';
+      if (done && !was && k !== n) replay(li, 'just-done');
+    });
+    const bar = $('.pr-progress i'); if (bar) bar.style.transform = 'scaleX(' + ((n - 1) / 9) + ')';
+    // Telefon: rel mendatar — pastikan langkah aktif berada di tengah paparan.
+    const ol = $('#rail'), cur = ol && ol.querySelector('[aria-current="step"]');
+    if (cur && ol.scrollWidth > ol.clientWidth + 4) {
+      const left = ol.scrollLeft + (cur.getBoundingClientRect().left - ol.getBoundingClientRect().left) - (ol.clientWidth - cur.offsetWidth) / 2;
+      ol.scrollTo({ left: Math.max(0, left), behavior: calm() ? 'auto' : 'smooth' });
+    }
+  }
+  /** Tukar langkah: yang baharu masuk dari kanan (ke hadapan) atau kiri (ke belakang); salinan lama keluar arah bertentangan. */
+  function swapSteps(n, prev) {
+    const form = $('#regForm');
+    const steps = $$('#regForm > .pr-step:not(.pr-ghost)');
+    const old = steps.find(s => Number(s.dataset.step) === prev && !s.hidden);
+    const neu = steps.find(s => Number(s.dataset.step) === n);
+    const fwd = n >= prev;
+    $$('.pr-ghost').forEach(g => g.remove());
+    if (form._hAnim) { form._hAnim.cancel(); form._hAnim = null; }
+    const animate = !calm() && !!old && old !== neu && form.getClientRects().length > 0 && typeof form.animate === 'function';
+    const h0 = form.offsetHeight;
+    let ghost = null;
+    if (animate) {
+      ghost = old.cloneNode(true);
+      ghost.querySelectorAll('iframe,script').forEach(x => x.remove());
+      [ghost, ...ghost.querySelectorAll('*')].forEach(x => ['id', 'name', 'for', 'data-f', 'data-err', 'data-when', 'aria-labelledby', 'aria-describedby', 'aria-live', 'role', 'tabindex'].forEach(a => x.removeAttribute(a)));
+      ghost.classList.remove('pr-in-fwd', 'pr-in-back');
+      ghost.classList.add('pr-ghost', fwd ? 'pr-out-fwd' : 'pr-out-back');
+      ghost.hidden = true; // kekal tersembunyi kepada pertanyaan .pr-step:not([hidden]); CSS memaparkannya
+      ghost.setAttribute('aria-hidden', 'true'); ghost.inert = true;
+      Object.assign(ghost.style, { top: old.offsetTop + 'px', left: old.offsetLeft + 'px', width: old.offsetWidth + 'px' });
+    }
+    steps.forEach(s => { s.hidden = s !== neu; s.classList.remove('pr-in-fwd', 'pr-in-back'); });
+    if (!neu || calm()) return;
+    void neu.offsetWidth; neu.classList.add(fwd ? 'pr-in-fwd' : 'pr-in-back');
+    neu.addEventListener('animationend', function f(e) { if (e.target === neu) { neu.classList.remove('pr-in-fwd', 'pr-in-back'); neu.removeEventListener('animationend', f); } });
+    if (!ghost) return;
+    form.append(ghost);
+    ghost.addEventListener('animationend', () => ghost.remove(), { once: true });
+    setTimeout(() => ghost.remove(), 600);
+    const h1 = form.offsetHeight;
+    if (Math.abs(h1 - h0) > 2) {
+      form.classList.add('pr-animating');
+      const a = form.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: 340, easing: EASE });
+      form._hAnim = a;
+      const end = () => { if (form._hAnim === a) { form._hAnim = null; form.classList.remove('pr-animating'); } };
+      a.onfinish = end; a.oncancel = () => { form.classList.remove('pr-animating'); };
+    }
+  }
+  /** Medan bersyarat (alahan/kesihatan) mengembang dan mengecil dengan lancar. Nilai yang ditaip tidak dipadam. */
+  function toggleBox(box, show) {
+    const shown = !box.hidden && !box.dataset.closing;
+    if (show === shown) return;
+    if (box._anim) { const a = box._anim; box._anim = null; a.cancel(); }
+    const step = box.closest('.pr-step');
+    if (calm() || !step || step.hidden || typeof box.animate !== 'function') { box.hidden = !show; delete box.dataset.closing; box.classList.remove('pr-expanding'); return; }
+    box.hidden = false; box.classList.add('pr-expanding');
+    const h = box.scrollHeight, mt = getComputedStyle(box).marginTop;
+    const open = [{ height: h + 'px', marginTop: mt, opacity: 1, transform: 'none' }], shut = [{ height: '0px', marginTop: '0px', opacity: 0, transform: 'translate3d(0,-6px,0)' }];
+    if (show) delete box.dataset.closing; else box.dataset.closing = '1';
+    const a = box.animate(show ? shut.concat(open) : open.concat(shut), { duration: show ? 300 : 240, easing: EASE });
+    box._anim = a;
+    a.onfinish = () => { if (box._anim !== a) return; box._anim = null; box.classList.remove('pr-expanding'); if (!show) { box.hidden = true; delete box.dataset.closing; } };
+  }
+  function confetti(host) {
+    if (calm() || !host) return;
+    host.querySelectorAll('.pr-confetti').forEach(c => c.remove());
+    const colors = ['#8B7CF6', '#6D5AE6', '#C4B5FD', '#F5C86B', '#34D399', '#F9A8D4'];
+    const box = el('div', { class: 'pr-confetti', 'aria-hidden': 'true' });
+    for (let i = 0; i < 26; i++) {
+      const c = el('i', {});
+      c.style.cssText = `--x:${(4 + Math.random() * 92).toFixed(1)}%;--c:${colors[i % colors.length]};--r:${Math.round(Math.random() * 360)}deg;--dx:${Math.round(Math.random() * 120 - 60)}px;--d:${(1.1 + Math.random() * 0.7).toFixed(2)}s;--dl:${(Math.random() * 0.25).toFixed(2)}s`;
+      box.append(c);
+    }
+    host.prepend(box);
+    setTimeout(() => box.remove(), 2400);
+  }
+  function sending(text) {
+    const b = $('#sendState'); if (!b) return;
+    // Pemutar dicipta hanya semasa menghantar (tiada .gs-spin tertinggal selepas jawapan tiba).
+    b.querySelectorAll(':scope > .gs-spin').forEach(x => x.remove());
+    if (text) { $('#sendText').textContent = text; b.prepend(el('span', { class: 'gs-spin', 'aria-hidden': 'true' })); b.hidden = false; } else b.hidden = true;
+  }
+
   /* ---------------- RPC ---------------- */
   /* 6 Dis (Burn): setiap butang yang memanggil pelayan papar pemutar + bar muat di atas, dan dikunci sehingga jawapan tiba. */
   const LOAD = { n: 0, btn: null, at: 0, own: null };
@@ -199,14 +315,11 @@
   /* ---------------- Navigasi langkah ---------------- */
   const STEP_PREFIX = { 3: 'guardian.', 4: 'child.', 5: 'health.', 6: 'emergency.', 7: 'consent.', 8: 'payment.' };
   async function go(n) {
+    const prev = S.step;
     S.step = n;
     S.maxStep = Math.max(S.maxStep, n);
-    $$('.pr-step').forEach(s => { s.hidden = Number(s.dataset.step) !== n; });
-    $$('#rail li').forEach(li => {
-      const k = Number(li.dataset.rail);
-      if (k === n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
-      li.classList.toggle('done', !!((k === 1 && S.token) || (n <= 9 && k < n) || (n === 10 && k < 10 && S.lastDone)));
-    });
+    swapSteps(n, prev);
+    updateRail(n);
     $('#nav').hidden = n === 1;
     $('#backBtn').hidden = n <= 2 || n === 10;
     $('#recordsBtn').hidden = !(n === 2 && S.profile && S.profile.children.length);
@@ -220,7 +333,10 @@
     if (n === 10) await loadRecords();
     const h = document.querySelector('.pr-step:not([hidden]) h1, .pr-step:not([hidden]) h2');
     if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
-    const top = $('#regForm').getBoundingClientRect().top + window.scrollY - 90;
+    // Telefon: tatal ke rel langkah supaya langkah aktif kelihatan; desktop: ke kad borang.
+    const anchor = window.innerWidth <= 900 ? $('.pr-rail') : $('#regForm');
+    const bar = document.querySelector('.topbar'), off = bar ? Math.max(60, bar.getBoundingClientRect().bottom + 8) : 90;
+    const top = anchor.getBoundingClientRect().top + window.scrollY - off;
     if (window.scrollY > top) window.scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
   async function onNext() {
@@ -236,7 +352,7 @@
     if (n === 9) return submit();
     if (n === 10) { resetForAnother(); return go(2); }
   }
-  function onBack() { if (S.step > 2 && S.step <= 9) void go(S.step - 1); }
+  function onBack() { if (S.busy) return; if (S.step > 2 && S.step <= 9) void go(S.step - 1); }
 
   /* ---------------- Borang ---------------- */
   function val(path) {
@@ -280,13 +396,16 @@
       p.textContent = msg || ''; p.hidden = !msg;
       const i = root.querySelector(`[data-f="${p.dataset.err}"]`);
       if (i) { if (msg) { i.setAttribute('aria-invalid', 'true'); i.setAttribute('aria-describedby', i.id + '-e'); p.id = i.id + '-e'; } else i.removeAttribute('aria-invalid'); }
+      if (msg) replay(i && i.classList.contains('input') ? i : p.closest('.pr-choice, .field'), 'pr-shake');
     });
   }
   function focusFirstError() {
     const p = document.querySelector('.pr-step:not([hidden]) [data-err]:not([hidden])');
     if (!p) return;
     const i = document.querySelector(`[data-f="${p.dataset.err}"]`) || document.querySelector(`input[name="${p.dataset.err}"]`);
-    (i || p).focus?.();
+    const t = i || p;
+    try { t.focus({ preventScroll: true }); } catch (_) { t.focus?.(); }
+    (t.closest('.field, .pr-choice, .pr-consent') || t).scrollIntoView?.({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
   }
   /** Ralat pelayan -> pergi ke langkah pertama yang bermasalah tanpa memadam input. */
   function routeServerErrors(fields) {
@@ -301,7 +420,7 @@
   function syncWhen() {
     $$('[data-when]').forEach(box => {
       const [k, v] = box.dataset.when.split('=');
-      box.hidden = val(k) !== v;
+      toggleBox(box, val(k) === v);
     });
   }
   function prefillGuardian() {
@@ -349,10 +468,10 @@
     if (!r.ok) { box.replaceChildren(el('p', { class: 'pr-empty', text: r.error || 'Senarai batch gagal dimuatkan.' }), el('button', { type: 'button', class: 'btn btn-outline', text: 'Cuba lagi', onclick: () => loadBatches() })); return; }
     S.batches = r.data;
     if (!r.data.length) { box.replaceChildren(el('p', { class: 'pr-empty', text: S.portal && S.portal.allowed && !S.portal.open ? 'Pendaftaran ibu bapa ditutup buat masa ini. Rekod anak anda masih boleh dilihat di langkah 10.' : 'Tiada batch dibuka sekarang. Sila semak semula kemudian.' })); return; }
-    box.replaceChildren(...r.data.map(b => {
+    box.replaceChildren(...r.data.map((b, idx) => {
       const can = b.registrationState === 'DIBUKA' || (S.hold && S.hold.batchId === b.batchId);
       const left = el('span', { class: 'pr-left' + (b.remaining === 0 ? ' none' : b.remaining <= 5 ? ' low' : ''), text: b.remaining === 0 ? 'Penuh' : b.remaining + ' tempat berbaki' });
-      return el('button', { type: 'button', class: 'pr-batch', 'data-batch': b.batchId, 'aria-pressed': String(!!(S.batch && S.batch.batchId === b.batchId)), 'aria-disabled': String(!can),
+      return el('button', { type: 'button', class: 'pr-batch pr-stagger', style: '--i:' + idx, 'data-batch': b.batchId, 'aria-pressed': String(!!(S.batch && S.batch.batchId === b.batchId)), 'aria-disabled': String(!can),
         onclick: () => { if (can) void pickBatch(b); } },
       el('span', { class: 'pr-fee-chip', text: gsv3FormatSen_(b.feeSen) }), el('b', { text: b.name }),
       el('small', { text: fmtDate(b.startAt) + ' → ' + fmtDate(b.endAt) }), b.venue ? el('small', { text: b.venue }) : null,
@@ -418,22 +537,25 @@
   }
   async function onSlipChosen(input, previewBox, errKey, store) {
     const f = input.files && input.files[0];
-    previewBox.replaceChildren(el('p', { class: 'help', text: 'Menyediakan slip…' }));
+    previewBox.replaceChildren(el('div', { class: 'pr-slip-wait', role: 'status' }, el('span', { class: 'gs-spin', 'aria-hidden': 'true' }),
+      el('span', { text: f && f.type === 'application/pdf' ? 'Memuatkan PDF…' : f ? 'Memampatkan gambar…' : 'Menyediakan slip…' })));
     const s = await prepareSlip(f);
     const errEl = (store === 'reup' ? $('#reupForm') : $('#regForm')).querySelector(`[${store === 'reup' ? 'data-rerr' : 'data-err'}="${errKey}"]`);
     if (s.error) { previewBox.replaceChildren(); errEl.textContent = s.error; errEl.hidden = false; if (store === 'reup') S.reup.slip = null; else S.slip = null; input.value = ''; return; }
     try { gsv3InspectSlip_({ mime: s.mime, base64: s.base64 }); } catch (e) { previewBox.replaceChildren(); errEl.textContent = e.gsv3Fields?.slip || e.message; errEl.hidden = false; input.value = ''; return; }
     errEl.hidden = true;
     if (store === 'reup') S.reup.slip = s; else { S.slip = s; S.submitKey = ''; }
-    previewBox.replaceChildren(s.preview ? el('img', { src: s.preview, alt: 'Pratonton slip bayaran' }) : el('span', { class: 'pr-file', text: 'PDF · ' + s.name }),
-      el('p', { class: 'help', text: 'Saiz dihantar: ' + (s.size / 1024 / 1024).toFixed(2) + ' MB' }));
+    previewBox.replaceChildren(el('div', { class: 'pr-slip-in' },
+      s.preview ? el('img', { src: s.preview, alt: 'Pratonton slip bayaran' }) : el('span', { class: 'pr-file', text: 'PDF · ' + s.name }),
+      el('p', { class: 'help' }, el('span', { class: 'pr-slip-ok', text: '✓ Slip sedia.' }), ' Saiz dihantar: ' + (s.size / 1024 / 1024).toFixed(2) + ' MB')));
   }
 
   /* ---------------- Langkah 9: semak & hantar ---------------- */
   function renderReview() {
     const p = buildPayload(false), yes = v => v === 'YA' ? 'Ya' : v === 'TIDAK' ? 'Tidak' : '—';
     const rel = { IBU: 'Ibu', BAPA: 'Bapa', PENJAGA: 'Penjaga' };
-    const sec = (n, title, rows) => el('section', { class: 'pr-rv' },
+    let idx = 0;
+    const sec = (n, title, rows) => el('section', { class: 'pr-rv pr-stagger', style: '--i:' + (idx++) },
       el('header', {}, el('b', {}, el('span', { class: 'bm-step-n', text: String(n) }), title), el('button', { type: 'button', class: 'btn btn-outline btn-sm', text: 'Edit', 'aria-label': 'Edit ' + title, onclick: () => go(n) })),
       el('dl', {}, rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v || '—' })])));
     $('#review').replaceChildren(
@@ -455,18 +577,32 @@
     if (!S.submitKey || S.submitSig !== sig) { S.submitKey = 'sub' + hex(14); S.submitSig = sig; }
     const btn = $('#nextBtn');
     S.busy = true; busy(btn, true, 'Menghantar…'); $('#submitErr').hidden = true;
+    // Kunci Edit/Kembali semasa menghantar; mesej proses sebenar (tiada peratus rekaan).
+    const locks = [$('#backBtn'), ...$$('#review button')].filter(b => !b.disabled);
+    locks.forEach(b => { b.disabled = true; }); $('#review').classList.add('is-locked');
+    sending('Menghantar pendaftaran dan slip ke pelayan…');
+    const slow = setTimeout(() => sending('Masih menunggu jawapan pelayan. Sambungan mungkin perlahan; jangan tutup halaman ini.'), 9000);
     let r, tries = 0;
-    for (;;) {
-      r = await mutateWith(S.submitKey, 'v3.regSubmit', [pl, S.submitKey], 120000);
-      if (!r.ok && r.code === 'IN_PROGRESS' && tries++ < 6) { await new Promise(res => setTimeout(res, 4000)); continue; }
-      break;
+    try {
+      for (;;) {
+        r = await mutateWith(S.submitKey, 'v3.regSubmit', [pl, S.submitKey], 120000);
+        if (!r.ok && r.code === 'IN_PROGRESS' && tries++ < 6) {
+          sending('Pelayan masih memproses pendaftaran ini. Menyemak semula (' + tries + ')…');
+          await new Promise(res => setTimeout(res, 4000)); continue;
+        }
+        break;
+      }
+    } finally {
+      clearTimeout(slow); sending('');
+      locks.forEach(b => { b.disabled = false; }); $('#review').classList.remove('is-locked');
+      S.busy = false; busy(btn, false);
     }
-    S.busy = false; busy(btn, false);
     if (r.ok) {
       S.lastDone = true; stopHold();
       $('#doneNo').textContent = r.data.registrationNo;
       $('#doneText').textContent = 'Status: ' + r.data.statusLabel + '. Admin akan menyemak slip anda. Simpan No. Daftar ini untuk check-in pada hari program.';
       $('#doneDlg').showModal(); $('#doneRecords').focus();
+      confetti($('#doneDlg .bm-sheet-body'));
       if (S.profile) { const p = await call('v3.parentProfile'); if (p.ok) { S.profile = p.data; fillKids(); } }
       return;
     }
@@ -491,7 +627,7 @@
     const r = await call('v3.myRecords', '');
     if (!r.ok) { box.replaceChildren(el('p', { class: 'pr-empty', text: r.error || 'Rekod gagal dimuatkan.' })); return; }
     if (!r.data.participants.length) { box.replaceChildren(el('p', { class: 'pr-empty', text: 'Belum ada anak didaftar dengan akaun ini.' })); return; }
-    box.replaceChildren(...r.data.participants.map(p => el('article', { class: 'pr-kid', 'data-kid': p.participantId },
+    box.replaceChildren(...r.data.participants.map((p, idx) => el('article', { class: 'pr-kid pr-stagger', style: '--i:' + idx, 'data-kid': p.participantId },
       el('h3', { text: p.fullName }), el('p', { class: 'help', text: (p.gender === 'L' ? 'Lelaki' : 'Perempuan') + ' · ' + p.ageToday + ' tahun · ' + (p.school || '') }),
       ...p.registrations.map(reg => el('div', { class: 'pr-reg', 'data-reg': reg.registrationNo },
         el('div', { class: 'pr-reg-top' }, el('b', { text: reg.batchName }), el('span', { class: 'pr-st ' + reg.status, text: reg.statusLabel })),
@@ -568,6 +704,7 @@
 
   /* ---------------- Mula ---------------- */
   function init() {
+    setupRail();
     if (QA_CFG) { $('#envText').textContent = 'MOD QA · deployment staging berasingan · batch [QA] sahaja · data ujian'; }
     else if (!DEMO && CFG.env === 'production') { $('#envRibbon').hidden = true; }
     if (DEMO) {

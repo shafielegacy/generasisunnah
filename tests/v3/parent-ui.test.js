@@ -338,6 +338,36 @@ async function fillToReview(page, { allergy = 'TIDAK', slip = png(1200, 900), sl
     await ctx.close();
   });
 
+  await test('6 Dis animasi: Seterusnya dari kanan / Kembali dari kiri; salinan lama dibuang; medan bersyarat kekal nilai; tanda selesai pada rel', async () => {
+    const { ctx, page, errors } = await openPage();
+    await login(page, 'ibu'); await page.waitForSelector('.pr-batch.pr-stagger');
+    await page.click('.pr-batch:not([aria-disabled="true"])'); await waitStep(page, 3);
+    assert.equal(await page.evaluate(() => document.querySelector('.pr-step[data-step="3"]').classList.contains('pr-in-fwd')), true);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.pr-ghost').length), 1, 'salinan langkah lama semasa peralihan');
+    assert.equal(await page.evaluate(() => document.querySelector('.pr-ghost').inert && document.querySelector('.pr-ghost').getAttribute('aria-hidden')), 'true');
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.pr-ghost [id], .pr-ghost [name], .pr-ghost [data-f]').length), 0);
+    await page.waitForFunction(() => !document.querySelector('.pr-ghost'), null, { timeout: 2000 });
+    assert.equal(await page.evaluate(() => document.querySelector('#rail li[data-rail="2"]').classList.contains('done') && /selesai/.test(document.querySelector('#rail li[data-rail="2"]').textContent)), true);
+    // Ralat: fokus ke medan pertama
+    await next(page); await page.waitForSelector('[data-err="guardian.fullName"]:not([hidden])');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'gName');
+    await page.fill('#gName', 'Aminah binti Rekaan'); await pick(page, 'guardian.relationship', 'IBU'); await page.fill('#gPhone', '012-345 6789');
+    await next(page); await waitStep(page, 4);
+    await page.click('#backBtn'); await waitStep(page, 3);
+    assert.equal(await page.evaluate(() => document.querySelector('.pr-step[data-step="3"]').classList.contains('pr-in-back')), true);
+    assert.equal(await page.inputValue('#gName'), 'Aminah binti Rekaan');
+    assert.equal(await page.evaluate(() => document.querySelector('input[name="guardian.relationship"][value="IBU"]').checked), true, 'radio asal kekal (salinan tidak mencuri pilihan)');
+    await next(page); await waitStep(page, 4);
+    await page.fill('#cName', 'Ahmad bin Rekaan'); await pick(page, 'child.gender', 'L'); await page.fill('#cDob', '2016-03-14'); await page.fill('#cSchool', 'SK Rekaan');
+    await next(page); await waitStep(page, 5);
+    await pick(page, 'health.allergyHas', 'YA'); await page.waitForSelector('#hAllergy', { state: 'visible' });
+    await page.fill('#hAllergy', 'Kacang'); await pick(page, 'health.allergyHas', 'TIDAK');
+    await page.waitForFunction(() => document.querySelector('[data-when="health.allergyHas=YA"]').hidden, null, { timeout: 2000 });
+    await pick(page, 'health.allergyHas', 'YA'); await page.waitForSelector('#hAllergy', { state: 'visible' });
+    assert.equal(await page.inputValue('#hAllergy'), 'Kacang');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
   await test('Pergerakan dikurangkan: animasi dimatikan; papan kekunci boleh mencapai butang Seterusnya', async () => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
     const page = await ctx.newPage();
@@ -347,6 +377,8 @@ async function fillToReview(page, { allergy = 'TIDAK', slip = png(1200, 900), sl
     const dur = await page.evaluate(() => getComputedStyle(document.querySelector('.pr-batch')).transitionDuration);
     assert.ok(dur.split(',').every(d => parseFloat(d) <= 0.01), dur);
     await page.locator('.pr-batch:not([aria-disabled="true"])').focus(); await page.keyboard.press('Enter'); await waitStep(page, 3);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.pr-ghost').length), 0, 'tiada salinan peralihan bila pergerakan dikurangkan');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.pr-step[data-step="3"]')).animationName), 'none');
     await ctx.close();
   });
 
