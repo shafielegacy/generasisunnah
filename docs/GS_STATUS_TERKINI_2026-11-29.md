@@ -300,3 +300,7 @@ Burn berubah fikiran ("jom Deploy GAS V3 baharu") dan mendeploy sendiri secara m
 4. QA Google sebenar hujung ke hujung (akaun ibu bapa ujian, slip Drive sebenar; tetapkan projek GCP sebelum slip pertama).
 5. Ujian konkurensi GAS sebenar (`gsv3QaSelfTestR3` di skrip QA).
 6. **Final OWNER GO** sebelum `parentPortal` dihidupkan dan suis Buka ditekan.
+
+## Kemas kini 6 Dis 2026, 23:15 MYT: MILESTONE r4 LIVE
+
+V3 r4 **live**: GAS **Version 4** (rollback Version 3), skrip guna projek Cloud **754338451375** dengan Drive API (jangan kembali ke projek lalai). Portal ibu bapa hidup, dikawal suis Buka/Tutup di Pentadbir. Ujian Burn LULUS: login Admin, Google sign-in ibu bapa, daftar dummy GS26-B03-D001 dengan slip, lulus bayaran → resit, PDF slip + resit. Belum: sijil, Bantu daftar tunai, konkurensi GAS sebenar, salinan ke Daftar GS (menunggu GO). Butiran penuh: [GS_V3_R4_MILESTONE_2026-12-06.md](GS_V3_R4_MILESTONE_2026-12-06.md).
