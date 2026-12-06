@@ -1,6 +1,6 @@
 /* Generasi Sunnah V3 STAGING — himpunan pelayan (dijana, JANGAN sunting terus; sunting v3/gas/*.js).
  * Tampal ke: spreadsheet "GS V3 STAGING" > Extensions > Apps Script (projek TERIKAT). BUKAN projek GS26.
- * Kandungan sha256/16: 1089361931824ddb
+ * Kandungan sha256/16: f72e2eb53b2ea603
  */
 // ===== GsV3Schema.js =====
 /**
@@ -1658,6 +1658,7 @@ function gsv3SvcPayDetail_(ctx, registrationId) {
   row.guardian = { fullName: g.fullName, relationship: g.relationship, phone: g.phoneE164, email: g.email };
   row.health = { allergyHas: reg.allergyHas, allergyDetails: reg.allergyDetails, healthHas: reg.healthHas, healthDetails: reg.healthDetails };
   row.certificateNo = gsv3IssuedCertNo_(ctx, reg.registrationId);
+  row.assistedBy = String(reg.assistedBy || '');
   row.attendanceDays = gsv3AttendanceDays_(ctx, reg.registrationId);
   row.emergency = { fullName: reg.emergencyName, relationship: reg.emergencyRelationship, phone: reg.emergencyPhone };
   row.consent = { participation: reg.consentParticipation === true || reg.consentParticipation === 'TRUE', media: reg.consentMedia, at: reg.consentAt };

@@ -511,6 +511,7 @@ function gsv3SvcPayDetail_(ctx, registrationId) {
   row.guardian = { fullName: g.fullName, relationship: g.relationship, phone: g.phoneE164, email: g.email };
   row.health = { allergyHas: reg.allergyHas, allergyDetails: reg.allergyDetails, healthHas: reg.healthHas, healthDetails: reg.healthDetails };
   row.certificateNo = gsv3IssuedCertNo_(ctx, reg.registrationId);
+  row.assistedBy = String(reg.assistedBy || '');
   row.attendanceDays = gsv3AttendanceDays_(ctx, reg.registrationId);
   row.emergency = { fullName: reg.emergencyName, relationship: reg.emergencyRelationship, phone: reg.emergencyPhone };
   row.consent = { participation: reg.consentParticipation === true || reg.consentParticipation === 'TRUE', media: reg.consentMedia, at: reg.consentAt };

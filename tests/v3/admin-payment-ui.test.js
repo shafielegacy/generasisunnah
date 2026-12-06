@@ -148,6 +148,31 @@ const noOverflow = page => page.evaluate(() => document.documentElement.scrollWi
     assert.deepEqual(errors, []);
     await ctx.close();
   });
+  await test('r4 URUSETIA bantu daftar: borang bernombor 1–8; tunai -> No. Daftar; ADMIN nampak bayaran tunai menunggu (tiada slip)', async () => {
+    const { ctx, page, errors } = await openPage();
+    await loginAs(page, 'urusetia');
+    const btn = page.locator('.bm-card [data-act="assist"]').first();
+    await btn.click();
+    await page.waitForSelector('#assistDlg[open]');
+    assert.equal(await page.locator('#assistDlg .bm-step-n').count(), 8, 'langkah bernombor 1–8');
+    await page.click('#asOk');
+    assert.equal(await page.isVisible('#assistDlg [data-err="asConsent"]'), true, 'kebenaran wajib');
+    await page.fill('#asEmail', 'ibu.kaunter@contoh.test');
+    await page.fill('#asGName', 'Puan Rekaan Kaunter'); await page.fill('#asGPhone', '012-345 6789');
+    await page.fill('#asCName', 'Anak Rekaan Kaunter'); await page.selectOption('#asCGender', 'P'); await page.fill('#asCBirth', '2016-05-05'); await page.fill('#asCSchool', 'SK Rekaan');
+    await page.fill('#asEName', 'Datuk Rekaan'); await page.fill('#asERel', 'Datuk'); await page.fill('#asEPhone', '019-876 5432');
+    await page.check('#asConsent');
+    await page.check('#assistForm input[name="asPay"][value="CASH"]');
+    assert.equal(await page.isVisible('#asSlip'), false, 'tunai: tiada muat naik slip');
+    await page.locator('#asOk').dblclick();
+    await page.waitForSelector('#asResult.ok');
+    assert.match(await page.locator('#asResult').innerText(), /GS27-B\d\d-D\d{3}.*ibu\.kaunter@contoh\.test.*tunai/);
+    assert.equal(await page.evaluate(() => window.__calls.filter(a => a === 'v3.assistSubmit').length), 1, 'klik berganda = satu panggilan');
+    await shot(page, 'admin-assist-cash-desktop');
+    await page.click('#assistDlg [data-close]');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
   await test('URUSETIA: tiada butang Semak bayaran; panggilan terus v3.payList ditolak FORBIDDEN', async () => {
     const { ctx, page } = await openPage();
     await loginAs(page, 'urusetia');

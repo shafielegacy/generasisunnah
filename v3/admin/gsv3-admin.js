@@ -309,6 +309,9 @@
     }
     nodes.push(el('div', { class: 'bm-reg ' + reg[1] }, el('span', { class: 'dot', 'aria-hidden': 'true' }), reg[0]));
     if (!legacy && S.role === 'ADMIN') nodes.push(actions(b));
+    // r4: urusetia/admin bantu daftar (portal ibu bapa aktif + batch Dibuka sahaja; pelayan menyemak semula).
+    if (!legacy && PAY_UI && b.status === 'OPEN' && (S.role === 'ADMIN' || S.role === 'URUSETIA'))
+      nodes.push(el('div', { class: 'bm-actions' }, el('button', { type: 'button', class: 'btn btn-sm btn-soft', 'data-act': 'assist', text: 'Bantu daftar peserta', onclick: () => openAssist(b) })));
     return el('article', { class: 'bm-card' + (legacy ? ' legacy' : '') + (S.lastChanged === b.batchId ? ' just-changed' : ''), 'data-batch': b.batchId, 'aria-label': b.name }, nodes);
   }
   function actions(b) {
@@ -628,7 +631,9 @@
       d.receiptNo ? el('p', { class: 'pay-receipt' }, 'No. Resit ', el('b', { class: 'mono', text: d.receiptNo })) : null,
       cur && cur.duplicateRefs.length ? el('p', { class: 'pay-dup big', role: 'alert', text: '⚠ Amaran: No. rujukan "' + cur.reference + '" juga digunakan oleh ' + cur.duplicateRefs.map(x => x.registrationNo).join(', ') + '. Semak slip dengan teliti sebelum mengesahkan.' }) : null,
       el('h4', {}, el('span', { class: 'bm-step-n', text: '2' }), 'Slip bayaran' + (cur ? ' · cubaan ' + cur.attemptNo : '')),
-      el('div', { class: 'pay-slip', id: 'paySlip' }, cur ? el('button', { type: 'button', class: 'btn btn-outline btn-sm', 'data-act': 'slip', text: 'Papar slip', onclick: () => viewSlip(cur.paymentId) }) : el('p', { class: 'help', text: 'Tiada slip.' })),
+      el('div', { class: 'pay-slip', id: 'paySlip' }, cur && cur.method === 'CASH' ? el('p', { class: 'help', text: 'Bayaran TUNAI di kaunter (tiada slip). Pastikan wang diterima sebelum mengesahkan.' })
+        : cur ? el('button', { type: 'button', class: 'btn btn-outline btn-sm', 'data-act': 'slip', text: 'Papar slip', onclick: () => viewSlip(cur.paymentId) }) : el('p', { class: 'help', text: 'Tiada slip.' })),
+      d.assistedBy ? el('p', { class: 'help', text: 'Didaftarkan dengan bantuan urusetia: ' + d.assistedBy }) : null,
       el('h4', {}, el('span', { class: 'bm-step-n', text: '3' }), 'Semak bayaran'),
       cur ? dl([['Yuran batch', gsv3FormatSen_(d.feeSen)], ['Jumlah direkod', gsv3FormatSen_(cur.amountSen) + (feeOk ? ' ✓' : ' ≠ yuran')], ['Pemegang akaun', cur.payerName], ['Tarikh bayaran', fmtDay(cur.paidOn)], ['No. rujukan', cur.reference], ['Dihantar', fmtDate(cur.createdAt)]]) : null,
       el('details', { class: 'pay-more' }, el('summary', { text: 'Butiran peserta, kesihatan & kecemasan' }),
@@ -679,6 +684,68 @@
       if (!r.ok) { toast(r.error || 'Dokumen gagal dijana.', 'bad'); return; }
       savePdf(r.data.base64, r.data.fileName);
     } finally { btn.disabled = false; btn.textContent = old; }
+  }
+  /* ---------------- r4: Bantu daftar (urusetia) ---------------- */
+  const AS = { batch: null, key: '', slip: null };
+  function asPayload() {
+    const v = id => $('#' + id).value.trim();
+    const cash = $('#assistForm').querySelector('input[name="asPay"]:checked').value === 'CASH';
+    const p = { batchId: AS.batch.batchId,
+      guardian: { email: v('asEmail'), fullName: v('asGName'), relationship: v('asGRel'), phone: v('asGPhone') },
+      child: { fullName: v('asCName'), gender: v('asCGender'), birthDate: v('asCBirth'), school: v('asCSchool') },
+      health: { allergyHas: v('asAllergy'), allergyDetails: v('asAllergyD'), healthHas: v('asHealth'), healthDetails: v('asHealthD') },
+      emergency: { fullName: v('asEName'), relationship: v('asERel'), phone: v('asEPhone') },
+      consent: { participation: $('#asConsent').checked, media: v('asMedia') },
+      payment: cash ? { method: 'CASH', payerName: v('asCashPayer') || v('asGName') } : { method: 'SLIP', payerName: v('asPayer'), paidOn: v('asPaidOn'), reference: v('asRef') } };
+    if (!cash && AS.slip) p.slip = AS.slip;
+    return p;
+  }
+  const AS_FIELD = { 'guardian.email': 'asEmail', 'guardian.fullName': 'asGName', 'guardian.relationship': 'asGRel', 'guardian.phone': 'asGPhone',
+    'child.fullName': 'asCName', 'child.gender': 'asCGender', 'child.birthDate': 'asCBirth', 'child.school': 'asCSchool',
+    'health.allergyDetails': 'asAllergyD', 'health.healthDetails': 'asHealthD', 'emergency.fullName': 'asEName', 'emergency.relationship': 'asERel',
+    'emergency.phone': 'asEPhone', 'consent.participation': 'asConsent', 'consent.media': 'asMedia', 'payment.payerName': 'asPayer',
+    'payment.paidOn': 'asPaidOn', 'payment.reference': 'asRef', slip: 'asSlip' };
+  function openAssist(b) {
+    AS.batch = b; AS.key = ''; AS.slip = null;
+    const f = $('#assistForm'); f.reset();
+    $$('#assistForm .err').forEach(e => { e.hidden = true; });
+    $('#asResult').hidden = true; $('#asSlipBox').hidden = false; $('#asCashBox').hidden = true;
+    $('#asKicker').textContent = b.batchId + ' · ' + b.name + ' · ' + gsv3FormatSen_(b.feeSen);
+    $('#asOk').disabled = false;
+    $('#assistDlg').showModal(); $('#asEmail').focus();
+  }
+  async function readSlip(file) {
+    if (!file) return null;
+    if (file.size > 5 * 1024 * 1024) throw new Error('Saiz slip melebihi 5 MB.');
+    const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Fail tidak dapat dibaca.')); r.readAsDataURL(file); });
+    const m = /^data:([^;]+);base64,(.*)$/.exec(String(url));
+    if (!m) throw new Error('Fail tidak dapat dibaca.');
+    return { mime: m[1], base64: m[2], name: 'slip' };
+  }
+  async function submitAssist(e) {
+    e.preventDefault();
+    if (S.busy || !AS.batch) return;
+    const f = $('#assistForm'), res = $('#asResult');
+    $$('#assistForm .err').forEach(x => { x.hidden = true; });
+    if (!$('#asConsent').checked) { const er = f.querySelector('[data-err="asConsent"]'); er.textContent = 'Kebenaran penyertaan wajib.'; er.hidden = false; return; }
+    try { AS.slip = await readSlip($('#asSlip').files[0]); } catch (x) { const er = f.querySelector('[data-err="asSlip"]'); er.textContent = x.message; er.hidden = false; return; }
+    const body = asPayload();
+    if (!AS.key) AS.key = 'assist-' + crypto.getRandomValues(new Uint32Array(4)).join('').slice(0, 24);
+    S.busy = true; busy($('#asOk'), true);
+    const r = await rpcWith(AS.key, 'v3.assistSubmit', body, AS.key);
+    S.busy = false; busy($('#asOk'), false);
+    if (r.uncertain || r.code === 'NETWORK') { res.className = 'bm-msg warn'; res.textContent = 'Status tidak pasti. Tekan Hantar sekali lagi (selamat, tiada pendua).'; res.hidden = false; return; }
+    if (!r.ok) {
+      Object.entries(r.fields || {}).forEach(([k, msg]) => { const id = AS_FIELD[k]; const er = id && f.querySelector('[data-err="' + id + '"]'); if (er) { er.textContent = msg; er.hidden = false; } });
+      res.className = 'bm-msg bad'; res.textContent = r.error; res.hidden = false;
+      if (r.code !== 'VALIDATION') AS.key = '';
+      return;
+    }
+    res.className = 'bm-msg ok';
+    res.textContent = 'Berjaya. No. Daftar ' + r.data.registrationNo + ' untuk ' + r.data.parentEmail + (r.data.paymentMethod === 'CASH' ? ' (tunai, menunggu pengesahan admin).' : ' (slip, menunggu semakan admin).');
+    res.hidden = false; $('#asOk').disabled = true; AS.key = '';
+    report('Didaftarkan · ' + r.data.registrationNo, 'Dibantu oleh ' + S.email, 'ok');
+    void refresh();
   }
   async function doIssueCert(d, reason, btn, errEl) {
     if (S.busy) return false;
@@ -855,6 +922,8 @@
     $('#accessForm').addEventListener('submit', addAccess);
     $('#portalBtn').addEventListener('click', togglePortal);
     $('#daftarSyncBtn').addEventListener('click', syncDaftar);
+    $('#assistForm').addEventListener('submit', submitAssist);
+    $$('#assistForm input[name="asPay"]').forEach(r => r.addEventListener('change', () => { const cash = r.value === 'CASH' && r.checked; if (r.checked) { $('#asSlipBox').hidden = cash; $('#asCashBox').hidden = !cash; } }));
     $('#payDlg').addEventListener('close', () => { if (P.slipUrl) { URL.revokeObjectURL(P.slipUrl); P.slipUrl = ''; } });
     $('#search').addEventListener('input', e => { S.q = e.target.value; render(); });
     $('#batchForm').addEventListener('submit', submitForm);
