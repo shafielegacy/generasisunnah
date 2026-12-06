@@ -215,3 +215,12 @@
 .bm-check{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.4;margin:4px 0 10px}
 .bm-check input{margin-top:3px;width:18px;height:18px;flex:none}
 #assistDlg .chips .chip{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+
+/* 6 Dis: penunjuk muat untuk setiap butang yang memanggil pelayan */
+.gs-spin{display:inline-block;width:1em;height:1em;margin-right:.5em;vertical-align:-.15em;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:gsSpin .75s linear infinite;flex:none}
+.gs-auto-busy{cursor:progress!important;opacity:.85}
+html.gs-loading body::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;z-index:9999;pointer-events:none;background:linear-gradient(90deg,transparent,#a78bfa,#f5c86b,transparent);background-size:50% 100%;background-repeat:no-repeat;animation:gsBar 1s ease-in-out infinite}
+html.gs-loading{cursor:progress}
+@keyframes gsSpin{to{transform:rotate(360deg)}}
+@keyframes gsBar{0%{background-position:-50% 0}100%{background-position:150% 0}}
+@media (prefers-reduced-motion:reduce){.gs-spin{animation-duration:2s}html.gs-loading body::before{animation:none;background:#a78bfa}}
