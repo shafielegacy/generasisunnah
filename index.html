@@ -26,12 +26,11 @@
       </a>
       <nav class="nav-desktop" aria-label="Navigasi utama">
         <a href="#/utama" data-nav="utama">Utama</a>
-        <a href="#/kuota" data-nav="kuota">Kuota</a>
         <a href="#/checkin" data-nav="checkin">Check-in</a>
         <a href="#/urusetia" data-nav="urusetia">Urusetia</a>
-        <a href="#/keadaan" data-nav="keadaan">Keadaan</a>
-        <a href="./v3/daftar/" class="nav-daftar">Daftar baharu</a>
         <a href="./v3/admin/" class="nav-admin">Pentadbir</a>
+        <a href="./v3/daftar/" class="nav-daftar">DAFTAR BARU</a>
+        <a href="#/keadaan" data-nav="keadaan">Keadaan</a>
       </nav>
       <button type="button" class="icon-btn theme-btn" id="themeBtn" aria-label="Tukar tema"></button>
       <span class="clock-chip" id="clockChip" title="Waktu Malaysia (MYT)">
@@ -344,11 +343,12 @@
     <span>Data kehadiran disemak terus oleh sistem rasmi program</span>
   </footer>
 
-  <nav class="tabbar" aria-label="Navigasi mudah alih">
+  <nav class="tabbar" style="grid-template-columns:repeat(6,minmax(0,1fr))" aria-label="Navigasi mudah alih">
     <a href="#/utama" data-nav="utama"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Utama</span></a>
-    <a href="#/kuota" data-nav="kuota"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Kuota</span></a>
     <a href="#/checkin" data-nav="checkin" class="tab-primary"><span class="tab-fab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 12l3 3 5-6"/></svg></span><span>Check-in</span></a>
     <a href="#/urusetia" data-nav="urusetia"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Urusetia</span></a>
+    <a href="./v3/admin/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 3v6q0 6-8 9-8-3-8-9V6z"/></svg><span>Pentadbir</span></a>
+    <a href="./v3/daftar/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg><span>DAFTAR BARU</span></a>
     <a href="#/keadaan" data-nav="keadaan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg><span>Keadaan</span></a>
   </nav>
 
