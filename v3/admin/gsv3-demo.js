@@ -88,7 +88,18 @@
       out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + off.map(n => String(n).padStart(10, '0') + ' 00000 n \n').join('') + 'trailer\n<</Size ' + (objs.length + 1) + '/Root 1 0 R>>\nstartxref\n' + x + '\n%%EOF';
       return { name, base64: btoa(out), html };
     },
-    brand: () => ({ logo: '', signature: '', signerName: 'Pengarah Program (demo)', signerTitle: 'Generasi Sunnah' }) };
+    brand: () => ({ logo: '', signature: '', signerName: 'Pengarah Program (demo)', signerTitle: 'Generasi Sunnah' }),
+    // r5: latar templat dalam memori (demo) + penjana PDF sebenar (GsV3Pdf.js).
+    pdfBytes: (bytes, name) => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.slice(i, i + 8192)); return { name, base64: btoa(s) }; },
+    docAssets: (() => {
+      const m = {};
+      return {
+        decode: b64 => { const bin = atob(b64), out = new Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; },
+        meta: k => m[k] ? m[k].meta : null,
+        put: (k, b64, info) => { m[k] = { bytes: null, b64, meta: { w: info.w, h: info.h, bytes: info.bytes, at: info.at, by: info.by } }; return m[k].meta; },
+        get: k => { if (!m[k]) return null; const bin = atob(m[k].b64), out = new Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
+      };
+    })() };
 
   /* Data rekaan, tarikh relatif kepada hari ini. */
   (function seed() {

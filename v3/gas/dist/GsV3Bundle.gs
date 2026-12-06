@@ -1,6 +1,6 @@
 /* Generasi Sunnah V3 STAGING — himpunan pelayan (dijana, JANGAN sunting terus; sunting v3/gas/*.js).
  * Tampal ke: spreadsheet "GS V3 STAGING" > Extensions > Apps Script (projek TERIKAT). BUKAN projek GS26.
- * Kandungan sha256/16: ab44c6ab0bd98fd8
+ * Kandungan sha256/16: 0b25860b41325031
  */
 // ===== GsV3Schema.js =====
 /**
@@ -216,7 +216,9 @@ const GSV3_PERMISSIONS = Object.freeze({
   'daftar.sync': ['ADMIN'],
   'doc.read': ['ADMIN', 'URUSETIA'],
   'cert.issue': ['ADMIN'],
-  'reg.assist': ['ADMIN', 'URUSETIA']
+  'reg.assist': ['ADMIN', 'URUSETIA'],
+  // r5: latar templat dokumen lama GS26 (slip/resit/eCert).
+  'doc.template': ['ADMIN']
 });
 
 /** Ralat domain dengan kod mesin + mesej BM + ralat medan pilihan. */
@@ -1847,6 +1849,118 @@ function gsv3SvcAssistSubmit_(ctx, payload, key) {
   return Object.assign(out, { assisted: true, parentEmail: email, paymentMethod: method });
 }
 
+// ===== GsV3Pdf.js =====
+/**
+ * Generasi Sunnah V3 — penjana PDF ringkas (r5, 6 Dis 2026).
+ * Satu halaman: gambar latar JPEG (DCTDecode) + teks Helvetica/Arial (fon standard PDF, tiada fon dibenam).
+ * Digunakan untuk templat lama GS26 (slip daftar, resit, eCert): latar PNG dari Slides + teks pada kedudukan asal.
+ * JS tulen (tiada API Google) supaya boleh diuji luar talian dan dalam mod demo.
+ */
+/* Lebar aksara (1/1000 em) Arial/Helvetica, kod 32–126 kemudian 160–255 (WinAnsi = Latin-1). Sumber: metrik Liberation Sans. */
+const GSV3_PDF_W = Object.freeze({
+  R: [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584,278,333,556,556,556,556,260,556,333,737,370,556,584,333,737,552,400,549,333,333,333,576,537,333,333,333,365,556,834,834,834,611,667,667,667,667,667,667,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,500,556,556,556,556,278,278,278,278,556,556,556,556,556,556,556,549,611,556,556,556,556,500,556,500],
+  B: [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584,278,333,556,556,556,556,280,556,333,737,370,556,584,333,737,552,400,549,333,333,333,576,556,333,333,333,365,556,834,834,834,611,722,722,722,722,722,722,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,556,556,556,556,556,278,278,278,278,611,611,611,611,611,611,611,549,611,611,611,611,611,556,611,556]
+});
+/** Teks -> kod WinAnsi (Latin-1). Aksara lain diganti dengan padanan ASCII atau '?'. */
+function gsv3PdfCodes_(s) {
+  const map = { 0x2018: 39, 0x2019: 39, 0x201C: 34, 0x201D: 34, 0x2013: 45, 0x2014: 45, 0x2026: 46, 0x00A0: 32 };
+  const out = [];
+  String(s === null || s === undefined ? '' : s).replace(/[\r\n\t\v]+/g, ' ').split('').forEach(function (ch) {
+    const c = ch.charCodeAt(0);
+    if ((c >= 32 && c <= 126) || (c >= 161 && c <= 255)) out.push(c);
+    else if (map[c] !== undefined) out.push(map[c]);
+    else out.push(63);
+  });
+  return out;
+}
+function gsv3PdfWidth_(codes, bold, size) {
+  const t = bold ? GSV3_PDF_W.B : GSV3_PDF_W.R;
+  let w = 0;
+  codes.forEach(function (c) { w += c <= 126 ? t[c - 32] : t[c - 160 + 95]; });
+  return w * size / 1000;
+}
+/** Saiz JPEG daripada penanda SOF. bytes = nombor 0–255. Pulang {w,h,comps} atau null. */
+function gsv3JpegInfo_(bytes) {
+  if (!bytes || bytes.length < 4 || bytes[0] !== 0xFF || bytes[1] !== 0xD8) return null;
+  let i = 2;
+  while (i + 9 < bytes.length) {
+    if (bytes[i] !== 0xFF) { i++; continue; }
+    const m = bytes[i + 1];
+    if (m === 0xD8 || m === 0x01 || (m >= 0xD0 && m <= 0xD7)) { i += 2; continue; }
+    const len = (bytes[i + 2] << 8) | bytes[i + 3];
+    if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) {
+      return { h: (bytes[i + 5] << 8) | bytes[i + 6], w: (bytes[i + 7] << 8) | bytes[i + 8], comps: bytes[i + 9] };
+    }
+    i += 2 + len;
+  }
+  return null;
+}
+/**
+ * spec = { w, h (pt), image: { bytes: number[] JPEG } | null,
+ *          items: [{ lines: [string], x, y, w, h (pt, asal kiri-atas), size, bold, font: 'sans'|'serif', color: '#RRGGBB', align: 'L'|'C', dy, minSize }] }
+ * Pulang tatasusunan bait (0–255).
+ */
+function gsv3PdfMake_(spec) {
+  const H = spec.h, INSET = 7.2, f2 = function (n) { return (Math.round(n * 100) / 100).toString(); };
+  const hex = function (codes) { return '<' + codes.map(function (c) { return (c < 16 ? '0' : '') + c.toString(16); }).join('') + '>'; };
+  let cs = '';
+  const img = spec.image && spec.image.bytes ? gsv3JpegInfo_(spec.image.bytes) : null;
+  if (img) cs += 'q ' + f2(spec.w) + ' 0 0 ' + f2(H) + ' 0 0 cm /Im0 Do Q\n';
+  (spec.items || []).forEach(function (it) {
+    const lines = (it.lines || []).map(gsv3PdfCodes_);
+    if (!lines.some(function (l) { return l.length; })) return;
+    const avail = Math.max(10, it.w - 2 * INSET);
+    let size = it.size;
+    const widest = function (s) { return Math.max.apply(null, lines.map(function (l) { return gsv3PdfWidth_(l, it.bold, s); })); };
+    const floor = it.minSize === undefined ? it.size * 0.55 : it.minSize;
+    while (widest(size) > avail && size * 0.96 >= floor) size = size * 0.96;
+    const lh = size * 1.15, n = lines.length;
+    const col = /^#([0-9a-f]{6})$/i.exec(it.color || '#000000');
+    const rgb = col ? [0, 2, 4].map(function (k) { return f2(parseInt(col[1].substr(k, 2), 16) / 255); }).join(' ') : '0 0 0';
+    const font = it.font === 'serif' ? (it.bold ? '/F4' : '/F3') : (it.bold ? '/F2' : '/F1');
+    lines.forEach(function (codes, k) {
+      if (!codes.length) return;
+      const tw = gsv3PdfWidth_(codes, it.bold, size);
+      const x = it.align === 'C' ? it.x + (it.w - tw) / 2 : it.x + INSET;
+      const cy = it.y + it.h / 2 + (it.dy || 0) + (k - (n - 1) / 2) * lh;
+      const base = cy + 0.3465 * size;
+      cs += 'BT ' + font + ' ' + f2(size) + ' Tf ' + rgb + ' rg ' + f2(x) + ' ' + f2(H - base) + ' Td ' + hex(codes) + ' Tj ET\n';
+    });
+  });
+  const objs = [];
+  objs[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+  objs[2] = '<< /Type /Pages /Kids [3 0 R] /Count 1 >>';
+  objs[3] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + f2(spec.w) + ' ' + f2(H) + '] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 7 0 R /F4 8 0 R >>' +
+    (img ? ' /XObject << /Im0 9 0 R >>' : '') + ' >> >>';
+  objs[4] = { dict: '<< /Length ' + cs.length + ' >>', data: null, text: cs };
+  objs[5] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+  objs[6] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+  objs[7] = '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>';
+  objs[8] = '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>';
+  if (img) objs[9] = { dict: '<< /Type /XObject /Subtype /Image /Width ' + img.w + ' /Height ' + img.h + ' /ColorSpace ' + (img.comps === 1 ? '/DeviceGray' : img.comps === 4 ? '/DeviceCMYK' : '/DeviceRGB') +
+    ' /BitsPerComponent 8 /Filter /DCTDecode /Length ' + spec.image.bytes.length + ' >>', data: spec.image.bytes };
+  const out = [];
+  const push = function (s) { for (let i = 0; i < s.length; i++) out.push(s.charCodeAt(i) & 255); };
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  const offs = [];
+  for (let n = 1; n < objs.length; n++) {
+    if (!objs[n]) continue;
+    offs[n] = out.length;
+    const o = objs[n];
+    if (typeof o === 'string') push(n + ' 0 obj\n' + o + '\nendobj\n');
+    else {
+      push(n + ' 0 obj\n' + o.dict + '\nstream\n');
+      if (o.data) for (let i = 0; i < o.data.length; i++) out.push(o.data[i] & 255); else push(o.text);
+      push('\nendstream\nendobj\n');
+    }
+  }
+  const xref = out.length, count = objs.length;
+  let x = 'xref\n0 ' + count + '\n0000000000 65535 f \n';
+  for (let n = 1; n < count; n++) x += offs[n] === undefined ? '0000000000 65535 f \n' : ('0000000000' + offs[n]).slice(-10) + ' 00000 n \n';
+  push(x + 'trailer\n<< /Size ' + count + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+  return out;
+}
+
 // ===== GsV3Docs.js =====
 /**
  * Generasi Sunnah V3 — r4 (6 Dis 2026): tab DAFTAR V3 untuk AJK + dokumen PDF (slip daftar, resit, sijil).
@@ -1937,12 +2051,12 @@ function gsv3DocData_(ctx, reg, kind) {
   const b = ctx.store.get('BATCHES', reg.batchId) || {}, p = ctx.store.get('PARTICIPANTS', reg.participantId) || {}, g = ctx.store.get('GUARDIANS', reg.guardianId) || {};
   const pay = reg.currentPaymentId ? ctx.store.get('PAYMENTS', String(reg.currentPaymentId)) || {} : {};
   const d = { kind: kind, registrationNo: reg.registrationNo, batchName: b.name || reg.batchId, startAt: b.startAt || '', endAt: b.endAt || '', venue: b.venue || '',
-    participant: p.fullName || '', school: reg.school || p.school || '', guardian: g.fullName || '', status: reg.status,
+    participant: p.fullName || '', birthDate: p.birthDate || '', school: reg.school || p.school || '', guardian: g.fullName || '', status: reg.status,
     statusLabel: GSV3_REG_STATUS_LABELS[reg.status] || reg.status, feeSen: Number(reg.feeSenAtRegistration || 0), createdAt: reg.createdAt, issuedAt: gsv3Now_(ctx) };
   if (kind === 'RESIT') {
     if (reg.status !== 'CONFIRMED' || pay.status !== 'VERIFIED' || !reg.receiptNo) throw GsV3Error('NOT_READY', 'Resit hanya tersedia selepas bayaran disahkan.');
     Object.assign(d, { receiptNo: reg.receiptNo, amountSen: Number(pay.amountSen || reg.feeSenAtRegistration || 0), paidOn: pay.paidOn || '', reference: pay.transactionRef || '',
-      payer: pay.payerName || '', method: pay.method === 'CASH' ? 'Tunai (kaunter)' : 'Pindahan dalam talian', verifiedAt: pay.verifiedAt || reg.confirmedAt || '' });
+      payer: pay.payerName || '', method: pay.method === 'CASH' ? 'Tunai (kaunter)' : 'Pindahan dalam talian', methodCode: pay.method === 'CASH' ? 'CASH' : 'ONLINE', verifiedAt: pay.verifiedAt || reg.confirmedAt || '' });
   }
   if (kind === 'SIJIL') {
     const c = ctx.store.list('CERTIFICATES').find(function (x) { return x.registrationId === reg.registrationId && x.status === 'ISSUED'; });
@@ -1996,8 +2110,8 @@ function gsv3SvcDocPdf_(ctx, registrationId, kind) {
   const reg = gsv3DocAccess_(ctx, registrationId);
   if (!reg.registrationNo || reg.status === 'CANCELLED') throw GsV3Error('NOT_READY', 'Dokumen tidak tersedia untuk rekod ini.');
   const d = gsv3DocData_(ctx, reg, kind);
-  const html = gsv3DocHtml_(d, ctx.brand ? ctx.brand() : {});
-  const pdf = ctx.pdf(html, (kind === 'RESIT' ? d.receiptNo : kind === 'SIJIL' ? d.certificateNo : d.registrationNo) + '.pdf');
+  // r5: templat lama GS26 jika latar sudah dimuat naik; jika tidak, reka letak HTML ringkas (r4).
+  const pdf = gsv3TplPdf_(ctx, kind, d) || ctx.pdf(gsv3DocHtml_(d, ctx.brand ? ctx.brand() : {}), (kind === 'RESIT' ? d.receiptNo : kind === 'SIJIL' ? d.certificateNo : d.registrationNo) + '.pdf');
   ctx.lock.withLock(function () { gsv3Audit_(ctx, 'DOC_' + kind, 'REGISTRATION', reg.registrationId, null, { registrationNo: reg.registrationNo }); });
   return { fileName: pdf.name, mime: 'application/pdf', base64: pdf.base64 };
 }
@@ -2039,6 +2153,149 @@ function gsv3SvcCertIssue_(ctx, registrationId, exceptionReason) {
       { certificateNo: certificateNo, attendanceDays: el.attendanceDays, reason: why || undefined }, function () { ctx.store.insert('CERTIFICATES', cert); });
     return { registrationId: reg.registrationId, certificateNo: certificateNo, exception: !!why, duplicate: false };
   });
+}
+
+/* ----------------------------- r5: templat lama GS26 (latar + teks pada kedudukan asal) ----------------------------- */
+/*
+ * Kedudukan diambil daripada fail Google Slides asal (AutoCrat GS26), unit EMU: x, y, sx, sy (kotak = 3000000 EMU × skala).
+ * Latar (PNG tanpa kotak teks) dimuat naik oleh ADMIN di Pentadbir → disimpan sebagai JPEG peribadi dalam Drive (drive.file).
+ * Teks {{Kunci}} diganti dengan data rekod. Fail Slides asal dan AutoCrat tidak disentuh.
+ */
+const GSV3_TPL_KINDS = Object.freeze(['DAFTAR', 'RESIT', 'SIJIL']);
+const GSV3_TPL = Object.freeze({
+  DAFTAR: { w: 3081600, h: 1944000, color: '#002B20', items: [
+    ['{{Nama_Peserta}}', 400050, 815340, 0.835025, 0.052705, 7.88, 1, 'L'],
+    ['{{No_Pendaftaran}}', 400050, 1112520, 0.835025, 0.03651267, 7.19, 1, 'L'],
+    ['{{Batch}}', 365525, 1375400, 0.4104, 0.0438, 5.5, 1, 'L'],
+    ['{{Umur}} tahun', 1905000, 1389698, 0.314325, 0.034925, 6.88, 1, 'L'],
+    ['{{Tempat}}', 609600, 1564958, 0.7239, 0.04286267, 6.15, 1, 'L']] },
+  RESIT: { w: 5328000, h: 3780000, color: '#073B2A', items: [
+    ['Dikeluarkan oleh', 304800, 1371600, 0.34925, 0.047625, 7.88, 1, 'L'],
+    ['Syafie96legacy', 1352550, 1371600, 1.222375, 0.047625, 7.88, 0, 'L'],
+    ['No. resit', 304800, 1571625, 0.206375, 0.047625, 7.88, 1, 'L'],
+    ['{{No_Resit}}', 923925, 1571625, 0.669925, 0.047625, 7.88, 0, 'L'],
+    ['Tarikh resit', 3143250, 1571625, 0.200025, 0.047625, 7.88, 1, 'L'],
+    ['{{Tarikh_Resit}}', 3743325, 1571625, 0.42545, 0.047625, 7.88, 0, 'L'],
+    ['Diterima daripada', 304800, 1752600, 0.34925, 0.047625, 7.88, 1, 'L'],
+    ['{{Nama_Pembayar}}', 1352550, 1752600, 1.222375, 0.047625, 7.88, 0, 'L'],
+    ['Nama peserta', 304800, 1933575, 0.34925, 0.047625, 7.88, 1, 'L'],
+    ['{{Nama_Peserta}}', 1352550, 1933575, 1.222375, 0.047625, 7.88, 0, 'L'],
+    ['No. pendaftaran', 304800, 2114550, 0.34925, 0.047625, 7.88, 1, 'L'],
+    ['{{No_Pendaftaran}}', 1352550, 2114550, 0.55245, 0.047625, 7.88, 0, 'L'],
+    ['Batch', 3143250, 2114550, 0.13335, 0.047625, 7.88, 1, 'L'],
+    ['{{Batch}}', 3543300, 2114550, 0.492125, 0.047625, 7.88, 0, 'L'],
+    ['Butiran bayaran', 304800, 2295525, 0.34925, 0.047625, 7.88, 1, 'L'],
+    ['Yuran Program Generasi Sunnah {{Tahun}} (seorang)', 1352550, 2295525, 1.222375, 0.047625, 7.88, 0, 'L'],
+    ['Tarikh bayaran', 304800, 2476500, 0.34925, 0.047625, 7.88, 1, 'L'],
+    ['{{Tarikh_Bayaran}}', 1352550, 2476500, 0.55245, 0.047625, 7.88, 0, 'L'],
+    ['Kaedah', 3143250, 2476500, 0.174625, 0.047625, 7.88, 1, 'L'],
+    ['{{Kaedah}}', 3667125, 2476500, 0.45085, 0.047625, 7.88, 0, 'L'],
+    ['Rujukan transaksi', 304800, 2657475, 0.34925, 0.047625, 7.88, 1, 'L'],
+    ['{{Rujukan_Transaksi}}', 1352550, 2657475, 1.222375, 0.047625, 7.88, 0, 'L'],
+    ['JUMLAH DITERIMA', 666750, 2876550, 0.762, 0.060325, 8.63, 1, 'L'],
+    ['{{Jumlah}}', 3637350, 2838450, 0.4608, 0.1333, 16.5, 1, 'L'],
+    ['{{Jumlah_Perkataan}}', 666750, 3086100, 1.2065, 0.041275, 7.13, 0, 'L'],
+    ['Disahkan oleh', 666750, 3238500, 0.34925, 0.047625, 7.13, 1, 'L'],
+    ['USTAZ MUHAMMAD SHAFIE BIN BAHARI', 1714500, 3238500, 1.101725, 0.047625, 7.5, 0, 'L', '#0A1F44', 'serif'],
+    ['Resit dijana secara elektronik. Simpan untuk rujukan anda.', 609600, 3581400, 1.3716, 0.04445, 6.38, 0, 'C', '#FFFFFF']] },
+  SIJIL: { w: 10692000, h: 7560000, color: '#143F2E', items: [
+    ['Dengan ini diperakui bahawa', 2000250, 3371850, 2.22885, 0.085725, 16.5, 1, 'C'],
+    ['{{Nama_Peserta}}', 1428750, 3724275, 2.60985, 0.193675, 25.5, 1, 'C'],
+    // Kotak asal ada perenggan kosong kedua: baris pertama naik ~separuh baris.
+    ['telah menyertai program bagi {{Batch}}', 1952625, 4429125, 2.2606, 0.155575, 15, 0, 'C', null, null, -8],
+    ['bertempat di {{Tempat}}', 1809750, 4914900, 2.35585, 0.092075, 14.25, 0, 'C'],
+    ['________________________________', 3486150, 5600700, 1.23825, 0.053975, 9.75, 0, 'C'],
+    ['Ustaz Muhammad Shafie Bin Bahari\nPengasas Syafie Legasi', 3295650, 5800725, 1.3653, 0.1556, 12.75, 1, 'C'],
+    ['No. sijil: {{No_Sijil}}', 3486150, 6343650, 1.23825, 0.073025, 10.5, 0, 'C']] }
+});
+const GSV3_TPL_DEFAULT_VENUE = 'Surau Jabal Nur, Taman Seri Paya Rumput';
+
+/** Nombor -> perkataan Bahasa Melayu (0–999 999). */
+function gsv3WordsMs_(n) {
+  const u = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'lapan', 'sembilan'];
+  const below1000 = function (x) {
+    const r = [], h = Math.floor(x / 100), t = Math.floor((x % 100) / 10), o = x % 10;
+    if (h) r.push(h === 1 ? 'seratus' : u[h] + ' ratus');
+    if (t === 1) r.push(o === 0 ? 'sepuluh' : o === 1 ? 'sebelas' : u[o] + ' belas');
+    else { if (t) r.push(u[t] + ' puluh'); if (o) r.push(u[o]); }
+    return r.join(' ');
+  };
+  n = Math.floor(Number(n) || 0);
+  if (n === 0) return 'kosong';
+  const th = Math.floor(n / 1000), rest = n % 1000, out = [];
+  if (th) out.push(th === 1 ? 'seribu' : below1000(th) + ' ribu');
+  if (rest) out.push(below1000(rest));
+  return out.join(' ');
+}
+function gsv3AmountWords_(sen) {
+  const rm = Math.floor(Number(sen || 0) / 100), s = Number(sen || 0) % 100;
+  const title = function (t) { return t.replace(/(^|\s)([a-z])/g, function (_, a, b) { return a + b.toUpperCase(); }); };
+  return 'Ringgit Malaysia ' + title(gsv3WordsMs_(rm)) + (s ? ' Dan ' + title(gsv3WordsMs_(s)) + ' Sen' : '') + ' Sahaja';
+}
+/** Nilai tag templat daripada data dokumen (gsv3DocData_). */
+function gsv3TplValues_(d) {
+  const year = String(d.startAt || d.createdAt || '').slice(0, 4);
+  const birthYear = Number(String(d.birthDate || '').slice(0, 4));
+  return {
+    Nama_Peserta: d.participant, No_Pendaftaran: d.registrationNo, Batch: d.batchName, Tahun: year,
+    Umur: birthYear && year ? String(Number(year) - birthYear) : '', Tempat: d.venue || GSV3_TPL_DEFAULT_VENUE,
+    No_Resit: d.receiptNo || '', Tarikh_Resit: gsv3DocDate_(d.verifiedAt), Nama_Pembayar: d.payer || d.guardian || '',
+    Tarikh_Bayaran: gsv3DocDate_(d.paidOn), Kaedah: d.methodCode === 'CASH' || gsv3RefKey_(d.reference) === 'CASHDITANGAN' ? 'Tunai' : 'Dalam talian', Rujukan_Transaksi: d.reference || '',
+    Jumlah: d.amountSen !== undefined ? gsv3FormatSen_(d.amountSen) : '', Jumlah_Perkataan: d.amountSen !== undefined ? gsv3AmountWords_(d.amountSen) : '',
+    No_Sijil: d.certificateNo || ''
+  };
+}
+/** Spesifikasi PDF untuk templat (pt). */
+function gsv3TplSpec_(kind, d, jpegBytes) {
+  const t = GSV3_TPL[kind], E = 12700, v = gsv3TplValues_(d);
+  const fill = function (s) { return String(s).replace(/\{\{([A-Za-z_]+)\}\}/g, function (_, k) { return v[k] === undefined || v[k] === null ? '' : String(v[k]); }); };
+  return { w: t.w / E, h: t.h / E, image: jpegBytes ? { bytes: jpegBytes } : null,
+    items: t.items.map(function (r) {
+      return { lines: fill(r[0]).split('\n'), x: r[1] / E, y: r[2] / E, w: 3000000 * r[3] / E, h: 3000000 * r[4] / E, size: r[5], bold: !!r[6],
+        align: r[7], color: r[8] || t.color, font: r[9] || 'sans', dy: r[10] || 0,
+        // Label tetap boleh melimpah seperti di Slides; hanya nilai {{...}} dikecilkan supaya muat.
+        minSize: /\{\{/.test(r[0]) ? r[5] * 0.55 : r[5] };
+    }) };
+}
+/** Data contoh untuk pratonton templat (tiada data sebenar). */
+function gsv3TplSample_(kind) {
+  return { kind: kind, participant: 'Muhammad Ali bin Abdullah', registrationNo: 'GS27-B03-D001', receiptNo: 'GS27-B03-R001', certificateNo: 'GS27-B03-S001',
+    batchName: 'Batch 3', startAt: '2027-01-09', birthDate: '2016-05-01', venue: '', guardian: 'Abdullah bin Ahmad', payer: 'Abdullah bin Ahmad',
+    paidOn: '2027-01-02', verifiedAt: '2027-01-03', reference: 'CASH DI TANGAN', methodCode: 'ONLINE', amountSen: 5000 };
+}
+function gsv3TplPdf_(ctx, kind, d) {
+  const asset = ctx.docAssets && ctx.docAssets.get(kind);
+  if (!asset) return null;
+  return ctx.pdfBytes(gsv3PdfMake_(gsv3TplSpec_(kind, d, asset)), (kind === 'RESIT' ? d.receiptNo : kind === 'SIJIL' ? d.certificateNo : d.registrationNo) + '.pdf');
+}
+/** ADMIN: simpan latar templat (JPEG base64, ditukar daripada PNG dalam pelayar). */
+function gsv3SvcDocAssetSet_(ctx, kind, base64) {
+  gsv3Require_(ctx.actor, 'doc.template');
+  if (GSV3_TPL_KINDS.indexOf(kind) < 0) throw GsV3Error('VALIDATION', 'Jenis templat tidak sah.');
+  if (!ctx.docAssets) throw GsV3Error('NOT_CONFIGURED', 'Storan templat belum dikonfigurasi.');
+  if (typeof base64 !== 'string' || base64.length < 100 || base64.length > 5600000 || !/^[A-Za-z0-9+/]+=*$/.test(base64)) throw GsV3Error('VALIDATION', 'Fail gambar tidak sah (maks 4 MB).');
+  const bytes = ctx.docAssets.decode(base64);
+  const info = gsv3JpegInfo_(bytes);
+  if (!info || info.w < 200 || info.h < 120 || info.w > 6000 || info.h > 6000) throw GsV3Error('VALIDATION', 'Gambar mesti JPEG/PNG sah (dipaparkan semula oleh pelayar).');
+  return ctx.lock.withLock(function () {
+    const meta = ctx.docAssets.put(kind, base64, { w: info.w, h: info.h, bytes: bytes.length, at: gsv3Now_(ctx), by: ctx.actor.email });
+    gsv3Audit_(ctx, 'DOC_TEMPLATE_SET', 'TEMPLATE', kind, null, { w: info.w, h: info.h, bytes: bytes.length });
+    return { kind: kind, meta: meta };
+  });
+}
+function gsv3SvcDocAssetStatus_(ctx) {
+  gsv3Require_(ctx.actor, 'doc.template');
+  const out = {};
+  GSV3_TPL_KINDS.forEach(function (k) { out[k] = ctx.docAssets ? ctx.docAssets.meta(k) : null; });
+  return out;
+}
+/** ADMIN: pratonton templat dengan data contoh. */
+function gsv3SvcDocPreview_(ctx, kind) {
+  gsv3Require_(ctx.actor, 'doc.template');
+  if (GSV3_TPL_KINDS.indexOf(kind) < 0) throw GsV3Error('VALIDATION', 'Jenis templat tidak sah.');
+  const pdf = gsv3TplPdf_(ctx, kind, gsv3TplSample_(kind));
+  if (!pdf) throw GsV3Error('NOT_READY', 'Latar templat ini belum dimuat naik.');
+  return { fileName: 'pratonton-' + kind.toLowerCase() + '.pdf', mime: 'application/pdf', base64: pdf.base64 };
 }
 
 // ===== GsV3Auth.js =====
@@ -2303,6 +2560,9 @@ const GSV3_ACTIONS = Object.freeze({
   // r4
   'v3.daftarSync': [2, 'mutate'],
   'v3.docPdf': [3, 'session'],
+  'v3.docAssetSet': [4, 'mutate'],
+  'v3.docAssetStatus': [1, 'session'],
+  'v3.docPreview': [2, 'session'],
   'v3.certIssue': [4, 'mutate'],
   'v3.assistSubmit': [4, 'mutate']
 });
@@ -2312,12 +2572,12 @@ const GSV3_PARENT_ACTIONS = Object.freeze(['v3.publicBatches', 'v3.parentProfile
 /** r4: selepas mutasi ini berjaya, tab DAFTAR V3 disegerakkan (gagal senyap). */
 const GSV3_DAFTAR_TRIGGERS = Object.freeze(['v3.regSubmit', 'v3.slipReupload', 'v3.payApprove', 'v3.payReject', 'v3.certIssue', 'v3.assistSubmit']);
 /** Tindakan yang membawa slip (base64) dan dibenarkan badan besar (<= GSV3_BIG_BODY). Lain-lain kekal <= 16 KB. */
-const GSV3_BIG_ACTIONS = Object.freeze(['v3.regSubmit', 'v3.slipReupload', 'v3.assistSubmit']);
+const GSV3_BIG_ACTIONS = Object.freeze(['v3.regSubmit', 'v3.slipReupload', 'v3.assistSubmit', 'v3.docAssetSet']);
 const GSV3_BIG_BODY = 7200000; // 5 MB fail -> ~6.99 MB base64 + borang
 /** Had kadar per akaun: [baldi, had, tetingkap saat]. */
 const GSV3_ACTOR_LIMITS = Object.freeze({
   'v3.parentHold': ['HOLD', 30, 600], 'v3.regSubmit': ['SUBMIT', 12, 600], 'v3.slipReupload': ['REUP', 12, 600],
-  'v3.slipView': ['SLIPVIEW', 200, 600], 'v3.docPdf': ['DOCPDF', 60, 600], 'v3.assistSubmit': ['ASSIST', 60, 600], 'v3.daftarSync': ['DAFTAR', 30, 600], 'v3.payApprove': ['DECIDE', 300, 600], 'v3.payReject': ['DECIDE', 300, 600]
+  'v3.slipView': ['SLIPVIEW', 200, 600], 'v3.docPdf': ['DOCPDF', 60, 600], 'v3.docPreview': ['DOCPDF', 60, 600], 'v3.docAssetSet': ['DOCTPL', 30, 600], 'v3.assistSubmit': ['ASSIST', 60, 600], 'v3.daftarSync': ['DAFTAR', 30, 600], 'v3.payApprove': ['DECIDE', 300, 600], 'v3.payReject': ['DECIDE', 300, 600]
 });
 
 function gsv3HandleRpc_(input, deps) {
@@ -2337,7 +2597,7 @@ function gsv3HandleRpc_(input, deps) {
     const clientRid = gsv3ValidRequestId_(input.requestId) ? input.requestId : '';
     const requestId = clientRid || deps.newId('RQ');
     const sha = deps.sha256Hex || (deps.env && deps.env.sha256Hex);
-    const ctxFor = function (actor) { return { store: deps.store, lock: deps.lock, now: deps.now, newId: deps.newId, sha256Hex: sha, actor: actor, requestId: requestId, idemKey: clientRid, slips: deps.slips, parent: parentCfg, daftarSink: deps.daftarSink, pdf: deps.pdf, brand: deps.brand }; };
+    const ctxFor = function (actor) { return { store: deps.store, lock: deps.lock, now: deps.now, newId: deps.newId, sha256Hex: sha, actor: actor, requestId: requestId, idemKey: clientRid, slips: deps.slips, parent: parentCfg, daftarSink: deps.daftarSink, pdf: deps.pdf, brand: deps.brand, docAssets: deps.docAssets, pdfBytes: deps.pdfBytes }; };
     let actor = null;
     if (kind !== 'public') actor = gsv3SessionRead_(deps.env, deps.store, args[0], { mutate: kind === 'mutate', csrf: args[1] });
     if (actor && Object.prototype.hasOwnProperty.call(GSV3_ACTOR_LIMITS, action)) {
@@ -2380,6 +2640,9 @@ function gsv3HandleRpc_(input, deps) {
       case 'v3.portalSet': data = gsv3SvcPortalSet_(ctx, args[2], args[3]); break;
       case 'v3.daftarSync': data = gsv3SvcDaftarSync_(ctx); break;
       case 'v3.docPdf': data = gsv3SvcDocPdf_(ctx, args[1], args[2]); break;
+      case 'v3.docAssetSet': data = gsv3SvcDocAssetSet_(ctx, args[2], args[3]); break;
+      case 'v3.docAssetStatus': data = gsv3SvcDocAssetStatus_(ctx); break;
+      case 'v3.docPreview': data = gsv3SvcDocPreview_(ctx, args[1]); break;
       case 'v3.certIssue': data = gsv3SvcCertIssue_(ctx, args[2], args[3]); break;
       case 'v3.assistSubmit': data = gsv3SvcAssistSubmit_(ctx, args[2], args[3]); break;
     }
@@ -2723,6 +2986,57 @@ function gsv3GasDaftarSink_(rows, updatedAt) {
   sh.getRange(1, 1).setNote('Dikemas kini automatik: ' + updatedAt + '. Sumber: jadual V3_*. Jangan sunting tab ini.');
 }
 /** r4: HTML -> PDF dalam GAS (tiada Drive, tiada e-mel). */
+/** r5: bait PDF (0–255) -> base64. */
+function gsv3GasPdfBytes_(bytes, name) {
+  const signed = bytes.map(function (b) { return b > 127 ? b - 256 : b; });
+  return { name: name, base64: Utilities.base64Encode(signed) };
+}
+/**
+ * r5: latar templat dokumen (JPEG) disimpan PERIBADI dalam Drive pemilik melalui Drive REST + drive.file
+ * (fail dicipta oleh skrip ini sahaja). ID + metadata dalam Script Properties GSV3_DOC_TPL_<KIND>. Dicache 6 jam (berpecah, had 100 KB/kunci).
+ */
+function gsv3GasDocAssets_() {
+  const props = PropertiesService.getScriptProperties(), cache = CacheService.getScriptCache();
+  const auth = function () { return { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }; };
+  const keyOf = function (kind) { return 'GSV3_DOC_TPL_' + kind; };
+  const metaOf = function (kind) { try { return JSON.parse(props.getProperty(keyOf(kind)) || 'null'); } catch (_) { return null; } };
+  const unsigned = function (arr) { const out = new Array(arr.length); for (let i = 0; i < arr.length; i++) out[i] = arr[i] & 255; return out; };
+  return {
+    decode: function (b64) { return unsigned(Utilities.base64Decode(b64)); },
+    meta: function (kind) { const m = metaOf(kind); return m ? { w: m.w, h: m.h, bytes: m.bytes, at: m.at, by: m.by } : null; },
+    put: function (kind, b64, info) {
+      const boundary = 'gsv3' + Utilities.getUuid().replace(/-/g, '');
+      const meta = { name: 'GS V3 templat ' + kind + '.jpg', mimeType: 'image/jpeg', appProperties: { gsv3: 'doc-template', kind: kind } };
+      const head = Utilities.newBlob('--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) + '\r\n--' + boundary + '\r\nContent-Type: image/jpeg\r\n\r\n').getBytes();
+      const tail = Utilities.newBlob('\r\n--' + boundary + '--').getBytes();
+      const r = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'post', muteHttpExceptions: true,
+        contentType: 'multipart/related; boundary=' + boundary, payload: head.concat(Utilities.base64Decode(b64), tail), headers: auth() });
+      if (r.getResponseCode() >= 300) throw GsV3Error('STORAGE_FORBIDDEN', 'Templat tidak dapat disimpan dalam Drive (' + r.getResponseCode() + ').');
+      const id = JSON.parse(r.getContentText()).id, old = metaOf(kind);
+      props.setProperty(keyOf(kind), JSON.stringify(Object.assign({ fileId: id }, info)));
+      if (old && old.fileId) {
+        try { UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(old.fileId), { method: 'patch', contentType: 'application/json', payload: JSON.stringify({ trashed: true }), headers: auth(), muteHttpExceptions: true }); } catch (_) {}
+      }
+      return { w: info.w, h: info.h, bytes: info.bytes, at: info.at, by: info.by };
+    },
+    get: function (kind) {
+      const m = metaOf(kind);
+      if (!m || !m.fileId) return null;
+      const base = 'GSV3TPL_' + m.fileId + '_', n = Number(cache.get(base + 'n') || 0);
+      if (n) {
+        const keys = []; for (let i = 0; i < n; i++) keys.push(base + i);
+        const got = cache.getAll(keys);
+        if (keys.every(function (k) { return got[k]; })) return unsigned(Utilities.base64Decode(keys.map(function (k) { return got[k]; }).join('')));
+      }
+      const r = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(m.fileId) + '?alt=media', { headers: auth(), muteHttpExceptions: true });
+      if (r.getResponseCode() !== 200) return null;
+      const bytes = r.getContent(), b64 = Utilities.base64Encode(bytes), parts = {}, size = 90000;
+      let i = 0; for (let p = 0; p < b64.length; p += size, i++) parts[base + i] = b64.slice(p, p + size);
+      try { cache.putAll(parts, 21600); cache.put(base + 'n', String(i), 21600); } catch (_) {}
+      return unsigned(bytes);
+    }
+  };
+}
 function gsv3GasPdf_(html, name) {
   const blob = Utilities.newBlob(html, 'text/html', 'doc.html').getAs('application/pdf').setName(name);
   return { name: name, base64: Utilities.base64Encode(blob.getBytes()) };
@@ -2785,6 +3099,8 @@ function gsv3GasDeps_() {
     slips: gsv3ParentEnabled_(config) ? gsv3GasSlips_() : null,
     daftarSink: gsv3GasDaftarSink_,
     pdf: gsv3GasPdf_,
+    pdfBytes: gsv3GasPdfBytes_,
+    docAssets: gsv3GasDocAssets_(),
     brand: gsv3GasBrand_,
     newId: function (prefix) { return prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 20).toUpperCase(); },
     logError: function (e) { console.error('GSV3 ' + (e && e.stack || e)); }
@@ -2797,7 +3113,7 @@ function doPost(e) {
     const raw = e && e.postData && String(e.postData.contents || '');
     // r3: had 16 KB kekal untuk semua tindakan; hanya tindakan slip (GSV3_BIG_ACTIONS) dibenarkan sehingga ~7 MB.
     if (!raw || raw.length > GSV3_BIG_BODY) return out({ ok: false, code: 'VALIDATION', error: 'Permintaan tidak sah.' });
-    if (raw.length > 16384 && !/^\{"action":"v3\.(regSubmit|slipReupload|assistSubmit)"/.test(raw)) return out({ ok: false, code: 'VALIDATION', error: 'Permintaan terlalu besar.' });
+    if (raw.length > 16384 && !/^\{"action":"v3\.(regSubmit|slipReupload|assistSubmit|docAssetSet)"/.test(raw)) return out({ ok: false, code: 'VALIDATION', error: 'Permintaan terlalu besar.' });
     let input;
     try { input = JSON.parse(raw); } catch (_) { return out({ ok: false, code: 'VALIDATION', error: 'JSON tidak sah.' }); }
     if (input && typeof input === 'object' && !Array.isArray(input)) input.bodyLength = raw.length;

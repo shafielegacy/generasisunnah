@@ -14,13 +14,13 @@
   <!-- Identiti visual sedia ada (V2 + V3 Clay Lavender). Fail-fail ini TIDAK diubah. -->
   <link rel="stylesheet" href="../../assets/gs-v2.css?v=20261127-v2live-1">
   <link rel="stylesheet" href="../../assets/gs-v3.css?v=20261128-v3clay-1">
-  <link rel="stylesheet" href="./gsv3-admin.css?v=20261206-r4-5">
+  <link rel="stylesheet" href="./gsv3-admin.css?v=20261207-r5-1">
   <script src="./gsv3-config.js?v=20261206-r4-1"></script>
   <!-- Logik domain dikongsi dengan backend GAS: pengesahan klien = pengesahan pelayan. -->
   <script src="../gas/GsV3Schema.js?v=20261206-r4-1"></script>
   <script src="../gas/GsV3Domain.js?v=20261206-r4-1"></script>
   <script src="../gas/GsV3ParentDomain.js?v=20261206-r4-1"></script>
-  <script defer src="./gsv3-admin.js?v=20261206-r4-5"></script>
+  <script defer src="./gsv3-admin.js?v=20261207-r5-1"></script>
 </head>
 <body class="bm">
   <a class="skip" href="#main">Langkau ke kandungan</a>
@@ -102,6 +102,7 @@
           </div>
           <div class="bm-portal-btns">
             <button type="button" class="btn btn-outline btn-sm" id="daftarSyncBtn" hidden title="Tulis semula tab DAFTAR V3 (salinan baca sahaja untuk AJK) dalam sheet V3">Kemas kini tab DAFTAR V3</button>
+            <button type="button" class="btn btn-outline btn-sm" id="tplBtn" hidden title="Latar templat slip daftar, resit dan sijil (reka bentuk lama GS26)">Templat dokumen</button>
             <button type="button" class="btn btn-3d" id="portalBtn" hidden></button>
           </div>
         </section>
@@ -334,6 +335,23 @@
         <button type="button" class="btn btn-outline" data-close>Batal</button>
         <button type="submit" class="btn btn-primary" id="certOk">Keluarkan sijil</button>
       </footer>
+    </form>
+  </dialog>
+
+  <dialog class="bm-sheet" id="tplDlg" aria-labelledby="tplTitle">
+    <form method="dialog" novalidate>
+      <header class="bm-sheet-head">
+        <div><p class="kicker">Pentadbir</p><h2 id="tplTitle">Templat dokumen</h2></div>
+        <button type="button" class="icon-btn" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </header>
+      <div class="bm-sheet-body">
+        <p class="help">Latar diambil daripada templat Slides lama (tanpa kotak teks). Nama, nombor dan tarikh diletak oleh sistem pada kedudukan asal. Fail disimpan peribadi dalam Drive pemilik.</p>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">1</span><span class="bm-step-t"><span class="sr-only">Langkah 1: </span>Pilih fail PNG/JPG latar bagi setiap dokumen</span></p>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">2</span><span class="bm-step-t"><span class="sr-only">Langkah 2: </span>Tekan Simpan</span></p>
+        <p class="bm-step"><span class="bm-step-n" aria-hidden="true">3</span><span class="bm-step-t"><span class="sr-only">Langkah 3: </span>Tekan Pratonton untuk semak kedudukan teks (data contoh)</span></p>
+        <div id="tplRows" class="tpl-rows"></div>
+      </div>
+      <footer class="bm-sheet-foot"><button type="button" class="btn btn-outline" data-close>Tutup</button></footer>
     </form>
   </dialog>
 

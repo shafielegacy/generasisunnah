@@ -87,12 +87,12 @@ function gsv3DocData_(ctx, reg, kind) {
   const b = ctx.store.get('BATCHES', reg.batchId) || {}, p = ctx.store.get('PARTICIPANTS', reg.participantId) || {}, g = ctx.store.get('GUARDIANS', reg.guardianId) || {};
   const pay = reg.currentPaymentId ? ctx.store.get('PAYMENTS', String(reg.currentPaymentId)) || {} : {};
   const d = { kind: kind, registrationNo: reg.registrationNo, batchName: b.name || reg.batchId, startAt: b.startAt || '', endAt: b.endAt || '', venue: b.venue || '',
-    participant: p.fullName || '', school: reg.school || p.school || '', guardian: g.fullName || '', status: reg.status,
+    participant: p.fullName || '', birthDate: p.birthDate || '', school: reg.school || p.school || '', guardian: g.fullName || '', status: reg.status,
     statusLabel: GSV3_REG_STATUS_LABELS[reg.status] || reg.status, feeSen: Number(reg.feeSenAtRegistration || 0), createdAt: reg.createdAt, issuedAt: gsv3Now_(ctx) };
   if (kind === 'RESIT') {
     if (reg.status !== 'CONFIRMED' || pay.status !== 'VERIFIED' || !reg.receiptNo) throw GsV3Error('NOT_READY', 'Resit hanya tersedia selepas bayaran disahkan.');
     Object.assign(d, { receiptNo: reg.receiptNo, amountSen: Number(pay.amountSen || reg.feeSenAtRegistration || 0), paidOn: pay.paidOn || '', reference: pay.transactionRef || '',
-      payer: pay.payerName || '', method: pay.method === 'CASH' ? 'Tunai (kaunter)' : 'Pindahan dalam talian', verifiedAt: pay.verifiedAt || reg.confirmedAt || '' });
+      payer: pay.payerName || '', method: pay.method === 'CASH' ? 'Tunai (kaunter)' : 'Pindahan dalam talian', methodCode: pay.method === 'CASH' ? 'CASH' : 'ONLINE', verifiedAt: pay.verifiedAt || reg.confirmedAt || '' });
   }
   if (kind === 'SIJIL') {
     const c = ctx.store.list('CERTIFICATES').find(function (x) { return x.registrationId === reg.registrationId && x.status === 'ISSUED'; });
@@ -146,8 +146,8 @@ function gsv3SvcDocPdf_(ctx, registrationId, kind) {
   const reg = gsv3DocAccess_(ctx, registrationId);
   if (!reg.registrationNo || reg.status === 'CANCELLED') throw GsV3Error('NOT_READY', 'Dokumen tidak tersedia untuk rekod ini.');
   const d = gsv3DocData_(ctx, reg, kind);
-  const html = gsv3DocHtml_(d, ctx.brand ? ctx.brand() : {});
-  const pdf = ctx.pdf(html, (kind === 'RESIT' ? d.receiptNo : kind === 'SIJIL' ? d.certificateNo : d.registrationNo) + '.pdf');
+  // r5: templat lama GS26 jika latar sudah dimuat naik; jika tidak, reka letak HTML ringkas (r4).
+  const pdf = gsv3TplPdf_(ctx, kind, d) || ctx.pdf(gsv3DocHtml_(d, ctx.brand ? ctx.brand() : {}), (kind === 'RESIT' ? d.receiptNo : kind === 'SIJIL' ? d.certificateNo : d.registrationNo) + '.pdf');
   ctx.lock.withLock(function () { gsv3Audit_(ctx, 'DOC_' + kind, 'REGISTRATION', reg.registrationId, null, { registrationNo: reg.registrationNo }); });
   return { fileName: pdf.name, mime: 'application/pdf', base64: pdf.base64 };
 }
@@ -189,4 +189,147 @@ function gsv3SvcCertIssue_(ctx, registrationId, exceptionReason) {
       { certificateNo: certificateNo, attendanceDays: el.attendanceDays, reason: why || undefined }, function () { ctx.store.insert('CERTIFICATES', cert); });
     return { registrationId: reg.registrationId, certificateNo: certificateNo, exception: !!why, duplicate: false };
   });
+}
+
+/* ----------------------------- r5: templat lama GS26 (latar + teks pada kedudukan asal) ----------------------------- */
+/*
+ * Kedudukan diambil daripada fail Google Slides asal (AutoCrat GS26), unit EMU: x, y, sx, sy (kotak = 3000000 EMU × skala).
+ * Latar (PNG tanpa kotak teks) dimuat naik oleh ADMIN di Pentadbir → disimpan sebagai JPEG peribadi dalam Drive (drive.file).
+ * Teks {{Kunci}} diganti dengan data rekod. Fail Slides asal dan AutoCrat tidak disentuh.
+ */
+const GSV3_TPL_KINDS = Object.freeze(['DAFTAR', 'RESIT', 'SIJIL']);
+const GSV3_TPL = Object.freeze({
+  DAFTAR: { w: 3081600, h: 1944000, color: '#002B20', items: [
+    ['{{Nama_Peserta}}', 400050, 815340, 0.835025, 0.052705, 7.88, 1, 'L'],
+    ['{{No_Pendaftaran}}', 400050, 1112520, 0.835025, 0.03651267, 7.19, 1, 'L'],
+    ['{{Batch}}', 365525, 1375400, 0.4104, 0.0438, 5.5, 1, 'L'],
+    ['{{Umur}} tahun', 1905000, 1389698, 0.314325, 0.034925, 6.88, 1, 'L'],
+    ['{{Tempat}}', 609600, 1564958, 0.7239, 0.04286267, 6.15, 1, 'L']] },
+  RESIT: { w: 5328000, h: 3780000, color: '#073B2A', items: [
+    ['Dikeluarkan oleh', 304800, 1371600, 0.34925, 0.047625, 7.88, 1, 'L'],
+    ['Syafie96legacy', 1352550, 1371600, 1.222375, 0.047625, 7.88, 0, 'L'],
+    ['No. resit', 304800, 1571625, 0.206375, 0.047625, 7.88, 1, 'L'],
+    ['{{No_Resit}}', 923925, 1571625, 0.669925, 0.047625, 7.88, 0, 'L'],
+    ['Tarikh resit', 3143250, 1571625, 0.200025, 0.047625, 7.88, 1, 'L'],
+    ['{{Tarikh_Resit}}', 3743325, 1571625, 0.42545, 0.047625, 7.88, 0, 'L'],
+    ['Diterima daripada', 304800, 1752600, 0.34925, 0.047625, 7.88, 1, 'L'],
+    ['{{Nama_Pembayar}}', 1352550, 1752600, 1.222375, 0.047625, 7.88, 0, 'L'],
+    ['Nama peserta', 304800, 1933575, 0.34925, 0.047625, 7.88, 1, 'L'],
+    ['{{Nama_Peserta}}', 1352550, 1933575, 1.222375, 0.047625, 7.88, 0, 'L'],
+    ['No. pendaftaran', 304800, 2114550, 0.34925, 0.047625, 7.88, 1, 'L'],
+    ['{{No_Pendaftaran}}', 1352550, 2114550, 0.55245, 0.047625, 7.88, 0, 'L'],
+    ['Batch', 3143250, 2114550, 0.13335, 0.047625, 7.88, 1, 'L'],
+    ['{{Batch}}', 3543300, 2114550, 0.492125, 0.047625, 7.88, 0, 'L'],
+    ['Butiran bayaran', 304800, 2295525, 0.34925, 0.047625, 7.88, 1, 'L'],
+    ['Yuran Program Generasi Sunnah {{Tahun}} (seorang)', 1352550, 2295525, 1.222375, 0.047625, 7.88, 0, 'L'],
+    ['Tarikh bayaran', 304800, 2476500, 0.34925, 0.047625, 7.88, 1, 'L'],
+    ['{{Tarikh_Bayaran}}', 1352550, 2476500, 0.55245, 0.047625, 7.88, 0, 'L'],
+    ['Kaedah', 3143250, 2476500, 0.174625, 0.047625, 7.88, 1, 'L'],
+    ['{{Kaedah}}', 3667125, 2476500, 0.45085, 0.047625, 7.88, 0, 'L'],
+    ['Rujukan transaksi', 304800, 2657475, 0.34925, 0.047625, 7.88, 1, 'L'],
+    ['{{Rujukan_Transaksi}}', 1352550, 2657475, 1.222375, 0.047625, 7.88, 0, 'L'],
+    ['JUMLAH DITERIMA', 666750, 2876550, 0.762, 0.060325, 8.63, 1, 'L'],
+    ['{{Jumlah}}', 3637350, 2838450, 0.4608, 0.1333, 16.5, 1, 'L'],
+    ['{{Jumlah_Perkataan}}', 666750, 3086100, 1.2065, 0.041275, 7.13, 0, 'L'],
+    ['Disahkan oleh', 666750, 3238500, 0.34925, 0.047625, 7.13, 1, 'L'],
+    ['USTAZ MUHAMMAD SHAFIE BIN BAHARI', 1714500, 3238500, 1.101725, 0.047625, 7.5, 0, 'L', '#0A1F44', 'serif'],
+    ['Resit dijana secara elektronik. Simpan untuk rujukan anda.', 609600, 3581400, 1.3716, 0.04445, 6.38, 0, 'C', '#FFFFFF']] },
+  SIJIL: { w: 10692000, h: 7560000, color: '#143F2E', items: [
+    ['Dengan ini diperakui bahawa', 2000250, 3371850, 2.22885, 0.085725, 16.5, 1, 'C'],
+    ['{{Nama_Peserta}}', 1428750, 3724275, 2.60985, 0.193675, 25.5, 1, 'C'],
+    // Kotak asal ada perenggan kosong kedua: baris pertama naik ~separuh baris.
+    ['telah menyertai program bagi {{Batch}}', 1952625, 4429125, 2.2606, 0.155575, 15, 0, 'C', null, null, -8],
+    ['bertempat di {{Tempat}}', 1809750, 4914900, 2.35585, 0.092075, 14.25, 0, 'C'],
+    ['________________________________', 3486150, 5600700, 1.23825, 0.053975, 9.75, 0, 'C'],
+    ['Ustaz Muhammad Shafie Bin Bahari\nPengasas Syafie Legasi', 3295650, 5800725, 1.3653, 0.1556, 12.75, 1, 'C'],
+    ['No. sijil: {{No_Sijil}}', 3486150, 6343650, 1.23825, 0.073025, 10.5, 0, 'C']] }
+});
+const GSV3_TPL_DEFAULT_VENUE = 'Surau Jabal Nur, Taman Seri Paya Rumput';
+
+/** Nombor -> perkataan Bahasa Melayu (0–999 999). */
+function gsv3WordsMs_(n) {
+  const u = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'lapan', 'sembilan'];
+  const below1000 = function (x) {
+    const r = [], h = Math.floor(x / 100), t = Math.floor((x % 100) / 10), o = x % 10;
+    if (h) r.push(h === 1 ? 'seratus' : u[h] + ' ratus');
+    if (t === 1) r.push(o === 0 ? 'sepuluh' : o === 1 ? 'sebelas' : u[o] + ' belas');
+    else { if (t) r.push(u[t] + ' puluh'); if (o) r.push(u[o]); }
+    return r.join(' ');
+  };
+  n = Math.floor(Number(n) || 0);
+  if (n === 0) return 'kosong';
+  const th = Math.floor(n / 1000), rest = n % 1000, out = [];
+  if (th) out.push(th === 1 ? 'seribu' : below1000(th) + ' ribu');
+  if (rest) out.push(below1000(rest));
+  return out.join(' ');
+}
+function gsv3AmountWords_(sen) {
+  const rm = Math.floor(Number(sen || 0) / 100), s = Number(sen || 0) % 100;
+  const title = function (t) { return t.replace(/(^|\s)([a-z])/g, function (_, a, b) { return a + b.toUpperCase(); }); };
+  return 'Ringgit Malaysia ' + title(gsv3WordsMs_(rm)) + (s ? ' Dan ' + title(gsv3WordsMs_(s)) + ' Sen' : '') + ' Sahaja';
+}
+/** Nilai tag templat daripada data dokumen (gsv3DocData_). */
+function gsv3TplValues_(d) {
+  const year = String(d.startAt || d.createdAt || '').slice(0, 4);
+  const birthYear = Number(String(d.birthDate || '').slice(0, 4));
+  return {
+    Nama_Peserta: d.participant, No_Pendaftaran: d.registrationNo, Batch: d.batchName, Tahun: year,
+    Umur: birthYear && year ? String(Number(year) - birthYear) : '', Tempat: d.venue || GSV3_TPL_DEFAULT_VENUE,
+    No_Resit: d.receiptNo || '', Tarikh_Resit: gsv3DocDate_(d.verifiedAt), Nama_Pembayar: d.payer || d.guardian || '',
+    Tarikh_Bayaran: gsv3DocDate_(d.paidOn), Kaedah: d.methodCode === 'CASH' || gsv3RefKey_(d.reference) === 'CASHDITANGAN' ? 'Tunai' : 'Dalam talian', Rujukan_Transaksi: d.reference || '',
+    Jumlah: d.amountSen !== undefined ? gsv3FormatSen_(d.amountSen) : '', Jumlah_Perkataan: d.amountSen !== undefined ? gsv3AmountWords_(d.amountSen) : '',
+    No_Sijil: d.certificateNo || ''
+  };
+}
+/** Spesifikasi PDF untuk templat (pt). */
+function gsv3TplSpec_(kind, d, jpegBytes) {
+  const t = GSV3_TPL[kind], E = 12700, v = gsv3TplValues_(d);
+  const fill = function (s) { return String(s).replace(/\{\{([A-Za-z_]+)\}\}/g, function (_, k) { return v[k] === undefined || v[k] === null ? '' : String(v[k]); }); };
+  return { w: t.w / E, h: t.h / E, image: jpegBytes ? { bytes: jpegBytes } : null,
+    items: t.items.map(function (r) {
+      return { lines: fill(r[0]).split('\n'), x: r[1] / E, y: r[2] / E, w: 3000000 * r[3] / E, h: 3000000 * r[4] / E, size: r[5], bold: !!r[6],
+        align: r[7], color: r[8] || t.color, font: r[9] || 'sans', dy: r[10] || 0,
+        // Label tetap boleh melimpah seperti di Slides; hanya nilai {{...}} dikecilkan supaya muat.
+        minSize: /\{\{/.test(r[0]) ? r[5] * 0.55 : r[5] };
+    }) };
+}
+/** Data contoh untuk pratonton templat (tiada data sebenar). */
+function gsv3TplSample_(kind) {
+  return { kind: kind, participant: 'Muhammad Ali bin Abdullah', registrationNo: 'GS27-B03-D001', receiptNo: 'GS27-B03-R001', certificateNo: 'GS27-B03-S001',
+    batchName: 'Batch 3', startAt: '2027-01-09', birthDate: '2016-05-01', venue: '', guardian: 'Abdullah bin Ahmad', payer: 'Abdullah bin Ahmad',
+    paidOn: '2027-01-02', verifiedAt: '2027-01-03', reference: 'CASH DI TANGAN', methodCode: 'ONLINE', amountSen: 5000 };
+}
+function gsv3TplPdf_(ctx, kind, d) {
+  const asset = ctx.docAssets && ctx.docAssets.get(kind);
+  if (!asset) return null;
+  return ctx.pdfBytes(gsv3PdfMake_(gsv3TplSpec_(kind, d, asset)), (kind === 'RESIT' ? d.receiptNo : kind === 'SIJIL' ? d.certificateNo : d.registrationNo) + '.pdf');
+}
+/** ADMIN: simpan latar templat (JPEG base64, ditukar daripada PNG dalam pelayar). */
+function gsv3SvcDocAssetSet_(ctx, kind, base64) {
+  gsv3Require_(ctx.actor, 'doc.template');
+  if (GSV3_TPL_KINDS.indexOf(kind) < 0) throw GsV3Error('VALIDATION', 'Jenis templat tidak sah.');
+  if (!ctx.docAssets) throw GsV3Error('NOT_CONFIGURED', 'Storan templat belum dikonfigurasi.');
+  if (typeof base64 !== 'string' || base64.length < 100 || base64.length > 5600000 || !/^[A-Za-z0-9+/]+=*$/.test(base64)) throw GsV3Error('VALIDATION', 'Fail gambar tidak sah (maks 4 MB).');
+  const bytes = ctx.docAssets.decode(base64);
+  const info = gsv3JpegInfo_(bytes);
+  if (!info || info.w < 200 || info.h < 120 || info.w > 6000 || info.h > 6000) throw GsV3Error('VALIDATION', 'Gambar mesti JPEG/PNG sah (dipaparkan semula oleh pelayar).');
+  return ctx.lock.withLock(function () {
+    const meta = ctx.docAssets.put(kind, base64, { w: info.w, h: info.h, bytes: bytes.length, at: gsv3Now_(ctx), by: ctx.actor.email });
+    gsv3Audit_(ctx, 'DOC_TEMPLATE_SET', 'TEMPLATE', kind, null, { w: info.w, h: info.h, bytes: bytes.length });
+    return { kind: kind, meta: meta };
+  });
+}
+function gsv3SvcDocAssetStatus_(ctx) {
+  gsv3Require_(ctx.actor, 'doc.template');
+  const out = {};
+  GSV3_TPL_KINDS.forEach(function (k) { out[k] = ctx.docAssets ? ctx.docAssets.meta(k) : null; });
+  return out;
+}
+/** ADMIN: pratonton templat dengan data contoh. */
+function gsv3SvcDocPreview_(ctx, kind) {
+  gsv3Require_(ctx.actor, 'doc.template');
+  if (GSV3_TPL_KINDS.indexOf(kind) < 0) throw GsV3Error('VALIDATION', 'Jenis templat tidak sah.');
+  const pdf = gsv3TplPdf_(ctx, kind, gsv3TplSample_(kind));
+  if (!pdf) throw GsV3Error('NOT_READY', 'Latar templat ini belum dimuat naik.');
+  return { fileName: 'pratonton-' + kind.toLowerCase() + '.pdf', mime: 'application/pdf', base64: pdf.base64 };
 }

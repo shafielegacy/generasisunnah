@@ -148,6 +148,23 @@ const noOverflow = page => page.evaluate(() => document.documentElement.scrollWi
     assert.deepEqual(errors, []);
     await ctx.close();
   });
+  await test('r5 ADMIN: Templat dokumen — muat naik latar PNG (ditukar JPEG), simpan, pratonton PDF; resit guna latar', async () => {
+    const { ctx, page, errors, external } = await openPage();
+    await loginAs(page, 'admin');
+    await page.click('#tplBtn');
+    await page.waitForSelector('#tplDlg[open] .tpl-row');
+    assert.equal(await page.locator('#tplDlg .bm-step').count(), 3);
+    const row = page.locator('#tplDlg .tpl-row').filter({ hasText: 'Resit' });
+    await row.locator('input[type=file]').setInputFiles({ name: 'resit.png', mimeType: 'image/png', buffer: fs.readFileSync(require('node:path').join(__dirname, '..', '..', 'logo-generasi-sunnah.png')) });
+    await row.locator('button', { hasText: 'Simpan' }).click();
+    await row.locator('.badge.ok').waitFor();
+    await row.locator('button', { hasText: 'Pratonton' }).click();
+    await page.locator('#tplDlg .doc-note a').first().waitFor();
+    const href = await page.locator('#tplDlg .doc-note a').first().getAttribute('href');
+    assert.match(href, /^blob:/);
+    assert.deepEqual(errors, []); assert.deepEqual(external, []);
+    await ctx.close();
+  });
   await test('r4 URUSETIA bantu daftar: borang bernombor 1–8; tunai -> No. Daftar; ADMIN nampak bayaran tunai menunggu (tiada slip)', async () => {
     const { ctx, page, errors } = await openPage();
     await loginAs(page, 'urusetia');

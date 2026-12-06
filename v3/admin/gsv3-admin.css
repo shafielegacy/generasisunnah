@@ -234,3 +234,9 @@ html.gs-loading{cursor:progress}
 .doc-note{margin:8px 0 0;font-size:13px;line-height:1.5;color:var(--text-2,#cfc8ef)}
 .doc-note a{font-weight:700;text-decoration:underline;margin-left:4px}
 .doc-note.bad{color:#ff9aa8;font-weight:600}
+
+/* r5: templat dokumen */
+.tpl-rows{display:grid;gap:12px;margin-top:10px}
+.tpl-row{display:grid;gap:8px;padding:12px;border:1px solid var(--border,rgba(255,255,255,.12));border-radius:14px}
+.tpl-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.tpl-btns{display:flex;gap:8px;flex-wrap:wrap}
