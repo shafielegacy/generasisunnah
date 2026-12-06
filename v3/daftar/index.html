@@ -15,13 +15,13 @@
   <!-- Identiti visual sedia ada (V2 + V3 Clay Lavender + komponen V3 admin). Fail-fail ini TIDAK diubah. -->
   <link rel="stylesheet" href="../../assets/gs-v2.css?v=20261127-v2live-1">
   <link rel="stylesheet" href="../../assets/gs-v3.css?v=20261128-v3clay-1">
-  <link rel="stylesheet" href="../admin/gsv3-admin.css?v=20261206-r4-3">
+  <link rel="stylesheet" href="../admin/gsv3-admin.css?v=20261206-r4-4">
   <link rel="stylesheet" href="./gsv3-parent.css?v=20261206-parent-1">
   <script src="./gsv3-parent-config.js?v=20261206-r4-2"></script>
   <script src="../gas/GsV3Schema.js?v=20261206-r4-1"></script>
   <script src="../gas/GsV3Domain.js?v=20261206-r4-1"></script>
   <script src="../gas/GsV3ParentDomain.js?v=20261206-r4-1"></script>
-  <script defer src="./gsv3-parent.js?v=20261206-r4-3"></script>
+  <script defer src="./gsv3-parent.js?v=20261206-r4-4"></script>
 </head>
 <body class="bm pr">
   <a class="skip" href="#main">Langkau ke kandungan</a>
@@ -179,7 +179,7 @@
         <div class="field"><label for="pName">Nama pemegang akaun yang membayar</label><input id="pName" class="input" data-f="payment.payerName" maxlength="100"><p class="err" data-err="payment.payerName" hidden></p></div>
         <div class="bm-row">
           <div class="field"><label for="pDate">Tarikh bayaran</label><input id="pDate" type="date" class="input" data-f="payment.paidOn"><p class="err" data-err="payment.paidOn" hidden></p></div>
-          <div class="field"><label for="pRef">No. rujukan transaksi</label><input id="pRef" class="input mono" data-f="payment.reference" maxlength="40" autocomplete="off"><p class="err" data-err="payment.reference" hidden></p></div>
+          <div class="field"><label for="pRef">No. rujukan transaksi</label><input id="pRef" class="input mono" data-f="payment.reference" maxlength="40" autocomplete="off"><p class="help">Ambil nombor rujukan daripada resit transaksi online banking atau CDM. Jika wang diserahkan terus kepada ustaz, tulis <b>CASH DI TANGAN</b>.</p><p class="err" data-err="payment.reference" hidden></p></div>
         </div>
         <div class="field"><label for="pFile">Slip bayaran (JPG, PNG atau PDF, maksimum 5 MB)</label>
           <input id="pFile" type="file" class="input" accept="image/jpeg,image/png,application/pdf">
@@ -240,7 +240,7 @@
         <div class="field"><label for="rName">Nama pemegang akaun</label><input id="rName" class="input" data-r="payment.payerName" maxlength="100"><p class="err" data-rerr="payment.payerName" hidden></p></div>
         <div class="bm-row">
           <div class="field"><label for="rDate">Tarikh bayaran</label><input id="rDate" type="date" class="input" data-r="payment.paidOn"><p class="err" data-rerr="payment.paidOn" hidden></p></div>
-          <div class="field"><label for="rRef">No. rujukan transaksi</label><input id="rRef" class="input mono" data-r="payment.reference" maxlength="40"><p class="err" data-rerr="payment.reference" hidden></p></div>
+          <div class="field"><label for="rRef">No. rujukan transaksi</label><input id="rRef" class="input mono" data-r="payment.reference" maxlength="40"><p class="help">Ambil nombor rujukan daripada resit transaksi online banking atau CDM. Jika wang diserahkan terus kepada ustaz, tulis <b>CASH DI TANGAN</b>.</p><p class="err" data-rerr="payment.reference" hidden></p></div>
         </div>
         <p class="bm-step"><span class="bm-step-n" aria-hidden="true">2</span><span class="bm-step-t"><span class="sr-only">Langkah 2: </span>Muat naik slip baharu</span></p>
         <div class="field"><input id="rFile" type="file" class="input" accept="image/jpeg,image/png,application/pdf" aria-label="Slip baharu"><div class="pr-slip" id="rPreview"></div><p class="err" data-rerr="slip" hidden></p></div>
