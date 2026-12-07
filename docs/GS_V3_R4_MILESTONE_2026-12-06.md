@@ -43,7 +43,7 @@ Insiden diselesaikan: (1) "Pendaftaran belum dibuka" = GAS masih Version 3, kemu
 - **Had sekarang:** V3 **belum ada rekod kehadiran sendiri** (Fasa D: check-in V3 guna No. Daftar + 4 digit telefon). Jadi buat masa ini sijil V3 hanya melalui pengecualian, satu demi satu. Perlu: check-in V3 + butang "Keluarkan sijil untuk semua yang layak" per batch.
 - **Templat:** sijil dijana oleh templat HTML ringkas dalam GAS (`gsv3DocHtml_`, bingkai ungu, logo sedia ada, ruang tandatangan kosong). Templat Batch 3 hijau/emas (A4, `sijil-batch3/` dalam fail projek, 30 Nov) **belum** disambung.
 
-## 4. Senarai tugasan (dikemas kini 7 Dis 2026, 01:20 MYT)
+## 4. Senarai tugasan (dikemas kini 7 Dis 2026, r6)
 
 **Siap**
 - [x] Portal ibu bapa live: Google sign-in, borang 10 langkah, slip ke Drive peribadi (GAS Version 4+, projek Cloud 754338451375 + Drive API)
@@ -54,21 +54,24 @@ Insiden diselesaikan: (1) "Pendaftaran belum dibuka" = GAS masih Version 3, kemu
 - [x] Bantu daftar (urusetia) + tunai (kod siap)
 - [x] Animasi loading semua butang, nota No. rujukan (CASH DI TANGAN), mesej ralat bahasa mudah
 - [x] Dokumentasi milestone r4/r5
+- [x] Resit: "Dikeluarkan oleh Syafie Legacy" (PR #47)
+- [x] **Check-in V3 (Fasa D):** halaman `/v3/checkin/` (No. Daftar + 4 digit telefon, hari program sahaja) + kaunter Pentadbir "Kehadiran & sijil" (r6, §7)
+- [x] **Sijil ikut kehadiran:** butang Terbit sijil pukal per batch (r6)
+- [x] **Salinan Daftar GS:** tab `DAFTAR GS (V3)` dalam sheet V3, lajur asal GS26 (r6). Burn tarik ke fail Daftar GS dengan IMPORTRANGE (§7)
 
 **Belum**
-- [ ] **Check-in V3 (Fasa D):** No. Daftar + 4 digit telefon, kaunter urusetia → rekod kehadiran V3
-- [ ] **Sijil ikut kehadiran:** butang keluarkan sijil pukal per batch (sekarang hanya pengecualian ADMIN satu demi satu)
-- [ ] **Salinan ke spreadsheet Daftar GS** (lajur asal): menunggu pilihan + GO Burn (cadangan: tab baharu IMPORTRANGE)
 - [ ] Uji Bantu daftar (tunai) dan sijil dengan data dummy; sahkan tab DAFTAR V3 visual
 - [ ] Uji konkurensi GAS sebenar (beberapa ibu bapa serentak)
 - [ ] Batch 3 sebenar: cipta batch, tarikh, kuota, yuran; buang/abaikan dummy BATCH 3 TESTING (D001); **Tutup** pendaftaran sehingga tarikh buka rasmi, kemudian **Buka**
-- [ ] Logo/tahun: latar templat masih tulis "2026" (tukar latar bila tahun berubah)
+- [ ] **Deploy GAS r6** (Version 8; lihat §7) dan IMPORTRANGE dalam Daftar GS (Burn)
+- [ ] Pautan check-in V3 di halaman Utama / poster QR (perlu keputusan Burn; Utama tidak diubah dalam r6)
+- [ ] Logo/tahun: latar templat tulis "2026". Betul untuk Batch 3 (Dis 2026). Untuk tahun baharu, muat naik latar baharu di Pentadbir → Templat dokumen (tiada perubahan kod)
 - [ ] E-mel kepada ibu bapa (tiada; perlu GO berasingan jika mahu)
 - [ ] Backlog keselamatan (CSP homepage, escape nama operator GS26, penapis eCERT AutoCrat)
 
 ## 5. Rollback
 
-- GAS semasa: **Version 6** (r5.1, 7 Dis 01:12 MYT). Rollback: Version 5 (r5, susun atur lama), Version 4 (r4, tanpa templat), Version 3 (portal tertutup).
+- GAS: Version 7 = Syafie Legacy (PR #47), Version 8 = r6 (kehadiran). Rollback r6 → Version 7; Version 6 (r5.1), Version 5 (r5, susun atur lama), Version 4 (r4, tanpa templat), Version 3 (portal tertutup).
 - Frontend: revert PR #35–#39 di `main`.
 - Jangan tukar projek Cloud skrip (lihat §1).
 
@@ -90,3 +93,26 @@ Latar 2000 px (lakaran kecil Slides) untuk ketiga-tiga templat sudah dimuat naik
 Teks resit "Dikeluarkan oleh Syafie96legacy" dikekalkan (keputusan Burn 7 Dis).
 
 Pratonton: `/mnt/project-files/gs-v3-templat-lama/` (fail projek).
+
+## 7. r6: kehadiran V3, sijil pukal, salinan Daftar GS (7 Dis 2026)
+
+**Check-in ibu bapa** — `https://shafielegacy.github.io/generasisunnah/v3/checkin/` (boleh `?no=GS26-B03-D001`).
+- Langkah 1 No. Daftar (penuh atau ringkas `D001`), 2 empat digit akhir telefon penjaga, 3 Check-in.
+- Pelayan semak: tarikh MYT mesti hari program batch (startAt..endAt), status **Disahkan** (bayaran lulus), telefon sepadan.
+- Satu rekod per peserta per hari; ulang = "Kehadiran sudah direkod". 8 cubaan salah / 15 minit per No. Daftar → disekat sementara.
+- Bayaran belum disahkan → "Sila ke kaunter urusetia".
+- Batch 1/2 GS26 kekal guna check-in halaman Utama (tidak diubah).
+
+**Kaunter Pentadbir** — kad batch V3 → **Kehadiran & sijil** (Admin + Urusetia).
+- Pilih hari → cari nama/No. Daftar → **Hadir**. Urusetia: hari ini sahaja. Admin: boleh rekod hari lepas.
+- Admin: taip TERBIT → **Terbit sijil** = sijil untuk semua yang bayaran disahkan + hadir ≥1 hari. Ulang tidak menggandakan.
+- Ibu bapa muat turun sijil di **Rekod Anak Saya**. Tiada e-mel.
+
+**Salinan Daftar GS** — GAS tulis tab `DAFTAR GS (V3)` dalam **sheet V3** (bukan fail Daftar GS) selepas setiap daftar/bayaran/sijil.
+- Lajur sama susunan borang asal (Timestamp … No_Resit, No_Sijil, 16 lajur AutoCrat kosong) + `No_Daftar`, `Status_V3` di hujung.
+- Bukti bayaran = "Slip (Drive peribadi V3)" atau "TUNAI" (slip tidak disalin).
+- Dalam fail **Daftar GS**, Burn cipta tab BAHARU (cth. `V3`) dan tampal di A1:
+  `=IMPORTRANGE("<URL sheet V3>","'DAFTAR GS (V3)'!A1:AL")` → tekan Allow access sekali.
+- Tab asal Daftar GS, formula S/T dan AutoCrat **tidak disentuh**.
+
+**Deploy (Burn)** — tampal bundle `v3/gas/dist/GsV3Bundle.gs` pada SHA merge r6 → Deploy → Manage deployments → ✏️ → New version. Tiada migrasi (jadual kehadiran sudah wujud sejak r1). Rollback = versi sebelumnya.

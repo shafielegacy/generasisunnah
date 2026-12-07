@@ -48,19 +48,67 @@ function gsv3DaftarRows_(store) {
   return [GSV3_DAFTAR_HEADER.slice()].concat(rows);
 }
 
+/**
+ * r6: salinan susunan lajur ASAL borang Daftar GS (GS26) untuk AJK. Ditulis ke tab "DAFTAR GS (V3)" dalam sheet V3 SAHAJA;
+ * Burn tarik ke fail Daftar GS melalui IMPORTRANGE dalam tab BAHARU. Tab asal, formula S/T dan AutoCrat tidak disentuh.
+ * Lajur AutoCrat dibiarkan kosong (V3 jana dokumen sendiri). No_Daftar + Status_V3 di hujung.
+ */
+const GSV3_DAFTAR_GS_SHEET = 'DAFTAR GS (V3)';
+const GSV3_DAFTAR_GS_AUTOCRAT = ['Slip Daftar GS26', 'Resit GS26', 'eCERT Batch 1 GS26', 'eCERT Batch 2 GS26'];
+const GSV3_DAFTAR_GS_HEADER = Object.freeze(['Timestamp', 'Email address', 'Nama penuh', 'Umur peserta pada tahun 2026', 'Jantina',
+  'Nama sekolah / institusi pendidikan', 'Pilihan batch program', 'Nama penuh ibu bapa / penjaga', 'Hubungan dengan peserta', 'Nombor telefon WhatsApp',
+  'Nama dan hubungan individu untuk dihubungi ketika kecemasan', 'Adakah peserta mempunyai alahan makanan atau ubat?',
+  'Adakah peserta mempunyai keadaan kesihatan, mengambil ubat atau memerlukan bantuan khusus yang perlu diketahui urusetia?',
+  'KEBENARAN PENYERTAAN', 'Bukti bayaran RM50', 'Nama pemegang akaun yang membuat bayaran', 'Tarikh bayaran', 'Nombor rujukan transaksi',
+  'No_Resit', 'No_Sijil'].concat([].concat.apply([], GSV3_DAFTAR_GS_AUTOCRAT.map(function (j) {
+  return ['Merged Doc ID - ' + j, 'Merged Doc URL - ' + j, 'Link to merged Doc - ' + j, 'Document Merge Status - ' + j];
+}))).concat(['No_Daftar', 'Status_V3']));
+function gsv3DaftarGsRows_(store) {
+  const by = function (table, key) { const m = {}; store.list(table).forEach(function (r) { m[r[key]] = r; }); return m; };
+  const batches = by('BATCHES', 'batchId'), parts = by('PARTICIPANTS', 'participantId'), guards = by('GUARDIANS', 'guardianId'), pays = by('PAYMENTS', 'paymentId');
+  const certs = {};
+  store.list('CERTIFICATES').forEach(function (c) { if (c.status === 'ISSUED') certs[c.registrationId] = c.certificateNo; });
+  const yt = function (has, det) { return has === true || has === 'TRUE' || has === 'true' ? 'Ya' + (det ? ': ' + det : '') : 'Tidak'; };
+  const blanks = GSV3_DAFTAR_GS_AUTOCRAT.length * 4;
+  const rows = store.list('REGISTRATIONS').filter(function (r) { return r.registrationNo; })
+    .sort(function (a, b) { return String(a.createdAt).localeCompare(String(b.createdAt)) || String(a.registrationNo).localeCompare(String(b.registrationNo)); })
+    .map(function (r) {
+      const b = batches[r.batchId] || {}, p = parts[r.participantId] || {}, g = guards[r.guardianId] || {}, pay = pays[r.currentPaymentId] || {};
+      const by4 = /^\d{4}/.test(String(p.birthDate)) ? Number(String(p.birthDate).slice(0, 4)) : 0;
+      const age = by4 && Number(b.programmeYear) ? Number(b.programmeYear) - by4 : '';
+      const emer = [r.emergencyName, r.emergencyRelationship ? '(' + r.emergencyRelationship + ')' : '', r.emergencyPhone].filter(Boolean).join(' ');
+      const cash = pay.method === 'CASH' || String(pay.transactionRefKey || '') === 'CASHDITANGAN';
+      const row = [String(r.createdAt || '').replace('T', ' ').slice(0, 19), g.email, p.fullName, age,
+        p.gender === 'L' ? 'Lelaki' : p.gender === 'P' ? 'Perempuan' : '', r.school || p.school || '', b.name || r.batchId,
+        g.fullName, g.relationship || '', g.phoneE164, emer, yt(r.allergyHas, r.allergyDetails), yt(r.healthHas, r.healthDetails),
+        'Ya' + (r.consentMedia === '' || r.consentMedia === undefined ? '' : '; gambar/video: ' + gsv3YaTidak_(r.consentMedia)),
+        !pay.paymentId ? '' : cash ? 'TUNAI' : 'Slip (Drive peribadi V3)', pay.payerName || '', pay.paidOn || '', pay.transactionRef || '',
+        r.receiptNo || '', certs[r.registrationId] || ''];
+      for (let i = 0; i < blanks; i++) row.push('');
+      row.push(r.registrationNo, GSV3_REG_STATUS_LABELS[r.status] || r.status);
+      return row.map(gsv3SafeCell_);
+    });
+  return [GSV3_DAFTAR_GS_HEADER.slice()].concat(rows);
+}
+
 /** ADMIN: tulis semula tab DAFTAR V3 sekarang. Tidak bergantung pada suis portal (tab kosong pun sah). */
 function gsv3SvcDaftarSync_(ctx) {
   gsv3Require_(ctx.actor, 'daftar.sync');
   if (!ctx.daftarSink) throw GsV3Error('NOT_CONFIGURED', 'Tab DAFTAR V3 belum dikonfigurasi.');
   const rows = gsv3DaftarRows_(ctx.store);
   const at = gsv3Now_(ctx);
+  ctx.daftarSink(gsv3DaftarGsRows_(ctx.store), at, GSV3_DAFTAR_GS_SHEET);
   ctx.daftarSink(rows, at);
-  return { rows: rows.length - 1, updatedAt: at, sheet: GSV3_DAFTAR_SHEET };
+  return { rows: rows.length - 1, updatedAt: at, sheet: GSV3_DAFTAR_SHEET, gsSheet: GSV3_DAFTAR_GS_SHEET };
 }
 /** Penyegerakan automatik selepas mutasi pendaftaran/bayaran. Gagal senyap (dilog): rekod V3 sudah selamat. */
 function gsv3DaftarAfterMutate_(deps) {
   if (!deps || !deps.daftarSink) return;
-  try { deps.daftarSink(gsv3DaftarRows_(deps.store), gsv3FormatMyt_(deps.now())); }
+  try {
+    const at = gsv3FormatMyt_(deps.now());
+    deps.daftarSink(gsv3DaftarGsRows_(deps.store), at, GSV3_DAFTAR_GS_SHEET);
+    deps.daftarSink(gsv3DaftarRows_(deps.store), at);
+  }
   catch (e) { if (typeof deps.logError === 'function') deps.logError(e); }
 }
 
@@ -181,14 +229,18 @@ function gsv3SvcCertIssue_(ctx, registrationId, exceptionReason) {
     const el = gsv3CertEligibility_(ctx, reg);
     if (!el.paid) throw GsV3Error('NOT_ELIGIBLE', 'Sijil hanya untuk peserta yang bayarannya telah disahkan.');
     if (!el.eligible && !why) throw GsV3Error('NOT_ELIGIBLE', 'Peserta tiada rekod kehadiran. Beri sijil (pengecualian) memerlukan sebab.');
-    const certificateNo = gsv3NextNoUnlocked_(ctx, reg.batchId, 'S');
-    const stamp = gsv3Now_(ctx);
-    const cert = { certificateId: ctx.newId('CRT'), registrationId: reg.registrationId, certificateNo: certificateNo, templateVersion: 'v3-r4',
-      fileId: '', status: 'ISSUED', issuedAt: stamp, issuedBy: ctx.actor.email, legacyRef: why ? 'EXCEPTION' : '' };
-    gsv3Commit_(ctx, why ? 'CERT_ISSUE_EXCEPTION' : 'CERT_ISSUE', 'REGISTRATION', reg.registrationId, null,
-      { certificateNo: certificateNo, attendanceDays: el.attendanceDays, reason: why || undefined }, function () { ctx.store.insert('CERTIFICATES', cert); });
-    return { registrationId: reg.registrationId, certificateNo: certificateNo, exception: !!why, duplicate: false };
+    return gsv3CertIssueUnlocked_(ctx, reg, el, why);
   });
+}
+/** Di bawah kunci: jana No. Sijil + simpan + audit. */
+function gsv3CertIssueUnlocked_(ctx, reg, el, why) {
+  const certificateNo = gsv3NextNoUnlocked_(ctx, reg.batchId, 'S');
+  const stamp = gsv3Now_(ctx);
+  const cert = { certificateId: ctx.newId('CRT'), registrationId: reg.registrationId, certificateNo: certificateNo, templateVersion: 'v3-r4',
+    fileId: '', status: 'ISSUED', issuedAt: stamp, issuedBy: ctx.actor.email, legacyRef: why ? 'EXCEPTION' : '' };
+  gsv3Commit_(ctx, why ? 'CERT_ISSUE_EXCEPTION' : 'CERT_ISSUE', 'REGISTRATION', reg.registrationId, null,
+    { certificateNo: certificateNo, attendanceDays: el.attendanceDays, reason: why || undefined }, function () { ctx.store.insert('CERTIFICATES', cert); });
+  return { registrationId: reg.registrationId, certificateNo: certificateNo, exception: !!why, duplicate: false };
 }
 
 /* ----------------------------- r5: templat lama GS26 (latar + teks pada kedudukan asal) ----------------------------- */

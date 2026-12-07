@@ -240,3 +240,18 @@ html.gs-loading{cursor:progress}
 .tpl-row{display:grid;gap:8px;padding:12px;border:1px solid var(--border,rgba(255,255,255,.12));border-radius:14px}
 .tpl-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .tpl-btns{display:flex;gap:8px;flex-wrap:wrap}
+/* r6: kehadiran + sijil pukal */
+.att-days{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
+.att-day{display:grid;gap:2px;text-align:left;padding:10px 14px;border-radius:14px;border:1.5px solid #d9d3f5;background:#fff;cursor:pointer;font:inherit}
+.att-day.on{border-color:#8b7cf6;background:#f1eeff}
+.att-day small{color:#6b668a}
+.att-search{display:flex;gap:8px;margin:6px 0 10px}
+.att-search input,.att-cert input{flex:1;font:inherit;padding:10px 12px;border-radius:12px;border:1.5px solid #d9d3f5}
+.att-rows{display:grid;gap:6px;max-height:46vh;overflow:auto;margin-bottom:16px}
+.att-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:#faf9ff;border:1px solid #ece8ff}
+.att-who{display:grid;gap:2px;min-width:0}
+.att-who small{color:#6b668a;overflow-wrap:anywhere}
+.att-ok{color:#14753d;font-weight:700;white-space:nowrap}
+.att-no{color:#8a8599;white-space:nowrap}
+.att-cert{border-top:1px dashed #d9d3f5;padding-top:12px;display:grid;gap:8px}
+.att-cert h3{margin:0;font-size:1.05rem}

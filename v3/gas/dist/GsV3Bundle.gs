@@ -1,6 +1,6 @@
 /* Generasi Sunnah V3 STAGING — himpunan pelayan (dijana, JANGAN sunting terus; sunting v3/gas/*.js).
  * Tampal ke: spreadsheet "GS V3 STAGING" > Extensions > Apps Script (projek TERIKAT). BUKAN projek GS26.
- * Kandungan sha256/16: e3e21512ffbf9626
+ * Kandungan sha256/16: 93d22c2e40e8c6d9
  */
 // ===== GsV3Schema.js =====
 /**
@@ -218,7 +218,10 @@ const GSV3_PERMISSIONS = Object.freeze({
   'cert.issue': ['ADMIN'],
   'reg.assist': ['ADMIN', 'URUSETIA'],
   // r5: latar templat dokumen lama GS26 (slip/resit/eCert).
-  'doc.template': ['ADMIN']
+  'doc.template': ['ADMIN'],
+  // r6: kehadiran V3 (kaunter urusetia). Rekod hari lepas = ADMIN sahaja (disemak dalam servis).
+  'attendance.read': ['ADMIN', 'URUSETIA'],
+  'attendance.mark': ['ADMIN', 'URUSETIA']
 });
 
 /** Ralat domain dengan kod mesin + mesej BM + ralat medan pilihan. */
@@ -2012,19 +2015,67 @@ function gsv3DaftarRows_(store) {
   return [GSV3_DAFTAR_HEADER.slice()].concat(rows);
 }
 
+/**
+ * r6: salinan susunan lajur ASAL borang Daftar GS (GS26) untuk AJK. Ditulis ke tab "DAFTAR GS (V3)" dalam sheet V3 SAHAJA;
+ * Burn tarik ke fail Daftar GS melalui IMPORTRANGE dalam tab BAHARU. Tab asal, formula S/T dan AutoCrat tidak disentuh.
+ * Lajur AutoCrat dibiarkan kosong (V3 jana dokumen sendiri). No_Daftar + Status_V3 di hujung.
+ */
+const GSV3_DAFTAR_GS_SHEET = 'DAFTAR GS (V3)';
+const GSV3_DAFTAR_GS_AUTOCRAT = ['Slip Daftar GS26', 'Resit GS26', 'eCERT Batch 1 GS26', 'eCERT Batch 2 GS26'];
+const GSV3_DAFTAR_GS_HEADER = Object.freeze(['Timestamp', 'Email address', 'Nama penuh', 'Umur peserta pada tahun 2026', 'Jantina',
+  'Nama sekolah / institusi pendidikan', 'Pilihan batch program', 'Nama penuh ibu bapa / penjaga', 'Hubungan dengan peserta', 'Nombor telefon WhatsApp',
+  'Nama dan hubungan individu untuk dihubungi ketika kecemasan', 'Adakah peserta mempunyai alahan makanan atau ubat?',
+  'Adakah peserta mempunyai keadaan kesihatan, mengambil ubat atau memerlukan bantuan khusus yang perlu diketahui urusetia?',
+  'KEBENARAN PENYERTAAN', 'Bukti bayaran RM50', 'Nama pemegang akaun yang membuat bayaran', 'Tarikh bayaran', 'Nombor rujukan transaksi',
+  'No_Resit', 'No_Sijil'].concat([].concat.apply([], GSV3_DAFTAR_GS_AUTOCRAT.map(function (j) {
+  return ['Merged Doc ID - ' + j, 'Merged Doc URL - ' + j, 'Link to merged Doc - ' + j, 'Document Merge Status - ' + j];
+}))).concat(['No_Daftar', 'Status_V3']));
+function gsv3DaftarGsRows_(store) {
+  const by = function (table, key) { const m = {}; store.list(table).forEach(function (r) { m[r[key]] = r; }); return m; };
+  const batches = by('BATCHES', 'batchId'), parts = by('PARTICIPANTS', 'participantId'), guards = by('GUARDIANS', 'guardianId'), pays = by('PAYMENTS', 'paymentId');
+  const certs = {};
+  store.list('CERTIFICATES').forEach(function (c) { if (c.status === 'ISSUED') certs[c.registrationId] = c.certificateNo; });
+  const yt = function (has, det) { return has === true || has === 'TRUE' || has === 'true' ? 'Ya' + (det ? ': ' + det : '') : 'Tidak'; };
+  const blanks = GSV3_DAFTAR_GS_AUTOCRAT.length * 4;
+  const rows = store.list('REGISTRATIONS').filter(function (r) { return r.registrationNo; })
+    .sort(function (a, b) { return String(a.createdAt).localeCompare(String(b.createdAt)) || String(a.registrationNo).localeCompare(String(b.registrationNo)); })
+    .map(function (r) {
+      const b = batches[r.batchId] || {}, p = parts[r.participantId] || {}, g = guards[r.guardianId] || {}, pay = pays[r.currentPaymentId] || {};
+      const by4 = /^\d{4}/.test(String(p.birthDate)) ? Number(String(p.birthDate).slice(0, 4)) : 0;
+      const age = by4 && Number(b.programmeYear) ? Number(b.programmeYear) - by4 : '';
+      const emer = [r.emergencyName, r.emergencyRelationship ? '(' + r.emergencyRelationship + ')' : '', r.emergencyPhone].filter(Boolean).join(' ');
+      const cash = pay.method === 'CASH' || String(pay.transactionRefKey || '') === 'CASHDITANGAN';
+      const row = [String(r.createdAt || '').replace('T', ' ').slice(0, 19), g.email, p.fullName, age,
+        p.gender === 'L' ? 'Lelaki' : p.gender === 'P' ? 'Perempuan' : '', r.school || p.school || '', b.name || r.batchId,
+        g.fullName, g.relationship || '', g.phoneE164, emer, yt(r.allergyHas, r.allergyDetails), yt(r.healthHas, r.healthDetails),
+        'Ya' + (r.consentMedia === '' || r.consentMedia === undefined ? '' : '; gambar/video: ' + gsv3YaTidak_(r.consentMedia)),
+        !pay.paymentId ? '' : cash ? 'TUNAI' : 'Slip (Drive peribadi V3)', pay.payerName || '', pay.paidOn || '', pay.transactionRef || '',
+        r.receiptNo || '', certs[r.registrationId] || ''];
+      for (let i = 0; i < blanks; i++) row.push('');
+      row.push(r.registrationNo, GSV3_REG_STATUS_LABELS[r.status] || r.status);
+      return row.map(gsv3SafeCell_);
+    });
+  return [GSV3_DAFTAR_GS_HEADER.slice()].concat(rows);
+}
+
 /** ADMIN: tulis semula tab DAFTAR V3 sekarang. Tidak bergantung pada suis portal (tab kosong pun sah). */
 function gsv3SvcDaftarSync_(ctx) {
   gsv3Require_(ctx.actor, 'daftar.sync');
   if (!ctx.daftarSink) throw GsV3Error('NOT_CONFIGURED', 'Tab DAFTAR V3 belum dikonfigurasi.');
   const rows = gsv3DaftarRows_(ctx.store);
   const at = gsv3Now_(ctx);
+  ctx.daftarSink(gsv3DaftarGsRows_(ctx.store), at, GSV3_DAFTAR_GS_SHEET);
   ctx.daftarSink(rows, at);
-  return { rows: rows.length - 1, updatedAt: at, sheet: GSV3_DAFTAR_SHEET };
+  return { rows: rows.length - 1, updatedAt: at, sheet: GSV3_DAFTAR_SHEET, gsSheet: GSV3_DAFTAR_GS_SHEET };
 }
 /** Penyegerakan automatik selepas mutasi pendaftaran/bayaran. Gagal senyap (dilog): rekod V3 sudah selamat. */
 function gsv3DaftarAfterMutate_(deps) {
   if (!deps || !deps.daftarSink) return;
-  try { deps.daftarSink(gsv3DaftarRows_(deps.store), gsv3FormatMyt_(deps.now())); }
+  try {
+    const at = gsv3FormatMyt_(deps.now());
+    deps.daftarSink(gsv3DaftarGsRows_(deps.store), at, GSV3_DAFTAR_GS_SHEET);
+    deps.daftarSink(gsv3DaftarRows_(deps.store), at);
+  }
   catch (e) { if (typeof deps.logError === 'function') deps.logError(e); }
 }
 
@@ -2145,14 +2196,18 @@ function gsv3SvcCertIssue_(ctx, registrationId, exceptionReason) {
     const el = gsv3CertEligibility_(ctx, reg);
     if (!el.paid) throw GsV3Error('NOT_ELIGIBLE', 'Sijil hanya untuk peserta yang bayarannya telah disahkan.');
     if (!el.eligible && !why) throw GsV3Error('NOT_ELIGIBLE', 'Peserta tiada rekod kehadiran. Beri sijil (pengecualian) memerlukan sebab.');
-    const certificateNo = gsv3NextNoUnlocked_(ctx, reg.batchId, 'S');
-    const stamp = gsv3Now_(ctx);
-    const cert = { certificateId: ctx.newId('CRT'), registrationId: reg.registrationId, certificateNo: certificateNo, templateVersion: 'v3-r4',
-      fileId: '', status: 'ISSUED', issuedAt: stamp, issuedBy: ctx.actor.email, legacyRef: why ? 'EXCEPTION' : '' };
-    gsv3Commit_(ctx, why ? 'CERT_ISSUE_EXCEPTION' : 'CERT_ISSUE', 'REGISTRATION', reg.registrationId, null,
-      { certificateNo: certificateNo, attendanceDays: el.attendanceDays, reason: why || undefined }, function () { ctx.store.insert('CERTIFICATES', cert); });
-    return { registrationId: reg.registrationId, certificateNo: certificateNo, exception: !!why, duplicate: false };
+    return gsv3CertIssueUnlocked_(ctx, reg, el, why);
   });
+}
+/** Di bawah kunci: jana No. Sijil + simpan + audit. */
+function gsv3CertIssueUnlocked_(ctx, reg, el, why) {
+  const certificateNo = gsv3NextNoUnlocked_(ctx, reg.batchId, 'S');
+  const stamp = gsv3Now_(ctx);
+  const cert = { certificateId: ctx.newId('CRT'), registrationId: reg.registrationId, certificateNo: certificateNo, templateVersion: 'v3-r4',
+    fileId: '', status: 'ISSUED', issuedAt: stamp, issuedBy: ctx.actor.email, legacyRef: why ? 'EXCEPTION' : '' };
+  gsv3Commit_(ctx, why ? 'CERT_ISSUE_EXCEPTION' : 'CERT_ISSUE', 'REGISTRATION', reg.registrationId, null,
+    { certificateNo: certificateNo, attendanceDays: el.attendanceDays, reason: why || undefined }, function () { ctx.store.insert('CERTIFICATES', cert); });
+  return { registrationId: reg.registrationId, certificateNo: certificateNo, exception: !!why, duplicate: false };
 }
 
 /* ----------------------------- r5: templat lama GS26 (latar + teks pada kedudukan asal) ----------------------------- */
@@ -2297,6 +2352,193 @@ function gsv3SvcDocPreview_(ctx, kind) {
   const pdf = gsv3TplPdf_(ctx, kind, gsv3TplSample_(kind));
   if (!pdf) throw GsV3Error('NOT_READY', 'Latar templat ini belum dimuat naik.');
   return { fileName: 'pratonton-' + kind.toLowerCase() + '.pdf', mime: 'application/pdf', base64: pdf.base64 };
+}
+
+// ===== GsV3Attendance.js =====
+/**
+ * Generasi Sunnah V3 r6 — Kehadiran (check-in) + sijil pukal.
+ * - Check-in kendiri ibu bapa: No. Daftar + 4 digit akhir telefon penjaga, tanpa log masuk (sama seperti GS26).
+ * - Kawalan tarikh di PELAYAN: hanya pada tarikh hari program (MYT). Hanya pendaftaran CONFIRMED.
+ * - Kaunter urusetia: rekod hari ini sahaja; ADMIN boleh rekod hari lepas (bukan masa depan).
+ * - Satu rekod per peserta per hari (idempoten). Semua tindakan diaudit.
+ * Sesi V3: sessionId = batchId + '-D' + hari (sama format sesi GS26 warisan).
+ */
+const GSV3_CHECKIN = Object.freeze({ failLimit: 8, failWindowSec: 900, perMinuteAll: 600 });
+const GSV3_CHECKIN_FAIL_MSG = 'No. Daftar atau 4 digit telefon tidak sepadan.';
+
+/** Senarai hari program [{dayNo, date}] daripada startAt..endAt (tarikh MYT). */
+function gsv3BatchDays_(b) {
+  const s = gsv3ParseMyt_(String(b && b.startAt || '')), e = gsv3ParseMyt_(String(b && b.endAt || ''));
+  if (s === null || e === null) return [];
+  const d0 = gsv3MytDate_(s), d1 = gsv3MytDate_(e), base = gsv3ParseMyt_(d0 + 'T12:00'), out = [];
+  for (let i = 0; i < GSV3_LIMITS.maxProgrammeDays; i++) {
+    const d = gsv3MytDate_(base + i * 86400000);
+    if (d > d1) break;
+    out.push({ dayNo: i + 1, date: d });
+  }
+  return out;
+}
+function gsv3SessionIdOf_(batchId, dayNo) { return batchId + '-D' + dayNo; }
+function gsv3EnsureSessionUnlocked_(ctx, b, day) {
+  const id = gsv3SessionIdOf_(b.batchId, day.dayNo);
+  if (!ctx.store.get('ATTENDANCE_SESSIONS', id))
+    ctx.store.insert('ATTENDANCE_SESSIONS', { sessionId: id, batchId: b.batchId, dayNo: day.dayNo, date: day.date, opensAt: '', closesAt: '',
+      label: (b.name || b.batchId) + ' · Hari ' + day.dayNo, legacyKey: '', status: 'OPEN' });
+  return id;
+}
+function gsv3AttendanceOf_(ctx, registrationId) {
+  return ctx.store.list('ATTENDANCE_RECORDS').filter(function (a) { return a.registrationId === registrationId; });
+}
+function gsv3PhoneTail_(phone) { const d = String(phone || '').replace(/\D/g, ''); return d.length >= 4 ? d.slice(-4) : ''; }
+
+/** Had cubaan salah per No. Daftar (cache, tetingkap 15 minit). */
+function gsv3CheckinFailKey_(ctx, regNo) {
+  return 'GSV3_CIF_' + ctx.sha256Hex('CI|' + regNo).slice(0, 24) + '_' + Math.floor(ctx.now() / (GSV3_CHECKIN.failWindowSec * 1000));
+}
+function gsv3CheckinBlocked_(ctx, regNo) {
+  return !!ctx.cache && Number(ctx.cache.get(gsv3CheckinFailKey_(ctx, regNo)) || 0) >= GSV3_CHECKIN.failLimit;
+}
+function gsv3CheckinFail_(ctx, regNo) {
+  if (ctx.cache) {
+    const k = gsv3CheckinFailKey_(ctx, regNo);
+    ctx.cache.put(k, String(Number(ctx.cache.get(k) || 0) + 1), GSV3_CHECKIN.failWindowSec + 60);
+  }
+  return GsV3Error('NO_MATCH', GSV3_CHECKIN_FAIL_MSG);
+}
+
+/** Normalkan input No. Daftar: penuh (GS26-B03-D001) atau ringkas (D001 / 001 / 1). */
+function gsv3CheckinRegNo_(input) {
+  const s = String(input === null || input === undefined ? '' : input).toUpperCase().replace(/\s+/g, '');
+  if (s.length > 20) return null;
+  if (/^GS\d{2}-B\d{2,3}-D\d{3}$/.test(s)) return { full: s };
+  const m = /^D?(\d{1,3})$/.exec(s);
+  if (m && Number(m[1]) >= 1) return { short: 'D' + gsv3Pad_(Number(m[1]), 3) };
+  return null;
+}
+
+/** Awam: check-in kendiri. */
+function gsv3SvcCheckinSelf_(ctx, regNoInput, last4) {
+  gsv3ParentReady_(ctx);
+  const parsed = gsv3CheckinRegNo_(regNoInput);
+  if (!parsed) throw GsV3Error('VALIDATION', 'Masukkan No. Daftar, contoh GS26-B03-D001 atau D001.');
+  if (typeof last4 !== 'string' || !/^\d{4}$/.test(last4)) throw GsV3Error('VALIDATION', 'Masukkan 4 digit terakhir nombor telefon penjaga.');
+  const today = gsv3MytDate_(ctx.now());
+  const todayBatches = {};
+  ctx.store.list('BATCHES').forEach(function (b) {
+    if (b.deletedAt || b.source !== 'V3') return;
+    const day = gsv3BatchDays_(b).find(function (d) { return d.date === today; });
+    if (day) todayBatches[b.batchId] = { batch: b, day: day };
+  });
+  // Tiada program hari ini: tolak awal (tiada data peribadi didedahkan).
+  if (!Object.keys(todayBatches).length) throw GsV3Error('NOT_TODAY', 'Tiada program Generasi Sunnah hari ini. Check-in hanya dibuka pada hari program.');
+  let regs;
+  if (parsed.full) regs = ctx.store.list('REGISTRATIONS').filter(function (r) { return r.registrationNo === parsed.full; });
+  else regs = ctx.store.list('REGISTRATIONS').filter(function (r) { return todayBatches[r.batchId] && String(r.registrationNo).slice(-4) === parsed.short; });
+  const key = parsed.full || parsed.short;
+  if (gsv3CheckinBlocked_(ctx, key)) throw GsV3Error('RATE_LIMIT', 'Terlalu banyak cubaan salah. Tunggu 15 minit atau rujuk kaunter urusetia.');
+  if (!regs.length) throw gsv3CheckinFail_(ctx, key);
+  const tail = function (r) { const g = ctx.store.get('GUARDIANS', r.guardianId); return gsv3PhoneTail_(g && g.phoneE164); };
+  regs = regs.filter(function (r) { return tail(r) === last4; });
+  if (!regs.length) throw gsv3CheckinFail_(ctx, key);
+  if (regs.length > 1) throw GsV3Error('AMBIGUOUS', 'Ada lebih daripada satu batch hari ini. Masukkan No. Daftar penuh, contoh GS26-B03-D001.');
+  const reg = regs[0];
+  if (reg.status === 'CANCELLED') throw GsV3Error('NOT_ELIGIBLE', 'Pendaftaran ini telah dibatalkan. Sila rujuk kaunter urusetia.');
+  if (reg.status !== 'CONFIRMED') throw GsV3Error('NOT_ELIGIBLE', 'Bayaran belum disahkan. Sila ke kaunter urusetia untuk check-in.');
+  const t = todayBatches[reg.batchId];
+  if (!t) throw GsV3Error('NOT_TODAY', 'Hari ini bukan hari program batch ini. Check-in hanya dibuka pada hari program.');
+  return gsv3CheckinWrite_(ctx, reg, t.batch, t.day, 'SELF', '');
+}
+
+function gsv3CheckinWrite_(ctx, reg, b, day, method, note) {
+  return ctx.lock.withLock(function () {
+    const fresh = ctx.store.get('REGISTRATIONS', reg.registrationId) || reg;
+    const p = ctx.store.get('PARTICIPANTS', fresh.participantId) || {};
+    const sid = gsv3EnsureSessionUnlocked_(ctx, b, day);
+    const out = { registrationId: fresh.registrationId, registrationNo: fresh.registrationNo, name: p.fullName || '', batchName: b.name || b.batchId,
+      dayNo: day.dayNo, date: day.date };
+    const existing = ctx.store.list('ATTENDANCE_RECORDS').find(function (a) { return a.sessionId === sid && a.registrationId === fresh.registrationId; });
+    if (existing) return Object.assign(out, { already: true, checkedInAt: existing.checkedInAt, method: existing.method });
+    const rec = { checkinId: ctx.newId('CHK'), sessionId: sid, registrationId: fresh.registrationId, checkedInAt: gsv3Now_(ctx), method: method,
+      actor: ctx.actor ? ctx.actor.email : '', note: note || '' };
+    gsv3Commit_(ctx, method === 'SELF' ? 'CHECKIN_SELF' : 'CHECKIN_STAFF', 'REGISTRATION', fresh.registrationId, null,
+      { sessionId: sid, registrationNo: fresh.registrationNo, method: method }, function () { ctx.store.insert('ATTENDANCE_RECORDS', rec); });
+    return Object.assign(out, { already: false, checkedInAt: rec.checkedInAt, method: method });
+  });
+}
+
+/** Urusetia/ADMIN: senarai kehadiran satu batch. */
+function gsv3SvcAttendList_(ctx, batchId) {
+  gsv3ParentReady_(ctx);
+  gsv3Require_(ctx.actor, 'attendance.read');
+  const b = gsv3ActiveBatch_(ctx, batchId);
+  if (b.source !== 'V3') throw GsV3Error('READ_ONLY', 'Kehadiran Batch GS26 direkod dalam sistem lama.');
+  const today = gsv3MytDate_(ctx.now());
+  const days = gsv3BatchDays_(b);
+  const sidDay = {};
+  days.forEach(function (d) { sidDay[gsv3SessionIdOf_(b.batchId, d.dayNo)] = d.dayNo; });
+  const present = {};
+  ctx.store.list('ATTENDANCE_RECORDS').forEach(function (a) {
+    if (!sidDay[a.sessionId]) return;
+    (present[a.registrationId] = present[a.registrationId] || {})[sidDay[a.sessionId]] = { at: a.checkedInAt, method: a.method };
+  });
+  const certs = {};
+  ctx.store.list('CERTIFICATES').forEach(function (c) { if (c.status === 'ISSUED') certs[c.registrationId] = c.certificateNo; });
+  const rows = ctx.store.list('REGISTRATIONS').filter(function (r) { return r.batchId === b.batchId && r.registrationNo && r.status !== 'CANCELLED'; })
+    .sort(function (x, y) { return String(x.registrationNo).localeCompare(String(y.registrationNo)); })
+    .map(function (r) {
+      const p = ctx.store.get('PARTICIPANTS', r.participantId) || {};
+      return { registrationId: r.registrationId, registrationNo: r.registrationNo, name: p.fullName || '', status: r.status,
+        statusLabel: GSV3_REG_STATUS_LABELS[r.status] || r.status, receiptNo: r.receiptNo || '', certificateNo: certs[r.registrationId] || '',
+        present: present[r.registrationId] || {} };
+    });
+  return { batchId: b.batchId, name: b.name, today: today, canBackfill: ctx.actor.role === 'ADMIN', canCert: gsv3Can_(ctx.actor.role, 'cert.issue'),
+    days: days.map(function (d) {
+      return { dayNo: d.dayNo, date: d.date, isToday: d.date === today,
+        count: rows.filter(function (r) { return r.present[d.dayNo]; }).length };
+    }), rows: rows };
+}
+
+/** Urusetia/ADMIN: rekod kehadiran di kaunter. */
+function gsv3SvcAttendMark_(ctx, registrationId, dayNo) {
+  gsv3ParentReady_(ctx);
+  gsv3Require_(ctx.actor, 'attendance.mark');
+  const reg = typeof registrationId === 'string' ? ctx.store.get('REGISTRATIONS', registrationId) : null;
+  if (!reg || !reg.registrationNo) throw GsV3Error('NOT_FOUND', 'Rekod pendaftaran tidak dijumpai.');
+  if (reg.status === 'CANCELLED') throw GsV3Error('NOT_ELIGIBLE', 'Pendaftaran ini telah dibatalkan.');
+  const b = gsv3ActiveBatch_(ctx, reg.batchId);
+  if (b.source !== 'V3') throw GsV3Error('READ_ONLY', 'Kehadiran Batch GS26 direkod dalam sistem lama.');
+  const day = gsv3BatchDays_(b).find(function (d) { return d.dayNo === Number(dayNo); });
+  if (!day) throw GsV3Error('VALIDATION', 'Hari program tidak sah.');
+  const today = gsv3MytDate_(ctx.now());
+  if (day.date > today) throw GsV3Error('NOT_TODAY', 'Hari ' + day.dayNo + ' belum tiba. Kehadiran hanya boleh direkod pada hari program.');
+  if (day.date !== today && ctx.actor.role !== 'ADMIN') throw GsV3Error('FORBIDDEN', 'Urusetia hanya boleh merekod kehadiran hari ini.');
+  return gsv3CheckinWrite_(ctx, reg, b, day, day.date === today ? 'STAFF' : 'STAFF_BACKFILL', '');
+}
+
+/* ----------------------------- Sijil pukal ----------------------------- */
+/** ADMIN: terbit sijil untuk semua peserta layak (bayaran disahkan + hadir >= 1 hari) dalam satu batch. Taip TERBIT. */
+function gsv3SvcCertBulk_(ctx, batchId, confirm) {
+  gsv3ParentReady_(ctx);
+  gsv3Require_(ctx.actor, 'cert.issue');
+  if (String(confirm || '').trim().toUpperCase() !== 'TERBIT') throw GsV3Error('CONFIRM_REQUIRED', 'Taip TERBIT untuk mengesahkan.');
+  const b = gsv3ActiveBatch_(ctx, batchId);
+  if (b.source !== 'V3') throw GsV3Error('READ_ONLY', 'Sijil Batch GS26 diurus oleh eCERT asal.');
+  return ctx.lock.withLock(function () {
+    const issued = [], out = { issued: 0, already: 0, noAttendance: 0, unpaid: 0 };
+    ctx.store.list('REGISTRATIONS').filter(function (r) { return r.batchId === b.batchId && r.registrationNo && r.status !== 'CANCELLED'; })
+      .sort(function (x, y) { return String(x.registrationNo).localeCompare(String(y.registrationNo)); })
+      .forEach(function (reg) {
+        if (gsv3IssuedCertNo_(ctx, reg.registrationId)) { out.already++; return; }
+        const el = gsv3CertEligibility_(ctx, reg);
+        if (!el.paid) { out.unpaid++; return; }
+        if (!el.eligible) { out.noAttendance++; return; }
+        const r = gsv3CertIssueUnlocked_(ctx, reg, el, '');
+        issued.push({ registrationNo: reg.registrationNo, certificateNo: r.certificateNo });
+      });
+    out.issued = issued.length;
+    out.list = issued;
+    return out;
+  });
 }
 
 // ===== GsV3Auth.js =====
@@ -2565,20 +2807,27 @@ const GSV3_ACTIONS = Object.freeze({
   'v3.docAssetStatus': [1, 'session'],
   'v3.docPreview': [2, 'session'],
   'v3.certIssue': [4, 'mutate'],
-  'v3.assistSubmit': [4, 'mutate']
+  'v3.assistSubmit': [4, 'mutate'],
+  // r6: kehadiran + sijil pukal
+  'v3.checkinSelf': [2, 'public'],
+  'v3.attendList': [2, 'session'],
+  'v3.attendMark': [4, 'mutate'],
+  'v3.certBulk': [4, 'mutate']
 });
 
 const GSV3_PARENT_ACTIONS = Object.freeze(['v3.publicBatches', 'v3.parentProfile', 'v3.myRecords', 'v3.parentHold', 'v3.regSubmit', 'v3.slipReupload',
-  'v3.payList', 'v3.payDetail', 'v3.slipView', 'v3.payApprove', 'v3.payReject', 'v3.opsList', 'v3.opsAbandon', 'v3.docPdf', 'v3.certIssue', 'v3.assistSubmit']);
+  'v3.payList', 'v3.payDetail', 'v3.slipView', 'v3.payApprove', 'v3.payReject', 'v3.opsList', 'v3.opsAbandon', 'v3.docPdf', 'v3.certIssue', 'v3.assistSubmit',
+  'v3.checkinSelf', 'v3.attendList', 'v3.attendMark', 'v3.certBulk']);
 /** r4: selepas mutasi ini berjaya, tab DAFTAR V3 disegerakkan (gagal senyap). */
-const GSV3_DAFTAR_TRIGGERS = Object.freeze(['v3.regSubmit', 'v3.slipReupload', 'v3.payApprove', 'v3.payReject', 'v3.certIssue', 'v3.assistSubmit']);
+const GSV3_DAFTAR_TRIGGERS = Object.freeze(['v3.regSubmit', 'v3.slipReupload', 'v3.payApprove', 'v3.payReject', 'v3.certIssue', 'v3.assistSubmit', 'v3.certBulk']);
 /** Tindakan yang membawa slip (base64) dan dibenarkan badan besar (<= GSV3_BIG_BODY). Lain-lain kekal <= 16 KB. */
 const GSV3_BIG_ACTIONS = Object.freeze(['v3.regSubmit', 'v3.slipReupload', 'v3.assistSubmit', 'v3.docAssetSet']);
 const GSV3_BIG_BODY = 7200000; // 5 MB fail -> ~6.99 MB base64 + borang
 /** Had kadar per akaun: [baldi, had, tetingkap saat]. */
 const GSV3_ACTOR_LIMITS = Object.freeze({
   'v3.parentHold': ['HOLD', 30, 600], 'v3.regSubmit': ['SUBMIT', 12, 600], 'v3.slipReupload': ['REUP', 12, 600],
-  'v3.slipView': ['SLIPVIEW', 200, 600], 'v3.docPdf': ['DOCPDF', 60, 600], 'v3.docPreview': ['DOCPDF', 60, 600], 'v3.docAssetSet': ['DOCTPL', 30, 600], 'v3.assistSubmit': ['ASSIST', 60, 600], 'v3.daftarSync': ['DAFTAR', 30, 600], 'v3.payApprove': ['DECIDE', 300, 600], 'v3.payReject': ['DECIDE', 300, 600]
+  'v3.slipView': ['SLIPVIEW', 200, 600], 'v3.docPdf': ['DOCPDF', 60, 600], 'v3.docPreview': ['DOCPDF', 60, 600], 'v3.docAssetSet': ['DOCTPL', 30, 600], 'v3.assistSubmit': ['ASSIST', 60, 600], 'v3.daftarSync': ['DAFTAR', 30, 600], 'v3.payApprove': ['DECIDE', 300, 600], 'v3.payReject': ['DECIDE', 300, 600],
+  'v3.attendMark': ['ATTEND', 600, 600], 'v3.attendList': ['ATTLIST', 300, 600], 'v3.certBulk': ['CERTBULK', 20, 600]
 });
 
 function gsv3HandleRpc_(input, deps) {
@@ -2598,7 +2847,9 @@ function gsv3HandleRpc_(input, deps) {
     const clientRid = gsv3ValidRequestId_(input.requestId) ? input.requestId : '';
     const requestId = clientRid || deps.newId('RQ');
     const sha = deps.sha256Hex || (deps.env && deps.env.sha256Hex);
-    const ctxFor = function (actor) { return { store: deps.store, lock: deps.lock, now: deps.now, newId: deps.newId, sha256Hex: sha, actor: actor, requestId: requestId, idemKey: clientRid, slips: deps.slips, parent: parentCfg, daftarSink: deps.daftarSink, pdf: deps.pdf, brand: deps.brand, docAssets: deps.docAssets, pdfBytes: deps.pdfBytes }; };
+    const ctxFor = function (actor) { return { store: deps.store, lock: deps.lock, now: deps.now, newId: deps.newId, sha256Hex: sha, actor: actor, requestId: requestId, idemKey: clientRid, slips: deps.slips, parent: parentCfg, daftarSink: deps.daftarSink, pdf: deps.pdf, brand: deps.brand, docAssets: deps.docAssets, pdfBytes: deps.pdfBytes, cache: deps.env && deps.env.cache }; };
+    // r6: check-in awam — had global per minit (semua pelanggan) sebelum sebarang bacaan.
+    if (action === 'v3.checkinSelf' && deps.env && deps.env.cache) gsv3RateLimitActor_(deps.env, 'CHECKIN_ALL', 'all', GSV3_CHECKIN.perMinuteAll, 60);
     let actor = null;
     if (kind !== 'public') actor = gsv3SessionRead_(deps.env, deps.store, args[0], { mutate: kind === 'mutate', csrf: args[1] });
     if (actor && Object.prototype.hasOwnProperty.call(GSV3_ACTOR_LIMITS, action)) {
@@ -2646,6 +2897,10 @@ function gsv3HandleRpc_(input, deps) {
       case 'v3.docPreview': data = gsv3SvcDocPreview_(ctx, args[1]); break;
       case 'v3.certIssue': data = gsv3SvcCertIssue_(ctx, args[2], args[3]); break;
       case 'v3.assistSubmit': data = gsv3SvcAssistSubmit_(ctx, args[2], args[3]); break;
+      case 'v3.checkinSelf': data = gsv3SvcCheckinSelf_(ctx, args[0], args[1]); break;
+      case 'v3.attendList': data = gsv3SvcAttendList_(ctx, args[1]); break;
+      case 'v3.attendMark': data = gsv3SvcAttendMark_(ctx, args[2], args[3]); break;
+      case 'v3.certBulk': data = gsv3SvcCertBulk_(ctx, args[2], args[3]); break;
     }
     if (GSV3_DAFTAR_TRIGGERS.indexOf(action) >= 0 && !(data && data.duplicate)) gsv3DaftarAfterMutate_(deps);
     return { ok: true, data: data };
@@ -2968,17 +3223,18 @@ function gsv3GasSlips_() {
  * r4: tulis semula tab DAFTAR V3 (spreadsheet V3 terikat SAHAJA; skop spreadsheets.currentonly).
  * Tab dilindungi "amaran sahaja" supaya AJK tahu ia salinan baca sahaja. Dipanggil di luar kunci perkhidmatan.
  */
-function gsv3GasDaftarSink_(rows, updatedAt) {
+function gsv3GasDaftarSink_(rows, updatedAt, sheetName) {
   const ss = gsv3OpenBoundSpreadsheet_(gsv3Config_());
   gsv3AssertNotProductionSheet_(ss);
-  let sh = ss.getSheetByName(GSV3_DAFTAR_SHEET);
+  const name = sheetName === GSV3_DAFTAR_GS_SHEET ? GSV3_DAFTAR_GS_SHEET : GSV3_DAFTAR_SHEET;
+  let sh = ss.getSheetByName(name);
   if (!sh) {
-    sh = ss.insertSheet(GSV3_DAFTAR_SHEET, 0);
+    sh = ss.insertSheet(name, name === GSV3_DAFTAR_SHEET ? 0 : 1);
     sh.protect().setDescription('DAFTAR V3: salinan automatik daripada sistem V3. Jangan sunting; perubahan akan ditimpa.').setWarningOnly(true);
   }
   const width = rows[0].length;
-  sh.getRange(1, 1, Math.max(sh.getMaxRows(), rows.length), Math.max(sh.getMaxColumns(), width)).clearContent();
   if (sh.getMaxColumns() < width) sh.insertColumnsAfter(sh.getMaxColumns(), width - sh.getMaxColumns());
+  sh.getRange(1, 1, Math.max(sh.getMaxRows(), rows.length), sh.getMaxColumns()).clearContent();
   const range = sh.getRange(1, 1, rows.length, width);
   range.setNumberFormat('@');
   range.setValues(rows);

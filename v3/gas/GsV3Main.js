@@ -113,17 +113,18 @@ function gsv3GasSlips_() {
  * r4: tulis semula tab DAFTAR V3 (spreadsheet V3 terikat SAHAJA; skop spreadsheets.currentonly).
  * Tab dilindungi "amaran sahaja" supaya AJK tahu ia salinan baca sahaja. Dipanggil di luar kunci perkhidmatan.
  */
-function gsv3GasDaftarSink_(rows, updatedAt) {
+function gsv3GasDaftarSink_(rows, updatedAt, sheetName) {
   const ss = gsv3OpenBoundSpreadsheet_(gsv3Config_());
   gsv3AssertNotProductionSheet_(ss);
-  let sh = ss.getSheetByName(GSV3_DAFTAR_SHEET);
+  const name = sheetName === GSV3_DAFTAR_GS_SHEET ? GSV3_DAFTAR_GS_SHEET : GSV3_DAFTAR_SHEET;
+  let sh = ss.getSheetByName(name);
   if (!sh) {
-    sh = ss.insertSheet(GSV3_DAFTAR_SHEET, 0);
+    sh = ss.insertSheet(name, name === GSV3_DAFTAR_SHEET ? 0 : 1);
     sh.protect().setDescription('DAFTAR V3: salinan automatik daripada sistem V3. Jangan sunting; perubahan akan ditimpa.').setWarningOnly(true);
   }
   const width = rows[0].length;
-  sh.getRange(1, 1, Math.max(sh.getMaxRows(), rows.length), Math.max(sh.getMaxColumns(), width)).clearContent();
   if (sh.getMaxColumns() < width) sh.insertColumnsAfter(sh.getMaxColumns(), width - sh.getMaxColumns());
+  sh.getRange(1, 1, Math.max(sh.getMaxRows(), rows.length), sh.getMaxColumns()).clearContent();
   const range = sh.getRange(1, 1, rows.length, width);
   range.setNumberFormat('@');
   range.setValues(rows);

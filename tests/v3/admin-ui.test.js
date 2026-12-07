@@ -100,7 +100,7 @@ const outcomeText = page => page.textContent('#outcome');
     await loginAs(page, 'urusetia'); await waitDash(page);
     assert.equal(await page.isVisible('#readonlyNote'), true);
     assert.equal(await page.isVisible('#newBtn'), false);
-    assert.equal(await page.locator('.bm-actions [data-act]:not([data-act="assist"])').count(), 0, 'tiada butang pengurusan batch (r4: hanya Bantu daftar dibenarkan)');
+    assert.equal(await page.locator('.bm-actions [data-act]:not([data-act="assist"]):not([data-act="attend"])').count(), 0, 'tiada butang pengurusan batch (r4: hanya Bantu daftar + r6 Kehadiran dibenarkan)');
     assert.match(await page.textContent('#userRole'), /URUSETIA/);
     await ctx.close();
   });
