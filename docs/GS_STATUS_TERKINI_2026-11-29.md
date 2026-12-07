@@ -1,6 +1,18 @@
-# Generasi Sunnah 2026: Status Terkini Sistem (dikemas kini 30 November 2026, 13:50 MYT)
+# Generasi Sunnah 2026: Status Terkini Sistem (kemas kini V3: 7 Disember 2026, selepas 21:09 MYT)
 
-Dokumen ini ialah **ringkasan tunggal keadaan semasa** semua yang telah dibina, dibaiki dan dideploy setakat 30 November 2026, 13:50 MYT (nama fail kekal supaya pautan lama tidak putus). Dokumen lain dalam `docs/` kekal sebagai rekod sejarah dan bukti terperinci; jika bercanggah, **dokumen ini yang terkini**.
+## Checkpoint V3 terkini — r7 Version 9 LIVE (7 Dis 2026)
+
+- **Version 9** dideploy pada **21:09 MYT**, description `r7 e-mel sijil (b0c532e)`; URL `/exec` kekal. Rollback **Version 8**.
+- GCP kekal **754338451375**; empat OAuth scopes disimpan termasuk `script.send_mail`; Burn menyelesaikan OAuth; `GSV3_CERT_EMAIL=on` disahkan.
+- `gsv3DaftarSyncNow`: **Execution completed**, 21:07:51 MYT, tiada ralat.
+- Admin sebenar → **BATCH 3 TESTING → Kehadiran & sijil**: panel dimuatkan; mesej **“Hantaran e-mel belum dihidupkan” sudah hilang**.
+- **Tiada e-mel dihantar**; butang hantar tidak ditekan. Penghantaran/penerimaan/lampiran/dedup sebenar **BELUM DIUJI**. Perlu GO berasingan sebelum penghantaran ujian.
+- GS26, tab asal Daftar GS, AutoCrat dan trigger tidak diubah dalam sesi ini.
+- Bukti dan langkah seterusnya: [milestone r4–r7 §9](GS_V3_R4_MILESTONE_2026-12-06.md#9-pengesahan-deployment-r7--7-disember-2026).
+
+Checkpoint ini mengatasi status V3 Version 2–8 atau “r7 belum deploy” dalam rekod sejarah di bawah. Status GS26 lama tidak diaudit semula dalam sesi ini.
+
+Dokumen ini mengandungi checkpoint V3 terkini di atas dan rekod sejarah sistem sehingga 30 November 2026, 13:50 MYT (nama fail kekal supaya pautan lama tidak putus). Dokumen lain dalam `docs/` kekal sebagai rekod sejarah dan bukti terperinci; jika bercanggah, **dokumen ini yang terkini**.
 
 Repo awam: maklumat rahsia (kunci, token, kata laluan) tidak disimpan di sini. E-mel peribadi urusetia tidak dicatat; rujuk senarai **Urus akses** dalam dashboard Pentadbir.
 
