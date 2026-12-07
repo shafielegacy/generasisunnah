@@ -318,3 +318,4 @@ GAS V3 **Version 6** (r5.1, rollback Version 5). Templat lama GS26 aktif dengan 
 - Check-in V3 `/v3/checkin/` + kaunter "Kehadiran & sijil" di Pentadbir + Terbit sijil pukal.
 - Tab `DAFTAR GS (V3)` (lajur asal Daftar GS) dalam sheet V3; tarik ke Daftar GS melalui IMPORTRANGE dalam tab baharu.
 - Butiran: `docs/GS_V3_R4_MILESTONE_2026-12-06.md` §7.
+- 7 Dis 08:40 MYT: GAS r6 LIVE = **Version 8** (rollback 7). Tab `V3` dalam Daftar GS (IMPORTRANGE daripada `DAFTAR GS (V3)`) berfungsi.
