@@ -1,5 +1,35 @@
 # Generasi Sunnah 2026: Status Terkini Sistem (kemas kini V3: 7 Disember 2026, selepas 21:09 MYT)
 
+## Checkpoint disahkan live — login ibu bapa & e-mel sijil (7 Dis 2026)
+
+**Keputusan semasa: login → Rekod Anak Saya PASS; e-mel ujian diterima dan PDF lampiran dibuka.** Checkpoint ini mengatasi kenyataan “penerimaan/lampiran belum disahkan” dan “penghantaran belum diuji” dalam rekod bertarikh terdahulu.
+
+### Pembaikan portal selepas Google sign-in
+
+- Gejala sebenar: selepas memilih akaun Google penjaga yang betul, e-mel pengguna muncul pada header tetapi portal kekal pada **Langkah 1 — Log masuk**.
+- Punca: sel tarikh lahir Google Sheets ialah nilai DATE. GAS menukarkannya kepada timestamp MYT; pemformat tarikh frontend menganggap input sentiasa `YYYY-MM-DD`, menambah `T00:00:00Z` pada timestamp lalu menghasilkan **RangeError: Invalid time value** semasa menyediakan pilihan anak. Navigasi ke rekod terhenti.
+- Pembaikan frontend: normalkan tarikh lahir sah kepada tarikh sahaja, kendalikan tarikh kosong/rosak tanpa exception, dan kira umur paparan menggunakan tarikh yang telah dinormalkan.
+- Commit kod: [9c80145](https://github.com/shafielegacy/generasisunnah/commit/9c80145d375fe1b7f6c67f0a063fe80e4ad75a52). Ujian regresi: [c17fc90](https://github.com/shafielegacy/generasisunnah/commit/c17fc901a100340fda078b600d22824d782257c8), `tests/v3/parent-date.test.js`. Cache script HTML: [e032c02](https://github.com/shafielegacy/generasisunnah/commit/e032c02cf441cd326cf6badae82d5eb129b5bab6), `20261207-r7-datefix1`.
+- **6/6 ujian regresi lulus**: tarikh biasa, timestamp MYT, timestamp UTC, tarikh mustahil, kosong dan teks rosak. Aliran ibu bapa sedia ada mencapai langkah 10. Kod lama juga diuji dengan timestamp MYT dan menghasilkan `Invalid time value` sebelum navigasi.
+- GitHub Pages pada mulanya masih menggunakan versi lama kerana build terdahulu berjalan dan build terkini pending. Build terdahulu yang telah diganti dibatalkan; [deployment versi e032c02](https://github.com/shafielegacy/generasisunnah/actions/runs/47831286648) kemudian **completed / success**. Fail JavaScript live diperiksa dan mengandungi pembaikan.
+- **UAT live PASS:** Burn log masuk semula dengan akaun penjaga dummy. Pemerhatian UI sebenar mengesahkan **Langkah 10 — Rekod Anak Saya**, **Anak Ujian Dummy**, **10 tahun**, **BATCH 3 TESTING**, **Disahkan**, No. Daftar `GS26-B03-D001`, No. Resit `GS26-B03-R001`, yuran **RM50.00**, dan tiga butang **Slip daftar (PDF), Resit (PDF), Sijil (PDF)**.
+- Butang PDF pada portal hanya disahkan **dipaparkan** dalam semakan terakhir; muat turun melalui ketiga-tiga butang tidak diulang dalam semakan tersebut.
+
+### E-mel dan sijil ujian
+
+- Satu sijil **GS26-B03-S001** diterbitkan melalui pengecualian ADMIN yang diluluskan Burn; sebab ujian direkod dalam audit. Kehadiran kekal 0 hari.
+- **Satu e-mel sahaja** dihantar ke akaun penjaga dummy milik pemilik yang dipersetujui. Ledger `SENT|2026-12-07T21:21:07+08:00` dan audit `CERT_MAIL` pada **21:21:08 MYT** disahkan.
+- Screenshot daripada Burn mengesahkan e-mel **“Sijil Penyertaan Generasi Sunnah: Anak Ujian Dummy”** diterima serta PDF lampiran dibuka; nama dummy, batch ujian dan nombor sijil sepadan. Ini melengkapkan bukti penerimaan dan pembukaan lampiran bagi **satu dummy**.
+- UI penghantaran masih pernah memaparkan **“Sambungan ke pelayan gagal. Status tindakan tidak pasti.”** walaupun ledger SENT. **Isu respons rangkaian/UI ini belum dibaiki**; tiada klik hantar kedua/retry dibuat.
+
+### Batas dan susulan
+
+- Ujian duplicate penghantaran sebenar, penghantaran pukal dan konkurensi GAS sebenar **belum disahkan**. Jangan menanda semuanya PASS berdasarkan satu dummy.
+- Susulan utama: siasat respons UI penghantaran yang tidak sampai walaupun pelayan selesai; semak ledger sebelum sebarang retry.
+- Slip daftar/resit telah dijana dalam ujian pemilik terdahulu. Pengesahan kehadiran dan sijil pukal pada tarikh program sebenar ialah skop ujian berasingan.
+- **GAS kekal Version 9**, rollback **Version 8**, URL `/exec` kekal; pembaikan login hanya frontend, tiada deployment GAS baharu.
+- GCP kekal **754338451375**. GS26, tab asal Daftar GS, AutoCrat dan trigger tidak diubah. Tiada penghantaran tambahan atau pukal kepada ibu bapa sebenar dilaksanakan.
+
 ## QA satu e-mel sijil — 7 Dis 2026, 21:21 MYT
 
 Kemas kini ini mengatasi kenyataan “penghantaran belum diuji” bagi ujian satu dummy sahaja. Burn memberi GO khusus untuk satu e-mel ke akaun ujian pemilik, kemudian meluluskan penerbitan melalui pengecualian Admin.
