@@ -43,7 +43,7 @@ Insiden diselesaikan: (1) "Pendaftaran belum dibuka" = GAS masih Version 3, kemu
 - **Had sekarang:** V3 **belum ada rekod kehadiran sendiri** (Fasa D: check-in V3 guna No. Daftar + 4 digit telefon). Jadi buat masa ini sijil V3 hanya melalui pengecualian, satu demi satu. Perlu: check-in V3 + butang "Keluarkan sijil untuk semua yang layak" per batch.
 - **Templat:** sijil dijana oleh templat HTML ringkas dalam GAS (`gsv3DocHtml_`, bingkai ungu, logo sedia ada, ruang tandatangan kosong). Templat Batch 3 hijau/emas (A4, `sijil-batch3/` dalam fail projek, 30 Nov) **belum** disambung.
 
-## 4. Senarai tugasan (dikemas kini 7 Dis 2026, 21:00 MYT)
+## 4. Senarai tugasan (dikemas kini selepas deployment 7 Dis 2026, 21:09 MYT)
 
 **Siap**
 - [x] Portal ibu bapa live: Google sign-in, borang 10 langkah, slip ke Drive peribadi (GAS Version 4+, projek Cloud 754338451375 + Drive API)
@@ -64,8 +64,9 @@ Insiden diselesaikan: (1) "Pendaftaran belum dibuka" = GAS masih Version 3, kemu
 - [x] Logo/tahun: tiada perubahan kod. Latar "2026" betul untuk Batch 3; tahun baharu = muat naik latar baharu di Templat dokumen
 - [x] Dokumentasi milestone r4–r7, status terkini, sejarah projek, README V3
 
+- [x] **Deploy r7 LIVE = Version 9** (7 Dis 21:09 MYT), bundle @b0c532e, empat OAuth scopes, OAuth diluluskan Burn, `GSV3_CERT_EMAIL=on`; semakan panel Admin PASS. **Penghantaran e-mel belum diuji** (§9).
+
 **Belum / menunggu**
-- [ ] **Deploy r7 (Burn, prompt ChatGPT `gs-v3-r7/prompt-chatgpt-deploy-emel-sijil.md`):** bundle @b0c532e + skop `script.send_mail` + Allow + `GSV3_CERT_EMAIL=on` + New version (jangkaan Version 9). Sahkan selepas siap
 - [ ] Ujian dummy di live: tunai, check-in, Hadir, Terbit sijil, muat turun sijil (prompt `gs-v3-r6/prompt-chatgpt-ujian-dummy.md`). Uji e-mel sijil hanya pada e-mel dummy milik Burn, bukan ibu bapa sebenar
 - [ ] Batch 3 sebenar: tarikh belum ada. Bila ada: cipta batch (tarikh, kuota, yuran), abaikan dummy BATCH 3 TESTING, Buka pendaftaran pada tarikh rasmi
 - [ ] Uji konkurensi GAS sebenar (beberapa ibu bapa serentak)
@@ -73,7 +74,7 @@ Insiden diselesaikan: (1) "Pendaftaran belum dibuka" = GAS masih Version 3, kemu
 
 ## 5. Rollback
 
-- GAS: **Version 8** = r6 (kehadiran, live). r7 (e-mel sijil) = Version 9 selepas Burn deploy; rollback r7 → Version 8, atau set `GSV3_CERT_EMAIL=off`. Version 7 = Syafie Legacy (PR #47); Version 6 (r5.1), Version 5 (r5, susun atur lama), Version 4 (r4, tanpa templat), Version 3 (portal tertutup).
+- GAS: **Version 8** = r6 (kehadiran, live). r7 (e-mel sijil) = **Version 9 LIVE**, disahkan 7 Dis 21:09 MYT; rollback r7 → Version 8, atau set `GSV3_CERT_EMAIL=off`. Version 7 = Syafie Legacy (PR #47); Version 6 (r5.1), Version 5 (r5, susun atur lama), Version 4 (r4, tanpa templat), Version 3 (portal tertutup).
 - Frontend: revert PR #35–#39 di `main`.
 - Jangan tukar projek Cloud skrip (lihat §1).
 
@@ -132,3 +133,45 @@ Keputusan Burn (7 Dis): sijil **dihantar ke e-mel ibu bapa** dan **boleh dimuat 
   1. Deploy bundle r7 (New version).
   2. Dalam Apps Script → Project Settings → tandakan "Show appsscript.json"; tambah skop `https://www.googleapis.com/auth/script.send_mail` (salin dari `v3/gas/appsscript.json`). Benarkan kebenaran baharu sekali.
   3. Script Properties: `GSV3_CERT_EMAIL` = `on`. (Padam atau tukar ke `off` untuk mematikan semula.)
+
+## 9. Pengesahan deployment r7 — 7 Disember 2026
+
+**GAS V3 Version 9 LIVE**, dideploy pada **7 Dis 2026, 21:09 MYT**. Description tepat: `r7 e-mel sijil (b0c532e)`. Bukti ialah pemerhatian UI Apps Script dan Admin sebenar dalam sesi ChatGPT bersama Burn.
+
+| Semakan | Hasil diperhatikan |
+| --- | --- |
+| Sumber Code.gs | Semua kandungan bundle commit `b0c532e96777ef6c1b50a925bb895738e5f55ea9`; cap kandungan `84e94fdb645e4df7`; disimpan |
+| Manifest | Dipaparkan dalam editor; empat OAuth scopes tepat seperti senarai di bawah; disimpan |
+| GCP | Kekal **754338451375**; tidak ditukar |
+| OAuth | Burn menyelesaikan kebenaran secara manual |
+| `gsv3DaftarSyncNow` | Execution started **21:07:46** → Execution completed **21:07:51 MYT**; tiada ralat dalam log |
+| Script Property | `GSV3_CERT_EMAIL=on` disimpan dan dibaca semula |
+| Deployment | “Deployment successfully updated”, **Version 9**; deployment sedia ada dan URL `/exec` kekal |
+| Admin live | Burn log masuk ADMIN → **BATCH 3 TESTING** → **Kehadiran & sijil**; data panel selesai dimuatkan |
+| Mesej suis e-mel | **“Hantaran e-mel belum dihidupkan” tidak muncul**; bahagian “Hantar sijil ke e-mel ibu bapa” dan butang hantar dipaparkan |
+| Penghantaran | **TIDAK DIUJI**: medan HANTAR tidak diisi; butang “Hantar sijil ke e-mel” tidak ditekan; tiada e-mel dihantar |
+
+OAuth scopes tepat (tiada skop tambahan):
+
+```json
+[
+  "https://www.googleapis.com/auth/spreadsheets.currentonly",
+  "https://www.googleapis.com/auth/script.external_request",
+  "https://www.googleapis.com/auth/drive.file",
+  "https://www.googleapis.com/auth/script.send_mail"
+]
+```
+
+**Batas bukti:** deployment dan semakan UI langkah 8 **PASS**; ini bukan bukti penghantaran, penerimaan e-mel, kandungan lampiran atau pencegahan penghantaran berganda dalam Google sebenar. Tiada ujian automatik dijalankan semula dalam sesi deployment ini. Panel menunjukkan tarikh program ujian 26–27 Disember 2026 dan 0 hadir; kehadiran/sijil tidak diubah untuk memintas tarikh.
+
+**Pengasingan:** projek GS26, tab asal Daftar GS, AutoCrat, trigger dan GCP tidak diubah. Sync yang diluluskan hanya menyegarkan salinan `DAFTAR V3` dan `DAFTAR GS (V3)` dalam spreadsheet V3 terikat.
+
+**Rollback:** Manage deployments → deployment yang sama → Edit → **Version 8** → Deploy. Untuk mematikan fungsi e-mel, tetapkan `GSV3_CERT_EMAIL=off`. Rollback belum dilakukan; jangan tukar projek GCP.
+
+**Langkah seterusnya (belum dilaksanakan):**
+1. QA dummy V3: Bantu daftar tunai → pengesahan bayaran → check-in pada tarikh yang sah → terbit sijil → muat turun PDF, dengan data dan batch ujian terasing. Jangan ubah tarikh batch sedia ada tanpa arahan.
+2. Selepas **GO penghantaran berasingan**: satu e-mel sijil kepada akaun ujian milik Burn yang dipersetujui; semak penerimaan, lampiran dan rekod audit, kemudian uji tiada penghantaran berganda.
+3. Uji konkurensi GAS sebenar dalam persekitaran QA terasing.
+4. Sahkan tarikh, kuota, yuran dan urusetia batch sebenar sebelum buka pendaftaran rasmi.
+
+Larangan semasa kekal: **jangan hantar e-mel atau tekan butang hantar tanpa arahan baharu owner**.
