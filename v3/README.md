@@ -1,6 +1,6 @@
-# Generasi Sunnah V3 — Pengurus Batch (STAGING)
+# Generasi Sunnah V3 — Pengurus Batch, pendaftaran ibu bapa, kehadiran, sijil
 
-Kod dalam folder ini **tidak digunakan oleh portal check-in GS26 live** dan tidak dideploy. Seni bina: [docs/GS_V3_ARCHITECTURE_2026-11-29.md](../docs/GS_V3_ARCHITECTURE_2026-11-29.md). Pengerasan keselamatan, pengasingan, langkah OWNER dan pintu pelepasan: [docs/GS_V3_RELEASE_GATE_2026-11-29.md](../docs/GS_V3_RELEASE_GATE_2026-11-29.md).
+**Status 7 Dis 2026:** LIVE di production (GAS V3 Version 8). Check-in GS26 Batch 1/2 di halaman Utama tidak berubah. Senarai tugasan terkini: [docs/GS_V3_R4_MILESTONE_2026-12-06.md](../docs/GS_V3_R4_MILESTONE_2026-12-06.md) §4. Seni bina: [docs/GS_V3_ARCHITECTURE_2026-11-29.md](../docs/GS_V3_ARCHITECTURE_2026-11-29.md). Pengerasan keselamatan, pengasingan, langkah OWNER dan pintu pelepasan: [docs/GS_V3_RELEASE_GATE_2026-11-29.md](../docs/GS_V3_RELEASE_GATE_2026-11-29.md).
 
 - `gas/` — backend untuk projek Apps Script V3 **terikat pada spreadsheet V3 staging** (skop `spreadsheets.currentonly`). Tampal `gas/dist/GsV3Bundle.gs` (jana semula: `node v3/gas/build-bundle.js`). Jangan tampal ke projek GAS GS26.
 - `admin/` — UI Pengurus Batch. `admin/?demo=1` (data rekaan, Google dipalsukan) hanya berfungsi pada `localhost`; `&qa=1` menambah batch `[QA]` untuk probe serentak demo.
@@ -13,3 +13,12 @@ Kod dalam folder ini **tidak digunakan oleh portal check-in GS26 live** dan tida
 - Skop Apps Script baharu: `drive.file` sahaja (slip peribadi melalui Drive REST v3). Production: portal ibu bapa MATI dalam kod.
 - Ujian baharu: `tests/v3/parent-payment.test.js`, `parent-ui.test.js`, `admin-payment-ui.test.js`, `concurrency-multiprocess.test.js`.
 - Dokumen: [docs/GS_V3_PARENT_REGISTRATION_R3_2026-12-05.md](../docs/GS_V3_PARENT_REGISTRATION_R3_2026-12-05.md).
+
+## r4–r7 (6–7 Dis 2026): live
+
+- `daftar/` — portal ibu bapa LIVE (suis Buka/Tutup di Pentadbir). Rekod Anak Saya: muat turun slip daftar, resit, sijil.
+- `checkin/` — check-in kendiri V3: No. Daftar + 4 digit telefon penjaga, tarikh disemak di pelayan, peserta Disahkan sahaja.
+- `admin/` — Semak bayaran, Bantu daftar (tunai), Templat dokumen (latar GS26), Kehadiran & sijil (kaunter, Terbit sijil pukal, Hantar sijil ke e-mel).
+- `gas/` — skop: `spreadsheets.currentonly`, `script.external_request`, `drive.file`, `script.send_mail` (r7; e-mel hidup hanya jika Script Property `GSV3_CERT_EMAIL=on`).
+- Sheet V3 menulis tab `DAFTAR V3` dan `DAFTAR GS (V3)` (lajur asal Daftar GS, untuk IMPORTRANGE).
+- Ujian baharu: `docs-daftar`, `doc-template`, `attendance`, `checkin-ui`, `cert-mail`.

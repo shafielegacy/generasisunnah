@@ -319,3 +319,9 @@ GAS V3 **Version 6** (r5.1, rollback Version 5). Templat lama GS26 aktif dengan 
 - Tab `DAFTAR GS (V3)` (lajur asal Daftar GS) dalam sheet V3; tarik ke Daftar GS melalui IMPORTRANGE dalam tab baharu.
 - Butiran: `docs/GS_V3_R4_MILESTONE_2026-12-06.md` §7.
 - 7 Dis 08:40 MYT: GAS r6 LIVE = **Version 8** (rollback 7). Tab `V3` dalam Daftar GS (IMPORTRANGE daripada `DAFTAR GS (V3)`) berfungsi.
+
+## Kemas kini 7 Dis 2026, 21:00 MYT: ringkasan V3 terkini
+- Live: GAS **Version 8** (r6). Check-in V3 `/v3/checkin/` + pautan di Utama (PR #50). Tab `V3` di Daftar GS (IMPORTRANGE) berfungsi.
+- PR #52 (r7, e-mel sijil) merge dengan GO Burn. Deploy + `GSV3_CERT_EMAIL=on` dibuat oleh Burn melalui prompt ChatGPT; tiada e-mel keluar sehingga Admin taip HANTAR.
+- Menunggu: tarikh Batch 3 sebenar, ujian dummy live, uji serentak sebenar.
+- Senarai penuh: `docs/GS_V3_R4_MILESTONE_2026-12-06.md` §4.

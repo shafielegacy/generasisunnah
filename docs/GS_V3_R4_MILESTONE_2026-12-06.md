@@ -43,7 +43,7 @@ Insiden diselesaikan: (1) "Pendaftaran belum dibuka" = GAS masih Version 3, kemu
 - **Had sekarang:** V3 **belum ada rekod kehadiran sendiri** (Fasa D: check-in V3 guna No. Daftar + 4 digit telefon). Jadi buat masa ini sijil V3 hanya melalui pengecualian, satu demi satu. Perlu: check-in V3 + butang "Keluarkan sijil untuk semua yang layak" per batch.
 - **Templat:** sijil dijana oleh templat HTML ringkas dalam GAS (`gsv3DocHtml_`, bingkai ungu, logo sedia ada, ruang tandatangan kosong). Templat Batch 3 hijau/emas (A4, `sijil-batch3/` dalam fail projek, 30 Nov) **belum** disambung.
 
-## 4. Senarai tugasan (dikemas kini 7 Dis 2026, 08:50 MYT)
+## 4. Senarai tugasan (dikemas kini 7 Dis 2026, 21:00 MYT)
 
 **Siap**
 - [x] Portal ibu bapa live: Google sign-in, borang 10 langkah, slip ke Drive peribadi (GAS Version 4+, projek Cloud 754338451375 + Drive API)
@@ -53,27 +53,27 @@ Insiden diselesaikan: (1) "Pendaftaran belum dibuka" = GAS masih Version 3, kemu
 - [x] PDF slip daftar, resit, sijil guna **templat lama GS26** (r5/r5.1, latar 2000px disimpan peribadi di Templat dokumen)
 - [x] Bantu daftar (urusetia) + tunai (kod siap)
 - [x] Animasi loading semua butang, nota No. rujukan (CASH DI TANGAN), mesej ralat bahasa mudah
-- [x] Dokumentasi milestone r4/r5
-- [x] Resit: "Dikeluarkan oleh Syafie Legacy" (PR #47)
-- [x] **Check-in V3 (Fasa D):** halaman `/v3/checkin/` (No. Daftar + 4 digit telefon, hari program sahaja) + kaunter Pentadbir "Kehadiran & sijil" (r6, §7)
-- [x] **Sijil ikut kehadiran:** butang Terbit sijil pukal per batch (r6)
-- [x] **GAS r6 LIVE = Version 8** (7 Dis 08:40 MYT, rollback Version 7). Tab `V3` dalam fail Daftar GS tarik `DAFTAR GS (V3)` melalui IMPORTRANGE
-- [x] **Salinan Daftar GS:** tab `DAFTAR GS (V3)` dalam sheet V3, lajur asal GS26 (r6). Burn tarik ke fail Daftar GS dengan IMPORTRANGE (§7)
+- [x] Resit: "Dikeluarkan oleh Syafie Legacy" (PR #47, GAS Version 7)
+- [x] **Check-in V3 (Fasa D):** `/v3/checkin/` (No. Daftar + 4 digit telefon, hari program sahaja) + kaunter Pentadbir "Kehadiran & sijil" (r6, §7)
+- [x] **Sijil ikut kehadiran:** Terbit sijil pukal per batch (r6)
+- [x] **GAS r6 LIVE = Version 8** (7 Dis 08:40 MYT, rollback Version 7)
+- [x] **Salinan Daftar GS:** tab `DAFTAR GS (V3)` dalam sheet V3 (lajur asal GS26) → tab `V3` dalam fail Daftar GS melalui IMPORTRANGE (berfungsi)
+- [x] Pautan check-in V3 di halaman Utama (PR #50, GO Burn). Poster QR kekal ke Utama
+- [x] Fungsi editor `gsv3DaftarSyncNow` tulis kedua-dua tab (PR #49)
+- [x] **E-mel sijil (r7):** kod merge (PR #52, GO Burn 7 Dis). Butang Hantar sijil ke e-mel, taip HANTAR, Admin sahaja (§8)
+- [x] Logo/tahun: tiada perubahan kod. Latar "2026" betul untuk Batch 3; tahun baharu = muat naik latar baharu di Templat dokumen
+- [x] Dokumentasi milestone r4–r7, status terkini, sejarah projek, README V3
 
-**Belum**
+**Belum / menunggu**
+- [ ] **Deploy r7 (Burn, prompt ChatGPT `gs-v3-r7/prompt-chatgpt-deploy-emel-sijil.md`):** bundle @b0c532e + skop `script.send_mail` + Allow + `GSV3_CERT_EMAIL=on` + New version (jangkaan Version 9). Sahkan selepas siap
+- [ ] Ujian dummy di live: tunai, check-in, Hadir, Terbit sijil, muat turun sijil (prompt `gs-v3-r6/prompt-chatgpt-ujian-dummy.md`). Uji e-mel sijil hanya pada e-mel dummy milik Burn, bukan ibu bapa sebenar
+- [ ] Batch 3 sebenar: tarikh belum ada. Bila ada: cipta batch (tarikh, kuota, yuran), abaikan dummy BATCH 3 TESTING, Buka pendaftaran pada tarikh rasmi
 - [ ] Uji konkurensi GAS sebenar (beberapa ibu bapa serentak)
-- [ ] Batch 3 sebenar: cipta batch, tarikh, kuota, yuran; buang/abaikan dummy BATCH 3 TESTING (D001); **Tutup** pendaftaran sehingga tarikh buka rasmi, kemudian **Buka**
-- [x] Pautan check-in V3 di halaman Utama (PR #50, GO Burn 7 Dis). Poster QR kekal ke Utama
-- [ ] Ujian dummy di live: tunai (Bantu daftar), check-in (tukar tarikh BATCH 3 TESTING ke hari ini), kaunter Hadir, Terbit sijil, muat turun sijil di Rekod Anak Saya (prompt ChatGPT disediakan)
-- [ ] (Pilihan) deploy bundle seterusnya: fungsi editor `gsv3DaftarSyncNow` kini tulis kedua-dua tab (butang Pentadbir sudah buat begitu sejak Version 8)
-- [ ] Logo/tahun: latar templat tulis "2026". Betul untuk Batch 3 (Dis 2026). Untuk tahun baharu, muat naik latar baharu di Pentadbir → Templat dokumen (tiada perubahan kod)
-- [ ] **E-mel sijil** (Burn 7 Dis: sijil dihantar ke e-mel DAN boleh muat turun): kod r7 siap dalam PR draf, DIMATIKAN. Hidupkan hanya selepas GO hantaran sebenar (§8)
-- [ ] Batch 3 sebenar: tarikh belum ada
 - [ ] Backlog keselamatan (CSP homepage, escape nama operator GS26, penapis eCERT AutoCrat)
 
 ## 5. Rollback
 
-- GAS semasa: **Version 8** = r6 (kehadiran, 7 Dis). Version 7 = Syafie Legacy (PR #47). Rollback r6 → Version 7; Version 6 (r5.1), Version 5 (r5, susun atur lama), Version 4 (r4, tanpa templat), Version 3 (portal tertutup).
+- GAS: **Version 8** = r6 (kehadiran, live). r7 (e-mel sijil) = Version 9 selepas Burn deploy; rollback r7 → Version 8, atau set `GSV3_CERT_EMAIL=off`. Version 7 = Syafie Legacy (PR #47); Version 6 (r5.1), Version 5 (r5, susun atur lama), Version 4 (r4, tanpa templat), Version 3 (portal tertutup).
 - Frontend: revert PR #35–#39 di `main`.
 - Jangan tukar projek Cloud skrip (lihat §1).
 
@@ -120,7 +120,7 @@ Pratonton: `/mnt/project-files/gs-v3-templat-lama/` (fail projek).
 
 **Deploy (Burn)** — tampal bundle `v3/gas/dist/GsV3Bundle.gs` pada SHA merge r6 → Deploy → Manage deployments → ✏️ → New version. Tiada migrasi (jadual kehadiran sudah wujud sejak r1). Rollback = versi sebelumnya.
 
-## 8. r7: hantar sijil ke e-mel ibu bapa (PR draf, dimatikan)
+## 8. r7: hantar sijil ke e-mel ibu bapa (PR #52 merge, GO Burn 7 Dis)
 
 Keputusan Burn (7 Dis): sijil **dihantar ke e-mel ibu bapa** dan **boleh dimuat turun sendiri** di Rekod Anak Saya.
 
