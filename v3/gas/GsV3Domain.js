@@ -55,7 +55,9 @@ const GSV3_PERMISSIONS = Object.freeze({
   'doc.template': ['ADMIN'],
   // r6: kehadiran V3 (kaunter urusetia). Rekod hari lepas = ADMIN sahaja (disemak dalam servis).
   'attendance.read': ['ADMIN', 'URUSETIA'],
-  'attendance.mark': ['ADMIN', 'URUSETIA']
+  'attendance.mark': ['ADMIN', 'URUSETIA'],
+  // r7: hantar sijil ke e-mel penjaga (perlu GSV3_CERT_EMAIL=on + skop script.send_mail).
+  'cert.mail': ['ADMIN']
 });
 
 /** Ralat domain dengan kod mesin + mesej BM + ralat medan pilihan. */

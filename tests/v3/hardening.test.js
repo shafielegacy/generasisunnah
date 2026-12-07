@@ -262,10 +262,10 @@ test('doPost: GSV3_SPREADSHEET_ID production atau GSV3_ENV salah -> ditolak sebe
 // r3: drive.file ditambah DENGAN SENGAJA untuk slip bayaran (keputusan pelan 29 Nov §7: "skop drive.file sahaja"). Skop Drive lebih luas DILARANG.
 test('manifest: skop HANYA spreadsheets.currentonly + script.external_request + drive.file; tiada drive/drive.readonly/openById/DriveApp', () => {
   const m = JSON.parse(read('v3/gas/appsscript.json'));
-  assert.deepEqual([...m.oauthScopes].sort(), ['https://www.googleapis.com/auth/drive.file', 'https://www.googleapis.com/auth/script.external_request', 'https://www.googleapis.com/auth/spreadsheets.currentonly']);
+  assert.deepEqual([...m.oauthScopes].sort(), ['https://www.googleapis.com/auth/drive.file', 'https://www.googleapis.com/auth/script.external_request', 'https://www.googleapis.com/auth/script.send_mail', 'https://www.googleapis.com/auth/spreadsheets.currentonly']);
   assert(!m.oauthScopes.some(s => /auth\/drive(\.readonly|\.metadata|\.appdata)?$/.test(s)), 'tiada skop Drive luas');
   for (const f of fs.readdirSync(path.join(ROOT, 'v3/gas')).filter(f => f.endsWith('.js') && f !== 'build-bundle.js')) {
-    const code = read('v3/gas/' + f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+    const code = read('v3/gas/' + f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '').replace(/function gsv3GasMailer_\(\) \{[\s\S]*?\n\}\n/g, ''); // r7: MailApp hanya di sini
     assert(!/openById|openByUrl|DriveApp|MailApp|GmailApp|FormApp|ScriptApp\.newTrigger/.test(code), f + ' tidak memanggil API di luar skop');
   }
 });

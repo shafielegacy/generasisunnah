@@ -235,6 +235,21 @@ function gsv3GasLock_() {
   } };
 }
 
+/**
+ * r7: penghantar e-mel sijil. DIMATIKAN secara lalai. Hidup HANYA jika Script Property GSV3_CERT_EMAIL = 'on'
+ * dan manifest ada skop https://www.googleapis.com/auth/script.send_mail (pemilik lulus sekali). Hantar sebagai akaun pemilik.
+ */
+function gsv3GasMailer_() {
+  if (String(PropertiesService.getScriptProperties().getProperty('GSV3_CERT_EMAIL') || '') !== 'on') return null;
+  return {
+    remaining: function () { return MailApp.getRemainingDailyQuota(); },
+    send: function (m) {
+      MailApp.sendEmail({ to: m.to, subject: m.subject, body: m.body, name: 'Generasi Sunnah (Syafie Legacy)', noReply: false,
+        attachments: [Utilities.newBlob(Utilities.base64Decode(m.base64), 'application/pdf', m.fileName)] });
+    }
+  };
+}
+
 function gsv3GasDeps_() {
   const config = gsv3Config_();
   return {
@@ -250,6 +265,7 @@ function gsv3GasDeps_() {
     pdfBytes: gsv3GasPdfBytes_,
     docAssets: gsv3GasDocAssets_(),
     brand: gsv3GasBrand_,
+    mailer: gsv3GasMailer_(),
     newId: function (prefix) { return prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 20).toUpperCase(); },
     logError: function (e) { console.error('GSV3 ' + (e && e.stack || e)); }
   };

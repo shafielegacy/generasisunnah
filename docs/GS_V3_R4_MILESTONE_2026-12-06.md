@@ -63,11 +63,12 @@ Insiden diselesaikan: (1) "Pendaftaran belum dibuka" = GAS masih Version 3, kemu
 **Belum**
 - [ ] Uji konkurensi GAS sebenar (beberapa ibu bapa serentak)
 - [ ] Batch 3 sebenar: cipta batch, tarikh, kuota, yuran; buang/abaikan dummy BATCH 3 TESTING (D001); **Tutup** pendaftaran sehingga tarikh buka rasmi, kemudian **Buka**
-- [ ] Pautan check-in V3 di halaman Utama: PR draf (tunggu GO Burn). Poster QR kekal ke Utama
+- [x] Pautan check-in V3 di halaman Utama (PR #50, GO Burn 7 Dis). Poster QR kekal ke Utama
 - [ ] Ujian dummy di live: tunai (Bantu daftar), check-in (tukar tarikh BATCH 3 TESTING ke hari ini), kaunter Hadir, Terbit sijil, muat turun sijil di Rekod Anak Saya (prompt ChatGPT disediakan)
 - [ ] (Pilihan) deploy bundle seterusnya: fungsi editor `gsv3DaftarSyncNow` kini tulis kedua-dua tab (butang Pentadbir sudah buat begitu sejak Version 8)
 - [ ] Logo/tahun: latar templat tulis "2026". Betul untuk Batch 3 (Dis 2026). Untuk tahun baharu, muat naik latar baharu di Pentadbir → Templat dokumen (tiada perubahan kod)
-- [ ] E-mel kepada ibu bapa (tiada; perlu GO berasingan jika mahu)
+- [ ] **E-mel sijil** (Burn 7 Dis: sijil dihantar ke e-mel DAN boleh muat turun): kod r7 siap dalam PR draf, DIMATIKAN. Hidupkan hanya selepas GO hantaran sebenar (§8)
+- [ ] Batch 3 sebenar: tarikh belum ada
 - [ ] Backlog keselamatan (CSP homepage, escape nama operator GS26, penapis eCERT AutoCrat)
 
 ## 5. Rollback
@@ -118,3 +119,16 @@ Pratonton: `/mnt/project-files/gs-v3-templat-lama/` (fail projek).
 - Tab asal Daftar GS, formula S/T dan AutoCrat **tidak disentuh**.
 
 **Deploy (Burn)** — tampal bundle `v3/gas/dist/GsV3Bundle.gs` pada SHA merge r6 → Deploy → Manage deployments → ✏️ → New version. Tiada migrasi (jadual kehadiran sudah wujud sejak r1). Rollback = versi sebelumnya.
+
+## 8. r7: hantar sijil ke e-mel ibu bapa (PR draf, dimatikan)
+
+Keputusan Burn (7 Dis): sijil **dihantar ke e-mel ibu bapa** dan **boleh dimuat turun sendiri** di Rekod Anak Saya.
+
+- Pentadbir → kad batch → **Kehadiran & sijil** → langkah 6–7: taip HANTAR → **Hantar sijil ke e-mel** (Admin sahaja).
+- Setiap sijil yang sudah diterbitkan dihantar **sekali** ke e-mel Google penjaga, lampiran PDF templat sijil + pautan muat turun.
+- 25 e-mel setiap tekan (had masa GAS); tekan lagi untuk baki. Juga dihadkan oleh kuota harian akaun Google pemilik (akaun Gmail biasa: lebih kurang 100 penerima sehari).
+- Gagal satu tidak menghalang yang lain; yang gagal boleh dihantar semula. Semua diaudit (e-mel ditopeng).
+- **Dimatikan secara lalai.** Untuk menghidupkan (selepas GO Burn untuk hantaran sebenar):
+  1. Deploy bundle r7 (New version).
+  2. Dalam Apps Script → Project Settings → tandakan "Show appsscript.json"; tambah skop `https://www.googleapis.com/auth/script.send_mail` (salin dari `v3/gas/appsscript.json`). Benarkan kebenaran baharu sekali.
+  3. Script Properties: `GSV3_CERT_EMAIL` = `on`. (Padam atau tukar ke `off` untuk mematikan semula.)

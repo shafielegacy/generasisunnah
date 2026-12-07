@@ -793,6 +793,7 @@
   }
   function attRender() {
     const d = AT.data; if (!d) return;
+    $('#attMailOff').hidden = !!d.canMail; $('#attMailBtn').disabled = !d.canMail; $('#attMailWord').disabled = !d.canMail;
     const tabs = $('#attDays');
     tabs.replaceChildren(...d.days.map(x => el('button', { type: 'button', class: 'att-day' + (x.dayNo === AT.day ? ' on' : ''), 'aria-pressed': x.dayNo === AT.day ? 'true' : 'false',
       onclick: () => { AT.day = x.dayNo; attRender(); } }, el('b', { text: 'Hari ' + x.dayNo + (x.isToday ? ' (hari ini)' : '') }), el('small', { text: x.date + ' · ' + x.count + ' hadir' }))));
@@ -816,7 +817,7 @@
           btn.disabled = true; attRender();
         } }) : el('span', { class: 'att-no', text: 'Tidak hadir' });
       return el('div', { class: 'att-row' }, el('div', { class: 'att-who' }, el('b', { text: r.name }),
-        el('small', { text: r.registrationNo + ' · ' + r.statusLabel + (r.certificateNo ? ' · Sijil ' + r.certificateNo : '') })), right);
+        el('small', { text: r.registrationNo + ' · ' + r.statusLabel + (r.certificateNo ? ' · Sijil ' + r.certificateNo : '') + (r.certMailedAt ? ' · e-mel dihantar' : '') })), right);
     }));
   }
   async function attCertBulk() {
@@ -831,6 +832,21 @@
     out.textContent = x.issued + ' sijil diterbitkan' + (x.issued ? ' (' + x.list[0].certificateNo + (x.issued > 1 ? ' – ' + x.list[x.issued - 1].certificateNo : '') + ')' : '') +
       '. Sudah ada: ' + x.already + '. Tiada kehadiran: ' + x.noAttendance + '. Bayaran belum disahkan: ' + x.unpaid + '. Ibu bapa boleh muat turun di Rekod Anak Saya.';
     $('#attCertWord').value = '';
+    await attLoad();
+  }
+  async function attCertMail() {
+    const word = $('#attMailWord').value.trim().toUpperCase();
+    const out = $('#attMailOut');
+    out.hidden = false;
+    if (word !== 'HANTAR') { out.className = 'doc-note bad'; out.textContent = 'Taip HANTAR untuk mengesahkan.'; return; }
+    const r = await mutate('v3.certMail', AT.batch.batchId, word);
+    if (!r.ok) { out.className = 'doc-note bad'; out.textContent = r.error || 'Gagal menghantar.'; return; }
+    const x = r.data;
+    out.className = x.failed.length ? 'doc-note bad' : 'doc-note';
+    out.textContent = x.sent + ' e-mel sijil dihantar. Sudah dihantar sebelum ini: ' + x.already + '. Tiada e-mel: ' + x.noEmail + '.' +
+      (x.remaining ? ' Baki ' + x.remaining + ': tekan Hantar sekali lagi.' : '') +
+      (x.failed.length ? ' Gagal: ' + x.failed.map(f => f.registrationNo + ' (' + f.error + ')').join(', ') + '.' : '');
+    $('#attMailWord').value = '';
     await attLoad();
   }
   /* ---------------- r4: Bantu daftar (urusetia) ---------------- */
@@ -1075,6 +1091,7 @@
     $('#attQ').addEventListener('input', e => { AT.q = e.target.value; attRender(); });
     $('#attReload').addEventListener('click', attLoad);
     $('#attCertBtn').addEventListener('click', attCertBulk);
+    $('#attMailBtn').addEventListener('click', attCertMail);
     $('#assistForm').addEventListener('submit', submitAssist);
     $$('#assistForm input[name="asPay"]').forEach(r => r.addEventListener('change', () => { const cash = r.value === 'CASH' && r.checked; if (r.checked) { $('#asSlipBox').hidden = cash; $('#asCashBox').hidden = !cash; } }));
     $('#payDlg').addEventListener('close', () => { if (P.slipUrl) { URL.revokeObjectURL(P.slipUrl); P.slipUrl = ''; } });

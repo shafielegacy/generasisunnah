@@ -124,17 +124,22 @@ function gsv3SvcAttendList_(ctx, batchId) {
     if (!sidDay[a.sessionId]) return;
     (present[a.registrationId] = present[a.registrationId] || {})[sidDay[a.sessionId]] = { at: a.checkedInAt, method: a.method };
   });
-  const certs = {};
-  ctx.store.list('CERTIFICATES').forEach(function (c) { if (c.status === 'ISSUED') certs[c.registrationId] = c.certificateNo; });
+  const certs = {}, mailed = {};
+  ctx.store.list('CERTIFICATES').forEach(function (c) {
+    if (c.status !== 'ISSUED') return;
+    certs[c.registrationId] = c.certificateNo;
+    const st = String(ctx.store.getMeta('MAIL_S_' + c.certificateId) || '');
+    if (st.indexOf('SENT|') === 0) mailed[c.registrationId] = st.slice(5);
+  });
   const rows = ctx.store.list('REGISTRATIONS').filter(function (r) { return r.batchId === b.batchId && r.registrationNo && r.status !== 'CANCELLED'; })
     .sort(function (x, y) { return String(x.registrationNo).localeCompare(String(y.registrationNo)); })
     .map(function (r) {
       const p = ctx.store.get('PARTICIPANTS', r.participantId) || {};
       return { registrationId: r.registrationId, registrationNo: r.registrationNo, name: p.fullName || '', status: r.status,
-        statusLabel: GSV3_REG_STATUS_LABELS[r.status] || r.status, receiptNo: r.receiptNo || '', certificateNo: certs[r.registrationId] || '',
+        statusLabel: GSV3_REG_STATUS_LABELS[r.status] || r.status, receiptNo: r.receiptNo || '', certificateNo: certs[r.registrationId] || '', certMailedAt: mailed[r.registrationId] || '',
         present: present[r.registrationId] || {} };
     });
-  return { batchId: b.batchId, name: b.name, today: today, canBackfill: ctx.actor.role === 'ADMIN', canCert: gsv3Can_(ctx.actor.role, 'cert.issue'),
+  return { batchId: b.batchId, name: b.name, today: today, canBackfill: ctx.actor.role === 'ADMIN', canCert: gsv3Can_(ctx.actor.role, 'cert.issue'), canMail: !!ctx.mailer && gsv3Can_(ctx.actor.role, 'cert.mail'),
     days: days.map(function (d) {
       return { dayNo: d.dayNo, date: d.date, isToday: d.date === today,
         count: rows.filter(function (r) { return r.present[d.dayNo]; }).length };
@@ -182,4 +187,85 @@ function gsv3SvcCertBulk_(ctx, batchId, confirm) {
     out.list = issued;
     return out;
   });
+}
+
+/* ----------------------------- r7: hantar sijil ke e-mel penjaga ----------------------------- */
+/*
+ * ADMIN sahaja, per batch, taip HANTAR. Dimatikan secara lalai: ctx.mailer hanya wujud jika Script Property
+ * GSV3_CERT_EMAIL = 'on' DAN manifest ada skop script.send_mail (GO pemilik). Setiap sijil dihantar SEKALI
+ * (META MAIL_S_<certificateId>: SENDING|ms -> SENT|tarikh). Dituntut di bawah kunci; hantar di luar kunci.
+ * Had per tekan = GSV3_CERT_MAIL.perClick (masa GAS 6 minit) dan baki kuota e-mel harian.
+ */
+const GSV3_CERT_MAIL = Object.freeze({ perClick: 25, staleMs: 10 * 60 * 1000, portalUrl: 'https://shafielegacy.github.io/generasisunnah/v3/daftar/' });
+function gsv3CertMailKey_(certificateId) { return 'MAIL_S_' + certificateId; }
+function gsv3CertMailState_(ctx, certificateId) {
+  const v = String(ctx.store.getMeta(gsv3CertMailKey_(certificateId)) || '');
+  if (v.indexOf('SENT|') === 0) return { sent: true, at: v.slice(5) };
+  if (v.indexOf('SENDING|') === 0 && ctx.now() - Number(v.slice(8)) < GSV3_CERT_MAIL.staleMs) return { sending: true };
+  return {};
+}
+function gsv3CertMailText_(d, guardianName) {
+  return 'Assalamualaikum ' + (guardianName || 'ibu bapa / penjaga') + ',\n\n' +
+    'Terima kasih kerana menyertai ' + d.batchName + '. Bersama e-mel ini kami lampirkan sijil penyertaan ' + d.participant +
+    ' (No. Sijil ' + d.certificateNo + ').\n\n' +
+    'Sijil ini juga boleh dimuat turun pada bila-bila masa di ' + GSV3_CERT_MAIL.portalUrl + ' (log masuk Google, kemudian Rekod Anak Saya).\n\n' +
+    'Wassalam,\nSyafie Legacy\nGenerasi Sunnah\n\n(E-mel ini dihantar secara automatik. Tidak perlu dibalas.)';
+}
+function gsv3SvcCertMail_(ctx, batchId, confirm) {
+  gsv3ParentReady_(ctx);
+  gsv3Require_(ctx.actor, 'cert.mail');
+  if (!ctx.mailer) throw GsV3Error('FEATURE_DISABLED', 'Hantaran sijil melalui e-mel belum dihidupkan (perlu kelulusan pemilik).');
+  if (String(confirm || '').trim().toUpperCase() !== 'HANTAR') throw GsV3Error('CONFIRM_REQUIRED', 'Taip HANTAR untuk mengesahkan.');
+  const b = gsv3ActiveBatch_(ctx, batchId);
+  if (b.source !== 'V3') throw GsV3Error('READ_ONLY', 'Sijil Batch GS26 diurus oleh eCERT asal.');
+  const quota = Math.max(0, Number(ctx.mailer.remaining()) || 0);
+  const limit = Math.min(GSV3_CERT_MAIL.perClick, quota);
+  const out = { sent: 0, already: 0, noEmail: 0, failed: [], remaining: 0, quotaLeft: quota };
+  // 1) Tuntut di bawah kunci.
+  const claimed = ctx.lock.withLock(function () {
+    const regs = {};
+    ctx.store.list('REGISTRATIONS').forEach(function (r) { if (r.batchId === b.batchId && r.status !== 'CANCELLED') regs[r.registrationId] = r; });
+    const list = ctx.store.list('CERTIFICATES').filter(function (c) { return c.status === 'ISSUED' && regs[c.registrationId]; })
+      .sort(function (x, y) { return String(x.certificateNo).localeCompare(String(y.certificateNo)); });
+    const mine = [];
+    list.forEach(function (c) {
+      const st = gsv3CertMailState_(ctx, c.certificateId);
+      if (st.sent) { out.already++; return; }
+      if (st.sending) { out.remaining++; return; }
+      const reg = regs[c.registrationId], g = ctx.store.get('GUARDIANS', reg.guardianId) || {};
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(g.email || ''))) { out.noEmail++; return; }
+      if (mine.length >= limit) { out.remaining++; return; }
+      ctx.store.setMeta(gsv3CertMailKey_(c.certificateId), 'SENDING|' + ctx.now());
+      mine.push({ cert: c, reg: reg, guardian: g });
+    });
+    return mine;
+  });
+  // 2) Jana PDF + hantar di luar kunci; 3) rekod keputusan di bawah kunci.
+  claimed.forEach(function (x) {
+    let ok = false, err = '';
+    try {
+      const d = gsv3DocData_(ctx, x.reg, 'SIJIL');
+      const pdf = gsv3TplPdf_(ctx, 'SIJIL', d) || ctx.pdf(gsv3DocHtml_(d, ctx.brand ? ctx.brand() : {}), d.certificateNo + '.pdf');
+      ctx.mailer.send({ to: String(x.guardian.email), subject: 'Sijil Penyertaan Generasi Sunnah: ' + d.participant,
+        body: gsv3CertMailText_(d, x.guardian.fullName), fileName: pdf.name, base64: pdf.base64 });
+      ok = true;
+    } catch (e) { err = gsv3IsError_(e) ? e.message : 'Hantaran gagal.'; }
+    ctx.lock.withLock(function () {
+      if (ok) {
+        const stamp = gsv3Now_(ctx);
+        gsv3Commit_(ctx, 'CERT_MAIL', 'REGISTRATION', x.reg.registrationId, null, { certificateNo: x.cert.certificateNo, to: gsv3MaskEmail_(x.guardian.email) },
+          function () { ctx.store.setMeta(gsv3CertMailKey_(x.cert.certificateId), 'SENT|' + stamp); });
+        out.sent++;
+      } else {
+        ctx.store.setMeta(gsv3CertMailKey_(x.cert.certificateId), '');
+        gsv3Audit_(ctx, 'CERT_MAIL_FAILED', 'REGISTRATION', x.reg.registrationId, null, { certificateNo: x.cert.certificateNo, error: String(err).slice(0, 120) });
+        out.failed.push({ registrationNo: x.reg.registrationNo, certificateNo: x.cert.certificateNo, error: err });
+      }
+    });
+  });
+  return out;
+}
+function gsv3MaskEmail_(e) {
+  const m = /^([^@]{0,2})[^@]*(@.*)$/.exec(String(e || ''));
+  return m ? m[1] + '***' + m[2] : '';
 }

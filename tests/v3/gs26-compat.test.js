@@ -105,7 +105,10 @@ test('V3 tidak menyentuh penomboran kekal GS26 (tiada gsn*, GSN_LAST_ISSUED, GS2
   assert(!/\bgsn[A-Z]\w*\(/.test(all)); assert(!/GSN_LAST_ISSUED|FREEZE_STATE|gsnOnFormSubmit/.test(all));
   assert(!/['"]GS26_R\d/.test(all), 'tiada nombor resit GS26 dijana');
   assert(!/KEHADIRAN_GS['"]\s*\)/.test(all.replace(/GSV3_FORBIDDEN_SHEETS[^;]+;/, '')), 'tiada akses tab KEHADIRAN_GS');
-  assert(!/ScriptApp\.newTrigger|MailApp|GmailApp|FormApp/.test(all), 'tiada trigger/e-mel/Form');
+  // r7 (7 Dis, keputusan Burn): MailApp HANYA dalam gsv3GasMailer_ (dimatikan lalai; GSV3_CERT_EMAIL=on + GO pemilik).
+  const noMailer = all.replace(/function gsv3GasMailer_\(\) \{[\s\S]*?\n\}\n/g, '');
+  assert(!/ScriptApp\.newTrigger|MailApp|GmailApp|FormApp/.test(noMailer), 'tiada trigger/e-mel/Form di luar penghantar sijil');
+  assert(/getProperty\('GSV3_CERT_EMAIL'\) \|\| ''\) !== 'on'\) return null;/.test(all), 'penghantar e-mel dimatikan secara lalai');
 });
 
 /* ---------- 4. Kunci production: Sheets & konfigurasi ---------- */
