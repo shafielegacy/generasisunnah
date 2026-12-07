@@ -273,3 +273,14 @@ Ringkasan penuh: **[GS_STATUS_TERKINI_2026-11-29.md §11](GS_STATUS_TERKINI_2026
 - Spreadsheet: kuota Batch 2 = 90 (owner, tukar dari 100); tab `MEMANAH GROUPING - B2` dicipta dengan kelulusan owner (statik).
 - PR #26: borang Google tutup sendiri bila Batch 2 capai kuota (`gas/GsKuotaAutoTutup.gs` dalam projek GS26, trigger `gsqSemakKuota`, tiada deploy baharu). Mesej pengesahan borang kini ada jemputan ke group WhatsApp rasmi.
 - **Menunggu:** ujian tanda hadir sebenar melalui kaunter Google (5 Dis); laporan kehadiran dan keputusan eCERT Batch 2 (7 Dis); Fasa B.
+
+## 15. Checkpoint 5–7 Disember 2026: V3 pendaftaran ibu bapa hingga e-mel sijil
+
+Butiran: **[GS_V3_R4_MILESTONE_2026-12-06.md](GS_V3_R4_MILESTONE_2026-12-06.md)** (senarai tugasan §4, rollback §5).
+
+- **5 Dis:** r3 portal ibu bapa + semak bayaran (PR #29–#34); GAS V3 Version 3.
+- **6 Dis:** r4 live (Version 4): portal dibuka di production (suis Buka/Tutup), tab DAFTAR V3, PDF slip/resit/sijil, bantu daftar urusetia. Drive API dihidupkan; projek Cloud 754338451375 (jangan tukar).
+- **7 Dis awal pagi:** r5/r5.1 templat lama GS26 untuk slip, resit, sijil (Version 5–6). Resit "Syafie Legacy" (Version 7).
+- **7 Dis pagi:** r6 (Version 8): check-in V3, kaunter kehadiran, sijil pukal, tab `DAFTAR GS (V3)` → IMPORTRANGE ke Daftar GS. Pautan check-in V3 di Utama (PR #50).
+- **7 Dis tengah hari:** r7 e-mel sijil (PR #52) merge dengan GO Burn; deploy oleh Burn (skop `script.send_mail`, `GSV3_CERT_EMAIL=on`).
+- **Menunggu:** tarikh Batch 3 sebenar, ujian dummy live, ujian serentak sebenar.
