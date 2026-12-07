@@ -220,9 +220,10 @@ function gsv3GasBrand_() {
 /** r4: jalankan dari editor untuk mencipta/menyegarkan tab DAFTAR V3 serta-merta. */
 function gsv3DaftarSyncNow() {
   const deps = gsv3GasDeps_();
-  const rows = gsv3DaftarRows_(deps.store);
-  gsv3GasDaftarSink_(rows, gsv3FormatMyt_(Date.now()));
-  return 'DAFTAR V3 dikemas kini: ' + (rows.length - 1) + ' rekod.';
+  const rows = gsv3DaftarRows_(deps.store), at = gsv3FormatMyt_(Date.now());
+  gsv3GasDaftarSink_(gsv3DaftarGsRows_(deps.store), at, GSV3_DAFTAR_GS_SHEET); // r6: tab lajur asal Daftar GS
+  gsv3GasDaftarSink_(rows, at);
+  return 'DAFTAR V3 + DAFTAR GS (V3) dikemas kini: ' + (rows.length - 1) + ' rekod.';
 }
 
 function gsv3GasLock_() {
