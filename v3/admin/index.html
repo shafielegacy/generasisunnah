@@ -20,7 +20,7 @@
   <script src="../gas/GsV3Schema.js?v=20261206-r4-1"></script>
   <script src="../gas/GsV3Domain.js?v=20261207-r6-1"></script>
   <script src="../gas/GsV3ParentDomain.js?v=20261206-r4-1"></script>
-  <script defer src="./gsv3-admin.js?v=20261207-r6-1"></script>
+  <script defer src="./gsv3-admin.js?v=20261207-r7-1"></script>
 </head>
 <body class="bm">
   <a class="skip" href="#main">Langkau ke kandungan</a>
@@ -378,6 +378,14 @@
           <p class="bm-step"><span class="bm-step-n" aria-hidden="true">5</span><span class="bm-step-t"><span class="sr-only">Langkah 5: </span>Tekan Terbit sijil</span></p>
           <button type="button" id="attCertBtn" class="btn btn-primary">Terbit sijil</button>
           <p id="attCertOut" class="doc-note" role="status" hidden></p>
+          <h3>Hantar sijil ke e-mel ibu bapa</h3>
+          <p class="help">Setiap sijil yang sudah diterbitkan dihantar SEKALI sahaja ke e-mel Google penjaga (lampiran PDF). Maksimum 25 setiap tekan; tekan lagi untuk baki.</p>
+          <p class="doc-note bad" id="attMailOff" hidden>Hantaran e-mel belum dihidupkan oleh pemilik.</p>
+          <p class="bm-step"><span class="bm-step-n" aria-hidden="true">6</span><span class="bm-step-t"><span class="sr-only">Langkah 6: </span>Taip HANTAR</span></p>
+          <input id="attMailWord" autocomplete="off" placeholder="HANTAR">
+          <p class="bm-step"><span class="bm-step-n" aria-hidden="true">7</span><span class="bm-step-t"><span class="sr-only">Langkah 7: </span>Tekan Hantar sijil</span></p>
+          <button type="button" id="attMailBtn" class="btn btn-primary">Hantar sijil ke e-mel</button>
+          <p id="attMailOut" class="doc-note" role="status" hidden></p>
         </section>
       </div>
       <footer class="bm-sheet-foot"><button type="button" class="btn btn-outline" data-close>Tutup</button></footer>

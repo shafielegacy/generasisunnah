@@ -1,6 +1,6 @@
 /* Generasi Sunnah V3 STAGING — himpunan pelayan (dijana, JANGAN sunting terus; sunting v3/gas/*.js).
  * Tampal ke: spreadsheet "GS V3 STAGING" > Extensions > Apps Script (projek TERIKAT). BUKAN projek GS26.
- * Kandungan sha256/16: c6215148a7c09e71
+ * Kandungan sha256/16: 84e94fdb645e4df7
  */
 // ===== GsV3Schema.js =====
 /**
@@ -221,7 +221,9 @@ const GSV3_PERMISSIONS = Object.freeze({
   'doc.template': ['ADMIN'],
   // r6: kehadiran V3 (kaunter urusetia). Rekod hari lepas = ADMIN sahaja (disemak dalam servis).
   'attendance.read': ['ADMIN', 'URUSETIA'],
-  'attendance.mark': ['ADMIN', 'URUSETIA']
+  'attendance.mark': ['ADMIN', 'URUSETIA'],
+  // r7: hantar sijil ke e-mel penjaga (perlu GSV3_CERT_EMAIL=on + skop script.send_mail).
+  'cert.mail': ['ADMIN']
 });
 
 /** Ralat domain dengan kod mesin + mesej BM + ralat medan pilihan. */
@@ -2481,17 +2483,22 @@ function gsv3SvcAttendList_(ctx, batchId) {
     if (!sidDay[a.sessionId]) return;
     (present[a.registrationId] = present[a.registrationId] || {})[sidDay[a.sessionId]] = { at: a.checkedInAt, method: a.method };
   });
-  const certs = {};
-  ctx.store.list('CERTIFICATES').forEach(function (c) { if (c.status === 'ISSUED') certs[c.registrationId] = c.certificateNo; });
+  const certs = {}, mailed = {};
+  ctx.store.list('CERTIFICATES').forEach(function (c) {
+    if (c.status !== 'ISSUED') return;
+    certs[c.registrationId] = c.certificateNo;
+    const st = String(ctx.store.getMeta('MAIL_S_' + c.certificateId) || '');
+    if (st.indexOf('SENT|') === 0) mailed[c.registrationId] = st.slice(5);
+  });
   const rows = ctx.store.list('REGISTRATIONS').filter(function (r) { return r.batchId === b.batchId && r.registrationNo && r.status !== 'CANCELLED'; })
     .sort(function (x, y) { return String(x.registrationNo).localeCompare(String(y.registrationNo)); })
     .map(function (r) {
       const p = ctx.store.get('PARTICIPANTS', r.participantId) || {};
       return { registrationId: r.registrationId, registrationNo: r.registrationNo, name: p.fullName || '', status: r.status,
-        statusLabel: GSV3_REG_STATUS_LABELS[r.status] || r.status, receiptNo: r.receiptNo || '', certificateNo: certs[r.registrationId] || '',
+        statusLabel: GSV3_REG_STATUS_LABELS[r.status] || r.status, receiptNo: r.receiptNo || '', certificateNo: certs[r.registrationId] || '', certMailedAt: mailed[r.registrationId] || '',
         present: present[r.registrationId] || {} };
     });
-  return { batchId: b.batchId, name: b.name, today: today, canBackfill: ctx.actor.role === 'ADMIN', canCert: gsv3Can_(ctx.actor.role, 'cert.issue'),
+  return { batchId: b.batchId, name: b.name, today: today, canBackfill: ctx.actor.role === 'ADMIN', canCert: gsv3Can_(ctx.actor.role, 'cert.issue'), canMail: !!ctx.mailer && gsv3Can_(ctx.actor.role, 'cert.mail'),
     days: days.map(function (d) {
       return { dayNo: d.dayNo, date: d.date, isToday: d.date === today,
         count: rows.filter(function (r) { return r.present[d.dayNo]; }).length };
@@ -2539,6 +2546,87 @@ function gsv3SvcCertBulk_(ctx, batchId, confirm) {
     out.list = issued;
     return out;
   });
+}
+
+/* ----------------------------- r7: hantar sijil ke e-mel penjaga ----------------------------- */
+/*
+ * ADMIN sahaja, per batch, taip HANTAR. Dimatikan secara lalai: ctx.mailer hanya wujud jika Script Property
+ * GSV3_CERT_EMAIL = 'on' DAN manifest ada skop script.send_mail (GO pemilik). Setiap sijil dihantar SEKALI
+ * (META MAIL_S_<certificateId>: SENDING|ms -> SENT|tarikh). Dituntut di bawah kunci; hantar di luar kunci.
+ * Had per tekan = GSV3_CERT_MAIL.perClick (masa GAS 6 minit) dan baki kuota e-mel harian.
+ */
+const GSV3_CERT_MAIL = Object.freeze({ perClick: 25, staleMs: 10 * 60 * 1000, portalUrl: 'https://shafielegacy.github.io/generasisunnah/v3/daftar/' });
+function gsv3CertMailKey_(certificateId) { return 'MAIL_S_' + certificateId; }
+function gsv3CertMailState_(ctx, certificateId) {
+  const v = String(ctx.store.getMeta(gsv3CertMailKey_(certificateId)) || '');
+  if (v.indexOf('SENT|') === 0) return { sent: true, at: v.slice(5) };
+  if (v.indexOf('SENDING|') === 0 && ctx.now() - Number(v.slice(8)) < GSV3_CERT_MAIL.staleMs) return { sending: true };
+  return {};
+}
+function gsv3CertMailText_(d, guardianName) {
+  return 'Assalamualaikum ' + (guardianName || 'ibu bapa / penjaga') + ',\n\n' +
+    'Terima kasih kerana menyertai ' + d.batchName + '. Bersama e-mel ini kami lampirkan sijil penyertaan ' + d.participant +
+    ' (No. Sijil ' + d.certificateNo + ').\n\n' +
+    'Sijil ini juga boleh dimuat turun pada bila-bila masa di ' + GSV3_CERT_MAIL.portalUrl + ' (log masuk Google, kemudian Rekod Anak Saya).\n\n' +
+    'Wassalam,\nSyafie Legacy\nGenerasi Sunnah\n\n(E-mel ini dihantar secara automatik. Tidak perlu dibalas.)';
+}
+function gsv3SvcCertMail_(ctx, batchId, confirm) {
+  gsv3ParentReady_(ctx);
+  gsv3Require_(ctx.actor, 'cert.mail');
+  if (!ctx.mailer) throw GsV3Error('FEATURE_DISABLED', 'Hantaran sijil melalui e-mel belum dihidupkan (perlu kelulusan pemilik).');
+  if (String(confirm || '').trim().toUpperCase() !== 'HANTAR') throw GsV3Error('CONFIRM_REQUIRED', 'Taip HANTAR untuk mengesahkan.');
+  const b = gsv3ActiveBatch_(ctx, batchId);
+  if (b.source !== 'V3') throw GsV3Error('READ_ONLY', 'Sijil Batch GS26 diurus oleh eCERT asal.');
+  const quota = Math.max(0, Number(ctx.mailer.remaining()) || 0);
+  const limit = Math.min(GSV3_CERT_MAIL.perClick, quota);
+  const out = { sent: 0, already: 0, noEmail: 0, failed: [], remaining: 0, quotaLeft: quota };
+  // 1) Tuntut di bawah kunci.
+  const claimed = ctx.lock.withLock(function () {
+    const regs = {};
+    ctx.store.list('REGISTRATIONS').forEach(function (r) { if (r.batchId === b.batchId && r.status !== 'CANCELLED') regs[r.registrationId] = r; });
+    const list = ctx.store.list('CERTIFICATES').filter(function (c) { return c.status === 'ISSUED' && regs[c.registrationId]; })
+      .sort(function (x, y) { return String(x.certificateNo).localeCompare(String(y.certificateNo)); });
+    const mine = [];
+    list.forEach(function (c) {
+      const st = gsv3CertMailState_(ctx, c.certificateId);
+      if (st.sent) { out.already++; return; }
+      if (st.sending) { out.remaining++; return; }
+      const reg = regs[c.registrationId], g = ctx.store.get('GUARDIANS', reg.guardianId) || {};
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(g.email || ''))) { out.noEmail++; return; }
+      if (mine.length >= limit) { out.remaining++; return; }
+      ctx.store.setMeta(gsv3CertMailKey_(c.certificateId), 'SENDING|' + ctx.now());
+      mine.push({ cert: c, reg: reg, guardian: g });
+    });
+    return mine;
+  });
+  // 2) Jana PDF + hantar di luar kunci; 3) rekod keputusan di bawah kunci.
+  claimed.forEach(function (x) {
+    let ok = false, err = '';
+    try {
+      const d = gsv3DocData_(ctx, x.reg, 'SIJIL');
+      const pdf = gsv3TplPdf_(ctx, 'SIJIL', d) || ctx.pdf(gsv3DocHtml_(d, ctx.brand ? ctx.brand() : {}), d.certificateNo + '.pdf');
+      ctx.mailer.send({ to: String(x.guardian.email), subject: 'Sijil Penyertaan Generasi Sunnah: ' + d.participant,
+        body: gsv3CertMailText_(d, x.guardian.fullName), fileName: pdf.name, base64: pdf.base64 });
+      ok = true;
+    } catch (e) { err = gsv3IsError_(e) ? e.message : 'Hantaran gagal.'; }
+    ctx.lock.withLock(function () {
+      if (ok) {
+        const stamp = gsv3Now_(ctx);
+        gsv3Commit_(ctx, 'CERT_MAIL', 'REGISTRATION', x.reg.registrationId, null, { certificateNo: x.cert.certificateNo, to: gsv3MaskEmail_(x.guardian.email) },
+          function () { ctx.store.setMeta(gsv3CertMailKey_(x.cert.certificateId), 'SENT|' + stamp); });
+        out.sent++;
+      } else {
+        ctx.store.setMeta(gsv3CertMailKey_(x.cert.certificateId), '');
+        gsv3Audit_(ctx, 'CERT_MAIL_FAILED', 'REGISTRATION', x.reg.registrationId, null, { certificateNo: x.cert.certificateNo, error: String(err).slice(0, 120) });
+        out.failed.push({ registrationNo: x.reg.registrationNo, certificateNo: x.cert.certificateNo, error: err });
+      }
+    });
+  });
+  return out;
+}
+function gsv3MaskEmail_(e) {
+  const m = /^([^@]{0,2})[^@]*(@.*)$/.exec(String(e || ''));
+  return m ? m[1] + '***' + m[2] : '';
 }
 
 // ===== GsV3Auth.js =====
@@ -2812,12 +2900,13 @@ const GSV3_ACTIONS = Object.freeze({
   'v3.checkinSelf': [2, 'public'],
   'v3.attendList': [2, 'session'],
   'v3.attendMark': [4, 'mutate'],
-  'v3.certBulk': [4, 'mutate']
+  'v3.certBulk': [4, 'mutate'],
+  'v3.certMail': [4, 'mutate']
 });
 
 const GSV3_PARENT_ACTIONS = Object.freeze(['v3.publicBatches', 'v3.parentProfile', 'v3.myRecords', 'v3.parentHold', 'v3.regSubmit', 'v3.slipReupload',
   'v3.payList', 'v3.payDetail', 'v3.slipView', 'v3.payApprove', 'v3.payReject', 'v3.opsList', 'v3.opsAbandon', 'v3.docPdf', 'v3.certIssue', 'v3.assistSubmit',
-  'v3.checkinSelf', 'v3.attendList', 'v3.attendMark', 'v3.certBulk']);
+  'v3.checkinSelf', 'v3.attendList', 'v3.attendMark', 'v3.certBulk', 'v3.certMail']);
 /** r4: selepas mutasi ini berjaya, tab DAFTAR V3 disegerakkan (gagal senyap). */
 const GSV3_DAFTAR_TRIGGERS = Object.freeze(['v3.regSubmit', 'v3.slipReupload', 'v3.payApprove', 'v3.payReject', 'v3.certIssue', 'v3.assistSubmit', 'v3.certBulk']);
 /** Tindakan yang membawa slip (base64) dan dibenarkan badan besar (<= GSV3_BIG_BODY). Lain-lain kekal <= 16 KB. */
@@ -2827,7 +2916,7 @@ const GSV3_BIG_BODY = 7200000; // 5 MB fail -> ~6.99 MB base64 + borang
 const GSV3_ACTOR_LIMITS = Object.freeze({
   'v3.parentHold': ['HOLD', 30, 600], 'v3.regSubmit': ['SUBMIT', 12, 600], 'v3.slipReupload': ['REUP', 12, 600],
   'v3.slipView': ['SLIPVIEW', 200, 600], 'v3.docPdf': ['DOCPDF', 60, 600], 'v3.docPreview': ['DOCPDF', 60, 600], 'v3.docAssetSet': ['DOCTPL', 30, 600], 'v3.assistSubmit': ['ASSIST', 60, 600], 'v3.daftarSync': ['DAFTAR', 30, 600], 'v3.payApprove': ['DECIDE', 300, 600], 'v3.payReject': ['DECIDE', 300, 600],
-  'v3.attendMark': ['ATTEND', 600, 600], 'v3.attendList': ['ATTLIST', 300, 600], 'v3.certBulk': ['CERTBULK', 20, 600]
+  'v3.attendMark': ['ATTEND', 600, 600], 'v3.attendList': ['ATTLIST', 300, 600], 'v3.certBulk': ['CERTBULK', 20, 600], 'v3.certMail': ['CERTMAIL', 20, 600]
 });
 
 function gsv3HandleRpc_(input, deps) {
@@ -2847,7 +2936,7 @@ function gsv3HandleRpc_(input, deps) {
     const clientRid = gsv3ValidRequestId_(input.requestId) ? input.requestId : '';
     const requestId = clientRid || deps.newId('RQ');
     const sha = deps.sha256Hex || (deps.env && deps.env.sha256Hex);
-    const ctxFor = function (actor) { return { store: deps.store, lock: deps.lock, now: deps.now, newId: deps.newId, sha256Hex: sha, actor: actor, requestId: requestId, idemKey: clientRid, slips: deps.slips, parent: parentCfg, daftarSink: deps.daftarSink, pdf: deps.pdf, brand: deps.brand, docAssets: deps.docAssets, pdfBytes: deps.pdfBytes, cache: deps.env && deps.env.cache }; };
+    const ctxFor = function (actor) { return { store: deps.store, lock: deps.lock, now: deps.now, newId: deps.newId, sha256Hex: sha, actor: actor, requestId: requestId, idemKey: clientRid, slips: deps.slips, parent: parentCfg, daftarSink: deps.daftarSink, pdf: deps.pdf, brand: deps.brand, docAssets: deps.docAssets, pdfBytes: deps.pdfBytes, mailer: deps.mailer, cache: deps.env && deps.env.cache }; };
     // r6: check-in awam — had global per minit (semua pelanggan) sebelum sebarang bacaan.
     if (action === 'v3.checkinSelf' && deps.env && deps.env.cache) gsv3RateLimitActor_(deps.env, 'CHECKIN_ALL', 'all', GSV3_CHECKIN.perMinuteAll, 60);
     let actor = null;
@@ -2901,6 +2990,7 @@ function gsv3HandleRpc_(input, deps) {
       case 'v3.attendList': data = gsv3SvcAttendList_(ctx, args[1]); break;
       case 'v3.attendMark': data = gsv3SvcAttendMark_(ctx, args[2], args[3]); break;
       case 'v3.certBulk': data = gsv3SvcCertBulk_(ctx, args[2], args[3]); break;
+      case 'v3.certMail': data = gsv3SvcCertMail_(ctx, args[2], args[3]); break;
     }
     if (GSV3_DAFTAR_TRIGGERS.indexOf(action) >= 0 && !(data && data.duplicate)) gsv3DaftarAfterMutate_(deps);
     return { ok: true, data: data };
@@ -3345,6 +3435,21 @@ function gsv3GasLock_() {
   } };
 }
 
+/**
+ * r7: penghantar e-mel sijil. DIMATIKAN secara lalai. Hidup HANYA jika Script Property GSV3_CERT_EMAIL = 'on'
+ * dan manifest ada skop https://www.googleapis.com/auth/script.send_mail (pemilik lulus sekali). Hantar sebagai akaun pemilik.
+ */
+function gsv3GasMailer_() {
+  if (String(PropertiesService.getScriptProperties().getProperty('GSV3_CERT_EMAIL') || '') !== 'on') return null;
+  return {
+    remaining: function () { return MailApp.getRemainingDailyQuota(); },
+    send: function (m) {
+      MailApp.sendEmail({ to: m.to, subject: m.subject, body: m.body, name: 'Generasi Sunnah (Syafie Legacy)', noReply: false,
+        attachments: [Utilities.newBlob(Utilities.base64Decode(m.base64), 'application/pdf', m.fileName)] });
+    }
+  };
+}
+
 function gsv3GasDeps_() {
   const config = gsv3Config_();
   return {
@@ -3360,6 +3465,7 @@ function gsv3GasDeps_() {
     pdfBytes: gsv3GasPdfBytes_,
     docAssets: gsv3GasDocAssets_(),
     brand: gsv3GasBrand_,
+    mailer: gsv3GasMailer_(),
     newId: function (prefix) { return prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 20).toUpperCase(); },
     logError: function (e) { console.error('GSV3 ' + (e && e.stack || e)); }
   };

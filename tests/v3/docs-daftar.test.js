@@ -75,7 +75,7 @@ test('GAS: tab DAFTAR V3 hanya dalam spreadsheet terikat (tiada openById), dilin
   assert.match(fn, /gsv3AssertNotProductionSheet_\(ss\)/);
   assert.match(fn, /setWarningOnly\(true\)/);
   assert.match(fn, /setNumberFormat\('@'\)/);
-  assert.ok(!/SpreadsheetApp\.openById\(|\b(DriveApp|MailApp|GmailApp)\./.test(src), 'tiada openById/DriveApp/e-mel');
+  assert.ok(!/SpreadsheetApp\.openById\(|\b(DriveApp|MailApp|GmailApp)\./.test(src.replace(/function gsv3GasMailer_\(\) \{[\s\S]*?\n\}\n/, '')), 'tiada openById/DriveApp/e-mel (kecuali penghantar sijil r7, dimatikan lalai)');
   assert.ok(!C('GSV3_FORBIDDEN_SHEETS').includes(C('GSV3_DAFTAR_SHEET')));
 });
 test('PDF slip daftar: ibu bapa pemilik sahaja (IDOR ditolak); URUSETIA/ADMIN boleh; nilai di-escape', () => {
