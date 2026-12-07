@@ -1,5 +1,7 @@
 # Generasi Sunnah 2026
 
+**QA e-mel 7 Dis:** satu sijil dummy dihantar dengan GO owner; ledger SENT + audit CERT_MAIL disahkan. UI memaparkan status tidak pasti; **tiada retry**. [Butiran dan isu susulan](docs/GS_V3_R4_MILESTONE_2026-12-06.md#qa-satu-e-mel-sijil--7-dis-2026-2121-myt).
+
 **Portal Mini Check-in Kehadiran Peserta** · Program Generasi Sunnah 2026 · Surau Jabal Nur
 
 🌐 **[Portal rasmi](https://shafielegacy.github.io/generasisunnah/)**
@@ -11,7 +13,7 @@
 
 ## Kemas kini V3 — 7 Disember 2026
 
-**GAS V3 Version 9 LIVE (r7 e-mel sijil)**, deployment 21:09 MYT; rollback Version 8 dan URL `/exec` kekal. Semakan Admin “BATCH 3 TESTING → Kehadiran & sijil” PASS: mesej hantaran belum dihidupkan sudah hilang. **Tiada e-mel dihantar; penghantaran sebenar belum diuji.**
+**GAS V3 Version 9 LIVE (r7 e-mel sijil)**, deployment 21:09 MYT; rollback Version 8 dan URL `/exec` kekal. Semakan Admin “BATCH 3 TESTING → Kehadiran & sijil” PASS: mesej hantaran belum dihidupkan sudah hilang. **Satu e-mel dummy disahkan SENT dalam ledger pada 21:21:07 MYT; penerimaan dan lampiran belum disahkan.**
 
 [Bukti deployment, had semakan dan langkah seterusnya](docs/GS_V3_R4_MILESTONE_2026-12-06.md#9-pengesahan-deployment-r7--7-disember-2026) · [Status terkini](docs/GS_STATUS_TERKINI_2026-11-29.md). Bahagian bertarikh di bawah ialah snapshot sejarah; GS26/AutoCrat tidak diaudit semula dalam kemas kini ini.
 
