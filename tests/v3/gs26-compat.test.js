@@ -22,10 +22,11 @@ const BASELINE = {
   // "Daftar Batch 2" (hilang bila kuota penuh / tamat) + "Sertai group WhatsApp". Tiada perubahan GAS atau data.
   // Susulan 30 Nov 14:33: baki tempat dibuang dari nota kad Daftar (permintaan pemilik) + cache-bust daftar-2.
   // 5 Dis 2026: pautan Daftar baharu (tambahan sahaja; lihat tests/v3/homepage-daftar.test.js untuk bukti tiada perubahan lain)
-  'index.html': 'e2fc227f5b8fbda4f26b7319632309486dacfb43b14350a5345e9c34e12f27de',
+  // 7 Dis 2026 (PR #50, GO Burn): satu baris pautan check-in V3 dalam kad check-in + 3 baris CSS di hujung gs-v3.css.
+  'index.html': 'ae5fc834b67701b27ed4cca1e51fe29f6540e83cef9f758689c40eafeb0af92e',
   'assets/gs-v2.js': '57d9ca4439d649f531ed44de8a274d9809b4a35b479effe2a3ee4d61dfa5829c',
   'assets/gs-v2.css': 'a34866d9d5efca04e62c1d98e960d40fbafb80a771f060f5fce9545927b62dd7',
-  'assets/gs-v3.css': '1b95aa0f22e4590873c52d4d837800b788fd8ce285bdd41cdb1a24ba76fc3946',
+  'assets/gs-v3.css': '65fd4ebc16697d6ca71defed1c88c6007a1432673cef4f098bd780448ec6a1cd',
   'js/checkin.js': '610a10ac86bdeb155ed54c20eba8c9b4bab18b9a106cee8f103effd7841d9137',
   'js/checkin.css': 'bc1c71530b43d01bdcc7298fb8c8e65de70528e8fac2c43fc48dba420331acbc'
 };
