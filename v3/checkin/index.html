@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#8B7CF6">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Check-in Kehadiran V3 | Generasi Sunnah</title>
+  <link rel="icon" href="../../sl-logo.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Poppins:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="../../assets/gs-v2.css?v=20261127-v2live-1">
+  <link rel="stylesheet" href="../../assets/gs-v3.css?v=20261128-v3clay-1">
+  <link rel="stylesheet" href="./gsv3-checkin.css?v=20261207-r6-1">
+  <script src="../daftar/gsv3-parent-config.js?v=20261206-r4-2"></script>
+  <script defer src="./gsv3-checkin.js?v=20261207-r6-1"></script>
+</head>
+<body class="ci">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="../../" aria-label="Generasi Sunnah">
+        <span class="brand-mark"><img src="../../sl-logo.png" alt="" width="40" height="36"></span>
+        <span class="brand-text"><strong>Generasi Sunnah</strong><small>Check-in kehadiran</small></span>
+      </a>
+    </div>
+  </header>
+  <main id="main" class="wrap ci-main">
+    <section class="card ci-card" aria-labelledby="ciTitle">
+      <h1 id="ciTitle">Check-in Kehadiran</h1>
+      <p class="ci-lead">Untuk peserta yang mendaftar melalui sistem baharu (No. Daftar bermula <b>GS26-B03</b> dan seterusnya). Check-in dibuka pada hari program sahaja.</p>
+      <form id="ciForm" novalidate>
+        <ol class="ci-steps">
+          <li><span class="ci-n">1</span><label for="ciNo">No. Daftar peserta</label>
+            <input id="ciNo" name="no" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="Contoh: GS26-B03-D001 atau D001" required>
+            <small>Ada pada slip daftar atau di halaman Rekod Anak Saya.</small></li>
+          <li><span class="ci-n">2</span><label for="ciPhone">4 digit terakhir telefon penjaga</label>
+            <input id="ciPhone" name="phone" inputmode="numeric" pattern="[0-9]{4}" autocomplete="off" placeholder="Contoh: 4567" required>
+            <small>Nombor telefon yang diisi semasa pendaftaran.</small></li>
+          <li><span class="ci-n">3</span><button id="ciBtn" class="btn btn-primary ci-btn" type="submit">Check-in sekarang</button></li>
+        </ol>
+      </form>
+      <div id="ciOut" class="ci-out" role="status" aria-live="polite" hidden></div>
+      <p class="ci-foot">Peserta Batch 1 dan Batch 2 (GS26) gunakan <a href="../../">check-in di halaman Utama</a>.</p>
+    </section>
+  </main>
+</body>
+</html>

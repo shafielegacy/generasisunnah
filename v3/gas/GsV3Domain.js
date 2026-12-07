@@ -52,7 +52,10 @@ const GSV3_PERMISSIONS = Object.freeze({
   'cert.issue': ['ADMIN'],
   'reg.assist': ['ADMIN', 'URUSETIA'],
   // r5: latar templat dokumen lama GS26 (slip/resit/eCert).
-  'doc.template': ['ADMIN']
+  'doc.template': ['ADMIN'],
+  // r6: kehadiran V3 (kaunter urusetia). Rekod hari lepas = ADMIN sahaja (disemak dalam servis).
+  'attendance.read': ['ADMIN', 'URUSETIA'],
+  'attendance.mark': ['ADMIN', 'URUSETIA']
 });
 
 /** Ralat domain dengan kod mesin + mesej BM + ralat medan pilihan. */

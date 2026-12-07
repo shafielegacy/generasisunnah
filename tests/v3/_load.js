@@ -3,7 +3,7 @@
 const fs = require('node:fs'), vm = require('node:vm'), path = require('node:path'), crypto = require('node:crypto');
 const sha256Hex = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('hex');
 const ROOT = path.join(__dirname, '..', '..');
-const FILES = ['GsV3Schema.js', 'GsV3Domain.js', 'GsV3ParentDomain.js', 'GsV3MemoryStore.js', 'GsV3Service.js', 'GsV3Parent.js', 'GsV3Pdf.js', 'GsV3Docs.js', 'GsV3Auth.js', 'GsV3Api.js', 'GsV3SheetStore.js', 'GsV3Drive.js', 'GsV3QaSelfTest.js'];
+const FILES = ['GsV3Schema.js', 'GsV3Domain.js', 'GsV3ParentDomain.js', 'GsV3MemoryStore.js', 'GsV3Service.js', 'GsV3Parent.js', 'GsV3Pdf.js', 'GsV3Docs.js', 'GsV3Attendance.js', 'GsV3Auth.js', 'GsV3Api.js', 'GsV3SheetStore.js', 'GsV3Drive.js', 'GsV3QaSelfTest.js'];
 function loadV3(extra) {
   const ctx = Object.assign({ console, Date, JSON, Math }, extra || {});
   vm.createContext(ctx);

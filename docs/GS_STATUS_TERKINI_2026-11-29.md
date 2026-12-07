@@ -312,3 +312,9 @@ Slip daftar, resit dan sijil V3 kini guna reka bentuk Slides lama (latar + teks 
 ## Kemas kini 7 Dis 2026, 01:20 MYT: r5.1 live (Version 6)
 
 GAS V3 **Version 6** (r5.1, rollback Version 5). Templat lama GS26 aktif dengan latar 2000 px. Senarai tugasan siap/belum: [GS_V3_R4_MILESTONE_2026-12-06.md §4](GS_V3_R4_MILESTONE_2026-12-06.md).
+
+## Kemas kini 7 Dis 2026 (r6)
+- Resit V3: "Dikeluarkan oleh Syafie Legacy" (PR #47).
+- Check-in V3 `/v3/checkin/` + kaunter "Kehadiran & sijil" di Pentadbir + Terbit sijil pukal.
+- Tab `DAFTAR GS (V3)` (lajur asal Daftar GS) dalam sheet V3; tarik ke Daftar GS melalui IMPORTRANGE dalam tab baharu.
+- Butiran: `docs/GS_V3_R4_MILESTONE_2026-12-06.md` §7.

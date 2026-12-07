@@ -338,6 +338,9 @@
     // r4: urusetia/admin bantu daftar (portal ibu bapa aktif + batch Dibuka sahaja; pelayan menyemak semula).
     if (!legacy && PAY_UI && b.status === 'OPEN' && (S.role === 'ADMIN' || S.role === 'URUSETIA'))
       nodes.push(el('div', { class: 'bm-actions' }, el('button', { type: 'button', class: 'btn btn-sm btn-soft', 'data-act': 'assist', text: 'Bantu daftar peserta', onclick: () => openAssist(b) })));
+    // r6: kaunter kehadiran (urusetia/admin) + sijil pukal (admin).
+    if (!legacy && PAY_UI && b.status !== 'DRAFT' && (S.role === 'ADMIN' || S.role === 'URUSETIA'))
+      nodes.push(el('div', { class: 'bm-actions' }, el('button', { type: 'button', class: 'btn btn-sm btn-soft', 'data-act': 'attend', text: 'Kehadiran & sijil', onclick: () => openAttend(b) })));
     return el('article', { class: 'bm-card' + (legacy ? ' legacy' : '') + (S.lastChanged === b.batchId ? ' just-changed' : ''), 'data-batch': b.batchId, 'aria-label': b.name }, nodes);
   }
   function actions(b) {
@@ -770,6 +773,66 @@
     if (!r.ok) { box.replaceChildren(el('p', { class: 'doc-note bad', text: r.code === 'VALIDATION' ? 'Backend V3 belum dikemas kini untuk templat (deploy GAS r5).' : (r.error || 'Status templat tidak dapat dibaca.') })); return; }
     box.replaceChildren(...['SIJIL', 'DAFTAR', 'RESIT'].map(k => tplRow(k, r.data[k])));
   }
+  /* ---------------- r6: Kehadiran (kaunter) + sijil pukal ---------------- */
+  const AT = { batch: null, data: null, day: 0, q: '' };
+  async function openAttend(b) {
+    AT.batch = b; AT.data = null; AT.q = ''; $('#attQ').value = '';
+    $('#attKicker').textContent = b.batchId + ' · ' + b.name;
+    $('#attCert').hidden = S.role !== 'ADMIN'; $('#attCertOut').hidden = true; $('#attCertWord').value = '';
+    $('#attRows').replaceChildren(el('p', { class: 'help', text: 'Memuatkan…' }));
+    $('#attDlg').showModal();
+    await attLoad();
+  }
+  async function attLoad() {
+    const r = await call('v3.attendList', AT.batch.batchId);
+    if (!r.ok) { $('#attRows').replaceChildren(el('p', { class: 'doc-note bad', text: r.code === 'VALIDATION' ? 'Backend V3 belum dikemas kini untuk kehadiran (deploy GAS r6).' : (r.error || 'Senarai tidak dapat dibaca.') })); return; }
+    AT.data = r.data;
+    const today = r.data.days.find(d => d.isToday);
+    if (!AT.day || !r.data.days.some(d => d.dayNo === AT.day)) AT.day = today ? today.dayNo : (r.data.days[0] ? r.data.days[0].dayNo : 0);
+    attRender();
+  }
+  function attRender() {
+    const d = AT.data; if (!d) return;
+    const tabs = $('#attDays');
+    tabs.replaceChildren(...d.days.map(x => el('button', { type: 'button', class: 'att-day' + (x.dayNo === AT.day ? ' on' : ''), 'aria-pressed': x.dayNo === AT.day ? 'true' : 'false',
+      onclick: () => { AT.day = x.dayNo; attRender(); } }, el('b', { text: 'Hari ' + x.dayNo + (x.isToday ? ' (hari ini)' : '') }), el('small', { text: x.date + ' · ' + x.count + ' hadir' }))));
+    const day = d.days.find(x => x.dayNo === AT.day);
+    const canMark = day && (day.isToday || (d.canBackfill && day.date < d.today));
+    $('#attHint').textContent = !day ? 'Batch ini tiada tarikh program.' : canMark ? 'Tekan Hadir untuk rekod peserta yang datang ke kaunter.' :
+      day.date > d.today ? 'Hari ini belum tiba. Kehadiran boleh direkod pada hari program sahaja.' : 'Urusetia hanya boleh merekod kehadiran hari ini. Admin boleh rekod hari lepas.';
+    const q = AT.q.trim().toLowerCase();
+    const rows = d.rows.filter(r => !q || r.registrationNo.toLowerCase().includes(q) || r.name.toLowerCase().includes(q));
+    if (!rows.length) { $('#attRows').replaceChildren(el('p', { class: 'help', text: d.rows.length ? 'Tiada padanan.' : 'Belum ada pendaftaran.' })); return; }
+    $('#attRows').replaceChildren(...rows.map(r => {
+      const p = r.present[AT.day];
+      const right = p ? el('span', { class: 'att-ok', text: '✓ Hadir ' + String(p.at || '').slice(11, 16) + (p.method === 'SELF' ? ' (kendiri)' : '') })
+        : canMark ? el('button', { type: 'button', class: 'btn btn-sm btn-primary', text: 'Hadir', onclick: async ev => {
+          const btn = ev.currentTarget;
+          const res = await mutate('v3.attendMark', r.registrationId, AT.day);
+          if (!res.ok) { toast(res.error || 'Gagal merekod kehadiran.', 'bad'); return; }
+          toast((res.data.already ? 'Sudah direkod: ' : 'Hadir: ') + res.data.name);
+          r.present[AT.day] = { at: res.data.checkedInAt, method: res.data.method };
+          const dd = d.days.find(x => x.dayNo === AT.day); if (dd && !res.data.already) dd.count++;
+          btn.disabled = true; attRender();
+        } }) : el('span', { class: 'att-no', text: 'Tidak hadir' });
+      return el('div', { class: 'att-row' }, el('div', { class: 'att-who' }, el('b', { text: r.name }),
+        el('small', { text: r.registrationNo + ' · ' + r.statusLabel + (r.certificateNo ? ' · Sijil ' + r.certificateNo : '') })), right);
+    }));
+  }
+  async function attCertBulk() {
+    const word = $('#attCertWord').value.trim().toUpperCase();
+    const out = $('#attCertOut');
+    if (word !== 'TERBIT') { out.hidden = false; out.className = 'doc-note bad'; out.textContent = 'Taip TERBIT untuk mengesahkan.'; return; }
+    const r = await mutate('v3.certBulk', AT.batch.batchId, word);
+    out.hidden = false;
+    if (!r.ok) { out.className = 'doc-note bad'; out.textContent = r.error || 'Gagal menerbitkan sijil.'; return; }
+    const x = r.data;
+    out.className = 'doc-note';
+    out.textContent = x.issued + ' sijil diterbitkan' + (x.issued ? ' (' + x.list[0].certificateNo + (x.issued > 1 ? ' – ' + x.list[x.issued - 1].certificateNo : '') + ')' : '') +
+      '. Sudah ada: ' + x.already + '. Tiada kehadiran: ' + x.noAttendance + '. Bayaran belum disahkan: ' + x.unpaid + '. Ibu bapa boleh muat turun di Rekod Anak Saya.';
+    $('#attCertWord').value = '';
+    await attLoad();
+  }
   /* ---------------- r4: Bantu daftar (urusetia) ---------------- */
   const AS = { batch: null, key: '', slip: null };
   function asPayload() {
@@ -1009,6 +1072,9 @@
     $('#portalBtn').addEventListener('click', togglePortal);
     $('#daftarSyncBtn').addEventListener('click', syncDaftar);
     $('#tplBtn').addEventListener('click', openTemplates);
+    $('#attQ').addEventListener('input', e => { AT.q = e.target.value; attRender(); });
+    $('#attReload').addEventListener('click', attLoad);
+    $('#attCertBtn').addEventListener('click', attCertBulk);
     $('#assistForm').addEventListener('submit', submitAssist);
     $$('#assistForm input[name="asPay"]').forEach(r => r.addEventListener('change', () => { const cash = r.value === 'CASH' && r.checked; if (r.checked) { $('#asSlipBox').hidden = cash; $('#asCashBox').hidden = !cash; } }));
     $('#payDlg').addEventListener('close', () => { if (P.slipUrl) { URL.revokeObjectURL(P.slipUrl); P.slipUrl = ''; } });
@@ -1023,7 +1089,7 @@
       const s = el('script', { src: src + '?v=20261205-r3-2' }); s.onload = res; s.onerror = () => rej(new Error(src)); document.head.append(s);
     })), Promise.resolve());
   }
-  if (DEMO) loadScripts(['../gas/GsV3MemoryStore.js', '../gas/GsV3Service.js', '../gas/GsV3Parent.js', '../gas/GsV3Pdf.js', '../gas/GsV3Docs.js', '../gas/GsV3Auth.js', '../gas/GsV3Api.js', './gsv3-demo.js'])
+  if (DEMO) loadScripts(['../gas/GsV3MemoryStore.js', '../gas/GsV3Service.js', '../gas/GsV3Parent.js', '../gas/GsV3Pdf.js', '../gas/GsV3Docs.js', '../gas/GsV3Attendance.js', '../gas/GsV3Auth.js', '../gas/GsV3Api.js', './gsv3-demo.js'])
     .then(init, err => { loginMsg('Mod demo gagal dimuatkan: ' + err.message, 'bad'); });
   else init();
 })();

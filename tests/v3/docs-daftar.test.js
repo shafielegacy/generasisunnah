@@ -51,7 +51,7 @@ test('DAFTAR V3: ADMIN sahaja boleh segerak; tidak bergantung pada portal; tanpa
   const w = setup();
   w.submit(1);
   const r = g.gsv3SvcDaftarSync_(w.admin);
-  assert.equal(r.rows, 1); assert.equal(w.sink.calls, 1); assert.equal(w.sink.rows.length, 2);
+  assert.equal(r.rows, 1); assert.equal(w.sink.calls, 2); assert.equal(w.sink.rows.length, 2);
   throwsCode(() => g.gsv3SvcDaftarSync_(w.as({ email: 'u@contoh.test', role: 'URUSETIA', sub: '100000000000000000009' })), 'FORBIDDEN');
   throwsCode(() => g.gsv3SvcDaftarSync_(w.as(parent(1))), 'FORBIDDEN');
   const noPortal = Object.assign({}, w.admin, { parent: { enabled: false } });
@@ -65,7 +65,7 @@ test('DAFTAR V3: segerak automatik selepas hantar/lulus; kegagalan sink TIDAK me
   g.gsv3DaftarAfterMutate_(deps);
   assert.equal(calls.length, 1, 'ralat dilog, tidak dilempar');
   const src = fs.readFileSync(path.join(ROOT, 'v3/gas/GsV3Api.js'), 'utf8');
-  assert.match(src, /GSV3_DAFTAR_TRIGGERS = Object\.freeze\(\['v3\.regSubmit', 'v3\.slipReupload', 'v3\.payApprove', 'v3\.payReject', 'v3\.certIssue', 'v3\.assistSubmit'\]\)/);
+  assert.match(src, /GSV3_DAFTAR_TRIGGERS = Object\.freeze\(\['v3\.regSubmit', 'v3\.slipReupload', 'v3\.payApprove', 'v3\.payReject', 'v3\.certIssue', 'v3\.assistSubmit', 'v3\.certBulk'\]\)/);
   assert.match(src, /gsv3DaftarAfterMutate_\(deps\)/);
 });
 test('GAS: tab DAFTAR V3 hanya dalam spreadsheet terikat (tiada openById), dilindungi amaran, header teks', () => {

@@ -165,6 +165,27 @@ const noOverflow = page => page.evaluate(() => document.documentElement.scrollWi
     assert.deepEqual(errors, []); assert.deepEqual(external, []);
     await ctx.close();
   });
+  await test('r6 Kehadiran & sijil: hari program (hari ini), Hadir di kaunter, terbit sijil pukal (taip TERBIT)', async () => {
+    const { ctx, page, errors } = await openPage();
+    await page.clock.setSystemTime(new Date(await page.evaluate(() => Date.now()) + 32 * 86400000 + 3600000)); // hari pertama kem demo (data dibenih semasa muat)
+    await page.click('[data-demo-id="admin"]'); // nonce lama tamat selepas lompatan masa -> butang disediakan semula
+    await page.waitForSelector('text=Sesi log masuk tamat');
+    await loginAs(page, 'admin');
+    const card = page.locator('.bm-card', { hasText: 'Kem Bermalam' }).first();
+    await card.locator('[data-act="attend"]').click();
+    await page.waitForSelector('#attDlg[open] .att-row');
+    assert.match(await page.locator('#attDays .att-day.on').innerText(), /Hari 1 \(hari ini\)/);
+    const before = await page.locator('#attRows .att-ok').count();
+    await page.locator('#attRows button', { hasText: 'Hadir' }).first().click();
+    await page.waitForFunction(n => document.querySelectorAll('#attRows .att-ok').length === n + 1, before);
+    await page.click('#attCertBtn');
+    assert.match(await page.locator('#attCertOut').innerText(), /Taip TERBIT/);
+    await page.fill('#attCertWord', 'terbit'); await page.click('#attCertBtn');
+    await page.waitForFunction(() => /sijil diterbitkan/.test(document.querySelector('#attCertOut').textContent));
+    await shot(page, 'admin-r6-kehadiran');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
   await test('r4 URUSETIA bantu daftar: borang bernombor 1–8; tunai -> No. Daftar; ADMIN nampak bayaran tunai menunggu (tiada slip)', async () => {
     const { ctx, page, errors } = await openPage();
     await loginAs(page, 'urusetia');
