@@ -1,5 +1,13 @@
 # Generasi Sunnah 2026
 
+## Pengesahan live terkini — 7 Disember 2026
+
+**Login ibu bapa → Rekod Anak Saya PASS.** Pembaikan format tarikh Sheets telah diterbitkan di GitHub Pages (commit `e032c02`); **6/6 ujian regresi lulus**. Burn login semula: Anak Ujian Dummy, umur 10 tahun, status Disahkan serta butang Slip daftar, Resit dan Sijil dipaparkan.
+
+**Satu e-mel sijil dummy diterima dan lampiran PDF dibuka**, disahkan melalui screenshot Burn. GAS kekal **Version 9** (rollback Version 8). Isu respons penghantaran UI “status tindakan tidak pasti” masih terbuka; ledger SENT disahkan dan tiada retry. Ujian duplicate/pukal/konkurensi sebenar belum disahkan.
+
+[Bukti, punca, pembaikan dan batas semakan](docs/GS_V3_R4_MILESTONE_2026-12-06.md#checkpoint-disahkan-live--login-ibu-bapa--e-mel-sijil-7-dis-2026). Checkpoint ini mengatasi kenyataan “penerimaan/lampiran belum disahkan” dalam rekod terdahulu di bawah.
+
 **QA e-mel 7 Dis:** satu sijil dummy dihantar dengan GO owner; ledger SENT + audit CERT_MAIL disahkan. UI memaparkan status tidak pasti; **tiada retry**. [Butiran dan isu susulan](docs/GS_V3_R4_MILESTONE_2026-12-06.md#qa-satu-e-mel-sijil--7-dis-2026-2121-myt).
 
 **Portal Mini Check-in Kehadiran Peserta** · Program Generasi Sunnah 2026 · Surau Jabal Nur
