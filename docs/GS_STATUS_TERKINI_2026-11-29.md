@@ -1,5 +1,17 @@
 # Generasi Sunnah 2026: Status Terkini Sistem (kemas kini V3: 7 Disember 2026, selepas 21:09 MYT)
 
+## QA satu e-mel sijil — 7 Dis 2026, 21:21 MYT
+
+Kemas kini ini mengatasi kenyataan “penghantaran belum diuji” bagi ujian satu dummy sahaja. Burn memberi GO khusus untuk satu e-mel ke akaun ujian pemilik, kemudian meluluskan penerbitan melalui pengecualian Admin.
+
+- Rekod dummy `GS26-B03-D001`: sijil **GS26-B03-S001** diterbitkan **21:20:07 MYT**. Audit `CERT_ISSUE_EXCEPTION` menyimpan sebab ujian dan kelulusan owner. Kehadiran kekal **0 hari**; tiada tarikh atau rekod kehadiran dipinda.
+- Satu permintaan hantar dibuat melalui Admin → Kehadiran & sijil. Batch hanya mempunyai satu pendaftaran dummy dan satu sijil diterbitkan; penerima ialah akaun ujian pemilik yang telah dipersetujui (alamat tidak diterbitkan dalam repo awam).
+- Paparan membalas **“Sambungan ke pelayan gagal. Status tindakan tidak pasti.”** Tiada retry atau klik hantar kedua dilakukan.
+- Semakan baca sahaja selepas itu mengesahkan `V3_META` penanda `MAIL_S_<certificateId>` = **`SENT|2026-12-07T21:21:07+08:00`** dan satu audit **`CERT_MAIL` pada 21:21:08 MYT**, bagi sijil yang sama; penerima ditopeng dalam audit.
+- **Keputusan: penghantaran disahkan oleh rekod pelayan.** Penerimaan dalam peti masuk, pembukaan/kandungan lampiran dan ujian duplicate sebenar **belum disahkan**. Jangan menganggap mesej rangkaian sebagai bukti bahawa e-mel tidak dihantar.
+- **Isu susulan:** siasat respons UI/rangkaian yang tidak sampai walaupun pelayan selesai. Kekalkan amalan semak ledger sebelum retry.
+- GS26, AutoCrat, trigger, GCP dan deployment tidak diubah untuk QA ini. Tiada kebenaran penghantaran pukal kepada ibu bapa sebenar diberikan.
+
 ## Checkpoint V3 terkini — r7 Version 9 LIVE (7 Dis 2026)
 
 - **Version 9** dideploy pada **21:09 MYT**, description `r7 e-mel sijil (b0c532e)`; URL `/exec` kekal. Rollback **Version 8**.
