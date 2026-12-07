@@ -9,6 +9,12 @@
 - **Pentadbir:** [Pengurus Batch V3](https://shafielegacy.github.io/generasisunnah/v3/admin/) untuk urus batch dan **Urus akses** (beri/tarik balik akses urusetia dan admin).
 - **Sesi rasmi:** Batch 1 pada **28–29 November 2026**; Batch 2 pada **5–6 Disember 2026** (waktu `Asia/Kuala_Lumpur`).
 
+## Kemas kini V3 — 7 Disember 2026
+
+**GAS V3 Version 9 LIVE (r7 e-mel sijil)**, deployment 21:09 MYT; rollback Version 8 dan URL `/exec` kekal. Semakan Admin “BATCH 3 TESTING → Kehadiran & sijil” PASS: mesej hantaran belum dihidupkan sudah hilang. **Tiada e-mel dihantar; penghantaran sebenar belum diuji.**
+
+[Bukti deployment, had semakan dan langkah seterusnya](docs/GS_V3_R4_MILESTONE_2026-12-06.md#9-pengesahan-deployment-r7--7-disember-2026) · [Status terkini](docs/GS_STATUS_TERKINI_2026-11-29.md). Bahagian bertarikh di bawah ialah snapshot sejarah; GS26/AutoCrat tidak diaudit semula dalam kemas kini ini.
+
 ## Status terkini — 29 November 2026, 20:00 MYT
 
 📌 **[Status terkini sistem: seni bina, deployment, akses, PR #1–#17, pembaikan, bukti live dan perkara belum selesai](docs/GS_STATUS_TERKINI_2026-11-29.md)** (baca ini dahulu; seksyen di bawah ialah rekod sejarah).
