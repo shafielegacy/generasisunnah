@@ -228,3 +228,6 @@ body{background:radial-gradient(900px 600px at 0% 0%,color-mix(in srgb,var(--lav
 @media (max-width:1180px){.topbar-inner{gap:12px}.nav-desktop a{padding:8px 10px}}
 @media (max-width:1040px){.nav-desktop a{padding:7px 8px;font-size:13px}.brand-text small{display:none}}
 @media (min-width:861px) and (max-width:960px){.topbar .clock-chip{display:none}}
+/* 7 Dis 2026: pautan ke check-in V3 (Batch 3+) */
+.v3-ci-link{margin:0 0 14px;padding:10px 14px;border-radius:14px;background:var(--lav-100,#ece8ff);color:var(--lav-700,#4b3bb3);font-size:.92rem}
+.v3-ci-link a{font-weight:700;color:inherit}
