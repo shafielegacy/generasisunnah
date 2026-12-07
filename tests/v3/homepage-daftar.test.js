@@ -27,7 +27,10 @@ const CARD_RE = /        <section aria-labelledby="h-daftar-baharu" id="daftarBa
 (async () => {
   await test('statik: index.html = susunan pemilik (11ca5a2); pautan Daftar ke ./v3/daftar/; tiada skrip V3', () => {
     const now = read('index.html');
-    assert.equal(now, mainOf('index.html'), 'homepage tidak diubah oleh cawangan ini');
+    // 7 Dis 2026 (r6): SATU baris tambahan sahaja — pautan ke check-in V3 di dalam kad check-in.
+    const V3CI = '          <p class="v3-ci-link" id="v3CheckinLink">No. Daftar bermula <b>GS26-B03</b> atau lebih baharu? <a href="./v3/checkin/">Check-in di sini</a></p>\n';
+    assert.equal(now.split(V3CI).length, 2, 'pautan check-in V3 wujud sekali');
+    assert.equal(now.replace(V3CI, ''), mainOf('index.html'), 'homepage tidak diubah selain pautan check-in V3');
     assert.equal((now.match(/href="\.\/v3\/daftar\/"/g) || []).length, 3, 'nav + kad + tabbar');
     assert.match(now, /<span class="tab-fab">/, 'butang Check-in tab-fab kekal');
     assert.ok(!/<script[^>]+v3\//.test(now), 'homepage tidak memuat skrip V3');
@@ -37,7 +40,8 @@ const CARD_RE = /        <section aria-labelledby="h-daftar-baharu" id="daftarBa
     const css = read('assets/gs-v3.css'), old = mainOf('assets/gs-v3.css');
     assert.ok(css.startsWith(old), 'gaya sedia ada tidak diubah');
     const added = css.slice(old.length);
-    assert.ok(!/tab-fab|tabbar|checkin|\.modal/.test(added), 'tambahan tidak menyentuh check-in/tabbar/modal: ' + added);
+    assert.ok(!/tab-fab|tabbar|\.modal/.test(added), 'tambahan tidak menyentuh tabbar/modal: ' + added);
+    assert.ok(!/checkin(?!-link)/.test(added.replace(/v3-ci-link/g, '')), 'tambahan tidak mengubah gaya check-in sedia ada');
   });
 
   const server = http.createServer((req, res) => {
