@@ -1,5 +1,13 @@
 # Generasi Sunnah V3 — Pengurus Batch, pendaftaran ibu bapa, kehadiran, sijil
 
+## Pengesahan live terkini — 7 Disember 2026
+
+**Login ibu bapa → Rekod Anak Saya PASS.** Pembaikan format tarikh Sheets telah diterbitkan di GitHub Pages (commit `e032c02`); **6/6 ujian regresi lulus**. Burn login semula: Anak Ujian Dummy, umur 10 tahun, status Disahkan serta butang Slip daftar, Resit dan Sijil dipaparkan.
+
+**Satu e-mel sijil dummy diterima dan lampiran PDF dibuka**, disahkan melalui screenshot Burn. GAS kekal **Version 9** (rollback Version 8). Isu respons penghantaran UI “status tindakan tidak pasti” masih terbuka; ledger SENT disahkan dan tiada retry. Ujian duplicate/pukal/konkurensi sebenar belum disahkan.
+
+[Bukti, punca, pembaikan dan batas semakan](../docs/GS_V3_R4_MILESTONE_2026-12-06.md#checkpoint-disahkan-live--login-ibu-bapa--e-mel-sijil-7-dis-2026). Checkpoint ini mengatasi kenyataan “penerimaan/lampiran belum disahkan” dalam rekod terdahulu di bawah.
+
 **QA e-mel 7 Dis:** satu sijil dummy dihantar dengan GO owner; ledger SENT + audit CERT_MAIL disahkan. UI memaparkan status tidak pasti; **tiada retry**. [Butiran dan isu susulan](../docs/GS_V3_R4_MILESTONE_2026-12-06.md#qa-satu-e-mel-sijil--7-dis-2026-2121-myt).
 
 **Status 7 Dis 2026:** LIVE di production (**GAS V3 Version 9**, r7 e-mel sijil, 7 Dis 21:09 MYT; rollback Version 8). Deployment dan panel Admin disahkan; **satu e-mel dummy disahkan SENT dalam ledger pada 21:21:07 MYT; penerimaan/lampiran belum disahkan**. Bukti: [milestone §9](../docs/GS_V3_R4_MILESTONE_2026-12-06.md#9-pengesahan-deployment-r7--7-disember-2026). Check-in GS26 Batch 1/2 di halaman Utama tidak berubah. Senarai tugasan terkini: [docs/GS_V3_R4_MILESTONE_2026-12-06.md](../docs/GS_V3_R4_MILESTONE_2026-12-06.md) §4. Seni bina: [docs/GS_V3_ARCHITECTURE_2026-11-29.md](../docs/GS_V3_ARCHITECTURE_2026-11-29.md). Pengerasan keselamatan, pengasingan, langkah OWNER dan pintu pelepasan: [docs/GS_V3_RELEASE_GATE_2026-11-29.md](../docs/GS_V3_RELEASE_GATE_2026-11-29.md).
