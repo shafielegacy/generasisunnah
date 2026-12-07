@@ -39,7 +39,15 @@
     if (ms === null) return '—';
     return new Intl.DateTimeFormat('ms-MY', { timeZone: 'Asia/Kuala_Lumpur', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ms));
   };
-  const fmtDay = d => d ? new Intl.DateTimeFormat('ms-MY', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z')) : '—';
+  // Sheets date cells arrive from GAS as MYT timestamps; date inputs require YYYY-MM-DD.
+  const dateOnly = value => {
+    const match = /^(\d{4}-\d{2}-\d{2})(?:$|T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))$/.exec(String(value || ''));
+    return match && gsv3ValidDate_(match[1]) ? match[1] : '';
+  };
+  const fmtDay = value => {
+    const d = dateOnly(value);
+    return d ? new Intl.DateTimeFormat('ms-MY', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z')) : '—';
+  };
   const todayMyt = () => gsv3MytDate_(Date.now());
   function toast(msg, tone) {
     const t = el('div', { class: 'toast' + (tone ? ' ' + tone : ''), role: 'status', text: msg });
@@ -175,6 +183,7 @@
     loginMsg('');
     const p = await call('v3.parentProfile');
     S.profile = p.ok ? p.data : { guardian: null, children: [] };
+    S.profile.children = (S.profile.children || []).map(k => ({ ...k, birthDate: dateOnly(k.birthDate) }));
     prefillGuardian();
     fillKids();
     S.maxStep = 2;
